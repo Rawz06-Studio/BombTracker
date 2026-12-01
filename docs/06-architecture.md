@@ -171,7 +171,8 @@ Objectif : **quelques centaines de lignes de TypeScript**, sans framework d'inte
 
 Rechargement à chaud (desktop) :
 
-- `tracker-desktop` surveille le dossier des packs installés localement.
+- L'app desktop lit les packs officiels (livrés avec l'app) et ceux de `Documents/RawZTracker/packs`. Un pack de ce dossier **remplace** le pack officiel du même nom : pour modifier un pack officiel, on en copie le dossier là. En développement (`pnpm desktop`), les packs officiels sont lus directement dans `packs/` du dépôt.
+- `tracker-desktop` surveille ces dossiers ; la version web en développement (`pnpm dev`) fait de même via Vite.
 - À chaque modification, l'engine recharge le pack. **S'il contient des erreurs, l'ancienne version reste affichée** et un panneau liste les erreurs ; dès que le fichier est corrigé, le tracker se met à jour.
 
 ---

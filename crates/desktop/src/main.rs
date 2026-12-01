@@ -7,9 +7,91 @@
 // Release builds on Windows open no console window next to the app.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod packs;
+
+use crate::packs::{PackEntry, PackFilesOutput, PackFolders};
+use notify::{Event, RecursiveMode, Watcher};
+use std::fs;
+use std::path::PathBuf;
+use tauri::{AppHandle, Emitter, Manager, State};
+
+/// The event sent to the web app when a file of a pack changes.
+const PACKS_CHANGED: &str = "packs-changed";
+
+#[tauri::command]
+fn list_packs(folders: State<'_, PackFolders>) -> Vec<PackEntry> {
+    folders.list()
+}
+
+#[tauri::command]
+fn read_pack(folders: State<'_, PackFolders>, id: String) -> Result<PackFilesOutput, String> {
+    folders.read(&id)
+}
+
 /// Opens the main window, which loads the web app.
 fn main() -> Result<(), tauri::Error> {
-    // `generate_context!` is Tauri's own macro: it embeds tauri.conf.json, the
-    // icons and the web app built into dist/.
-    tauri::Builder::default().run(tauri::generate_context!())
+    tauri::Builder::default()
+        .setup(|app| {
+            let folders: PackFolders = pack_folders(app.handle())?;
+            let scope = app.asset_protocol_scope();
+            scope.allow_directory(&folders.official, true)?;
+            scope.allow_directory(&folders.user, true)?;
+            watch_packs(app.handle(), &folders)?;
+            app.manage(folders);
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![list_packs, read_pack])
+        // `generate_context!` is Tauri's own macro: it embeds tauri.conf.json,
+        // the icons and the web app built into dist/.
+        .run(tauri::generate_context!())
 }
+
+fn pack_folders(app: &AppHandle) -> Result<PackFolders, Box<dyn std::error::Error>> {
+    let user: PathBuf = app.path().document_dir()?.join("RawZTracker").join("packs");
+    fs::create_dir_all(&user)?;
+    Ok(PackFolders {
+        official: official_packs(app)?,
+        user,
+    })
+}
+
+/// While developing, the packs of the repository, so that editing them
+/// reloads the app; in a release, the packs bundled with it.
+fn official_packs(app: &AppHandle) -> Result<PathBuf, tauri::Error> {
+    if cfg!(debug_assertions) {
+        return Ok(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../packs"));
+    }
+    Ok(app.path().resource_dir()?.join("packs"))
+}
+
+/// Tells the web app which pack changed, so that it reloads it.
+fn watch_packs(app: &AppHandle, folders: &PackFolders) -> notify::Result<()> {
+    let handle: AppHandle = app.clone();
+    let watched: PackFolders = PackFolders {
+        official: folders.official.clone(),
+        user: folders.user.clone(),
+    };
+    let mut watcher = notify::recommended_watcher(move |result: notify::Result<Event>| {
+        let Ok(event) = result else {
+            return;
+        };
+        for path in &event.paths {
+            if let Some(pack) = watched.pack_of(path) {
+                // A failed emit only means no window listens yet.
+                let _ignored = handle.emit(PACKS_CHANGED, pack);
+            }
+        }
+    })?;
+    watcher.watch(&folders.user, RecursiveMode::Recursive)?;
+    if cfg!(debug_assertions) {
+        watcher.watch(&folders.official, RecursiveMode::Recursive)?;
+    }
+    // The watcher stops when dropped: the app keeps it until it closes.
+    app.manage(WatcherHandle(Box::new(watcher)));
+    Ok(())
+}
+
+/// Keeps the file watcher alive.
+struct WatcherHandle(
+    #[allow(dead_code, reason = "only kept alive")] Box<dyn Watcher + Send + Sync>,
+);

@@ -48,9 +48,13 @@ impl Engine {
         let input: PackFilesInput = files
             .to_rust()
             .map_err(|error| JsError::new(&error.to_string()))?;
-        let report: PackReport = read_pack(&pack_files(input));
-        let diagnostics: Vec<DiagnosticView> =
-            report.diagnostics.iter().map(diagnostic_view).collect();
+        let read_files: PackFiles = pack_files(input);
+        let report: PackReport = read_pack(&read_files);
+        let diagnostics: Vec<DiagnosticView> = report
+            .diagnostics
+            .iter()
+            .map(|diagnostic| diagnostic_view(diagnostic, &read_files))
+            .collect();
         let result: LoadResult = match report.pack {
             Some(pack) => self.open(pack, diagnostics),
             None => LoadResult {
@@ -122,6 +126,7 @@ impl Engine {
                 severity: dto::DiagnosticSeverity::Error,
                 message: "this pack has no layout to show".to_string(),
                 location: "pack.yaml".to_string(),
+                full_text: "error: this pack has no layout to show\n  --> pack.yaml".to_string(),
             });
             return LoadResult {
                 ok: false,
@@ -131,7 +136,7 @@ impl Engine {
             };
         };
         let layout_name: String = layout.name.clone();
-        match open_session(pack, layout) {
+        match open_session(self.session.as_ref(), pack, layout) {
             Ok(session) => {
                 self.session = Some(session);
                 LoadResult {
@@ -144,6 +149,7 @@ impl Engine {
             Err(message) => {
                 diagnostics.push(DiagnosticView {
                     severity: dto::DiagnosticSeverity::Error,
+                    full_text: format!("error: {message}\n  --> pack.yaml"),
                     message,
                     location: "pack.yaml".to_string(),
                 });
@@ -158,7 +164,11 @@ impl Engine {
     }
 }
 
-fn open_session(pack: LoadedPack, layout: Layout) -> Result<Session, String> {
+fn open_session(
+    previous: Option<&Session>,
+    pack: LoadedPack,
+    layout: Layout,
+) -> Result<Session, String> {
     let theme: Theme = match &layout.theme {
         Some(name) => pack
             .themes
@@ -167,7 +177,11 @@ fn open_session(pack: LoadedPack, layout: Layout) -> Result<Session, String> {
             .ok_or_else(|| format!("the theme `{name}` is not loaded"))?,
         None => Theme::standard(),
     };
-    Session::open(pack.games, layout, theme).map_err(|error| error.to_string())
+    let session = match previous {
+        Some(previous) => Session::reopen(previous, pack.games, layout, theme),
+        None => Session::open(pack.games, layout, theme),
+    };
+    session.map_err(|error| error.to_string())
 }
 
 fn domain_action(action: ActionName) -> Action {
@@ -191,7 +205,7 @@ fn pack_files(input: PackFilesInput) -> PackFiles {
     files
 }
 
-fn diagnostic_view(diagnostic: &Diagnostic) -> DiagnosticView {
+fn diagnostic_view(diagnostic: &Diagnostic, files: &PackFiles) -> DiagnosticView {
     let severity: dto::DiagnosticSeverity = match diagnostic.severity {
         Severity::Error => dto::DiagnosticSeverity::Error,
         Severity::Warning => dto::DiagnosticSeverity::Warning,
@@ -204,6 +218,7 @@ fn diagnostic_view(diagnostic: &Diagnostic) -> DiagnosticView {
         severity,
         message: diagnostic.message.clone(),
         location,
+        full_text: diagnostic.with_source(files),
     }
 }
 

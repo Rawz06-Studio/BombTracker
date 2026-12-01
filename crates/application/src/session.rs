@@ -30,6 +30,23 @@ impl Session {
         })
     }
 
+    /// Opens an edited version of the pack shown by `previous`, keeping the
+    /// state of the items that still exist.
+    pub fn reopen(
+        previous: &Session,
+        games: Vec<Game>,
+        layout: Layout,
+        theme: Theme,
+    ) -> Result<Session, TrackerError> {
+        let tracker: Tracker = Tracker::new(games)?.keeping_state_of(&previous.tracker);
+        Ok(Session {
+            tracker,
+            layout,
+            theme,
+            open_popup: None,
+        })
+    }
+
     pub fn tracker(&self) -> &Tracker {
         &self.tracker
     }

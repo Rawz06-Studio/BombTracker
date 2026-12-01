@@ -44,6 +44,13 @@ impl PackFiles {
         self.paths.iter().map(String::as_str)
     }
 
+    /// The YAML files and their content.
+    pub fn texts(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.texts
+            .iter()
+            .map(|(path, content)| (path.as_str(), content.as_str()))
+    }
+
     /// The YAML files, for the "never used" warnings.
     pub fn text_paths(&self) -> impl Iterator<Item = &str> {
         self.texts.keys().map(String::as_str)

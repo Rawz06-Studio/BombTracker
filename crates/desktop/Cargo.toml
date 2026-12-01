@@ -14,8 +14,12 @@ name = "rawztracker"
 path = "src/main.rs"
 
 [dependencies]
+# Watches pack folders to reload packs while their author edits them.
+notify = "9.0.0"
+# Data sent to the web app through Tauri commands.
+serde = { version = "1.0.229", features = ["derive"] }
 # Desktop shell around the web app (docs/02 §3, docs/06 §10).
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["protocol-asset"] }
 tracker-pack = { path = "../pack" }
 
 [build-dependencies]

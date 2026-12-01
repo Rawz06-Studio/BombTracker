@@ -44,6 +44,17 @@ export function packs(packsFolder: string): Plugin {
   return {
     name: "rawztracker-packs",
     configureServer(server) {
+      // Tells the page which pack changed, so that it reloads it in place.
+      server.watcher.add(packsFolder);
+      server.watcher.on("all", (_event, path) => {
+        if (!path.startsWith(packsFolder)) {
+          return;
+        }
+        const pack = relative(packsFolder, path).split(sep)[0];
+        if (pack !== undefined && pack !== "") {
+          server.ws.send({ type: "custom", event: "rawztracker:pack-changed", data: { pack } });
+        }
+      });
       server.middlewares.use("/packs", (request, response, next) => {
         const path = decodeURIComponent((request.url ?? "/").split("?")[0] ?? "/");
         if (path === "/index.json") {

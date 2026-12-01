@@ -42,6 +42,8 @@ pub struct DiagnosticView {
     pub message: String,
     /// `file:line:column`, or a file.
     pub location: String,
+    /// The message, the location and the line it points to, ready to print.
+    pub full_text: String,
 }
 
 /// Whether the pack can load despite the problem.

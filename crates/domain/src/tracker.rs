@@ -102,6 +102,23 @@ impl Tracker {
         &self.games
     }
 
+    /// Takes over the state of `previous`, for a pack that was edited: items
+    /// that still exist and accept their old state keep it, notes are kept,
+    /// the rest starts over (docs/06-architecture.md §5).
+    pub fn keeping_state_of(mut self, previous: &Tracker) -> Tracker {
+        for (item, state) in &previous.states {
+            let still_fits: bool = self
+                .definitions
+                .get(item)
+                .is_some_and(|definition| definition.accepts(state));
+            if still_fits {
+                self.store(item.clone(), state.clone());
+            }
+        }
+        self.notes = previous.notes.clone();
+        self
+    }
+
     /// The text of a note, empty if nobody wrote in it.
     pub fn note(&self, note: &Identifier) -> &str {
         self.notes.get(note).map_or("", String::as_str)
@@ -325,6 +342,30 @@ mod tests {
 
         assert_eq!(written, "WotH: Deku Tree");
         assert_eq!(tracker.note(&note), "");
+    }
+
+    #[test]
+    fn a_reloaded_pack_keeps_the_state_of_items_that_still_exist() {
+        let mut previous = tracker();
+        previous.apply(Command::Advance(item_id("bow"))).unwrap();
+        previous
+            .apply(Command::Advance(item_id("fire-arrow")))
+            .unwrap();
+        let edited = Tracker::new(vec![Game {
+            id: oot(),
+            name: "Ocarina of Time".to_string(),
+            items: vec![toggle("bow"), toggle("ice-arrow")],
+        }])
+        .unwrap();
+
+        let reloaded = edited.keeping_state_of(&previous);
+
+        assert_eq!(reloaded.state(&item_id("bow")), Some(ItemState::at(1)));
+        assert_eq!(
+            reloaded.state(&item_id("ice-arrow")),
+            Some(ItemState::at(0))
+        );
+        assert_eq!(reloaded.state(&item_id("fire-arrow")), None);
     }
 
     #[test]

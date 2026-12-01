@@ -7,6 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use tracker_pack::diagnostic::{Diagnostic, Severity};
+use tracker_pack::disk::read_folder;
 use tracker_pack::files::PackFiles;
 use tracker_pack::pack::{PackReport, read_pack};
 
@@ -59,13 +60,14 @@ fn main() -> ExitCode {
 fn validate(folders: &[String]) -> ExitCode {
     let mut failed: bool = false;
     for folder in folders {
-        let root: PathBuf = PathBuf::from(folder);
-        let mut files: PackFiles = PackFiles::new();
-        if let Err(error) = read_folder(&root, &root, &mut files) {
-            eprintln!("error: cannot read {folder}: {error}");
-            failed = true;
-            continue;
-        }
+        let files: PackFiles = match read_folder(Path::new(folder)) {
+            Ok(files) => files,
+            Err(error) => {
+                eprintln!("error: cannot read {folder}: {error}");
+                failed = true;
+                continue;
+            }
+        };
         let report: PackReport = read_pack(&files);
         for diagnostic in &report.diagnostics {
             println!("{}\n", diagnostic.with_source(&files));
@@ -87,27 +89,6 @@ fn count(diagnostics: &[Diagnostic], severity: Severity) -> usize {
         .iter()
         .filter(|diagnostic| diagnostic.severity == severity)
         .count()
-}
-
-/// Reads a pack folder the way the desktop host does.
-fn read_folder(root: &Path, folder: &Path, files: &mut PackFiles) -> std::io::Result<()> {
-    for entry in fs::read_dir(folder)? {
-        let path: PathBuf = entry?.path();
-        if path.is_dir() {
-            read_folder(root, &path, files)?;
-            continue;
-        }
-        let Ok(relative) = path.strip_prefix(root) else {
-            continue;
-        };
-        let relative: String = relative.to_string_lossy().replace('\\', "/");
-        if relative.ends_with(".yaml") {
-            files.add_text(relative, fs::read_to_string(&path)?);
-        } else if !relative.ends_with(".DS_Store") {
-            files.add_path(relative);
-        }
-    }
-    Ok(())
 }
 
 fn write_schemas(arguments: &[String]) -> ExitCode {

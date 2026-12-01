@@ -139,11 +139,45 @@ body {
 }
 
 #diagnostics {
-  margin-top: 12px;
-  padding: 8px;
-  border-left: 3px solid #e05050;
-  background: #2a1717;
-  color: #f0c0c0;
-  white-space: pre-wrap;
+  position: fixed;
+  right: 8px;
+  bottom: 8px;
+  left: 8px;
+  max-height: 50vh;
+  overflow: auto;
+  padding: 8px 12px;
+  border-left: 3px solid #d9a441;
+  border-radius: 4px;
+  background: rgb(20 20 20 / 95%);
+  color: #f0e6c8;
   font-size: 12px;
+  box-shadow: 0 6px 16px rgb(0 0 0 / 50%);
+}
+
+#diagnostics.has-errors {
+  border-left-color: #e05050;
+}
+
+#diagnostics h2 {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+
+#diagnostics summary {
+  cursor: pointer;
+}
+
+.diagnostic {
+  margin: 0 0 8px;
+  font-family: ui-monospace, Menlo, monospace;
+  white-space: pre;
+}
+
+.diagnostic-error {
+  color: #f5b8b8;
+}
+
+.diagnostics-note {
+  margin: 0 0 6px;
+  font-style: italic;
 }
