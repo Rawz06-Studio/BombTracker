@@ -1,0 +1,70 @@
+name: Compact
+game: oot
+
+content:
+  - grid:
+      columns: 7
+      items:
+        - kokiri-sword
+        - slingshot
+        - bomb-bag
+        - bombchus
+        - boomerang
+        - magic-bean
+        - lens-of-truth
+
+        - biggoron-sword
+        - bow
+        - fire-arrow
+        - ice-arrow
+        - light-arrow
+        - hookshot
+        - megaton-hammer
+
+        - mirror-shield
+        - dins-fire
+        - farores-wind
+        - nayrus-love
+        - magic
+        - iron-boots
+        - hover-boots
+
+        - hylian-shield
+        - strength
+        - scale
+        - goron-tunic
+        - zora-tunic
+        - ocarina
+        - wallet
+
+  - row: [bottle, gold-skulltula]
+
+  - row:
+      gap: 2
+      content:
+        - kokiri-emerald
+        - goron-ruby
+        - zora-sapphire
+        - spacer: 6
+        - forest-medallion
+        - fire-medallion
+        - water-medallion
+        - shadow-medallion
+        - spirit-medallion
+        - light-medallion
+
+  - grid:
+      columns: 6
+      items:
+        - zeldas-lullaby
+        - eponas-song
+        - sarias-song
+        - suns-song
+        - song-of-time
+        - song-of-storms
+        - minuet-of-forest
+        - bolero-of-fire
+        - serenade-of-water
+        - requiem-of-spirit
+        - nocturne-of-shadow
+        - prelude-of-light

@@ -116,6 +116,17 @@ impl ItemId {
         ItemId { game, name }
     }
 
+    /// Reads an id written as `game/name`, such as `oot/hookshot`.
+    pub fn parse(text: &str) -> Result<ItemId, IdentifierError> {
+        let (game, name) = text
+            .split_once('/')
+            .ok_or(IdentifierError::InvalidCharacter { character: '/' })?;
+        Ok(ItemId {
+            game: GameId::new(Identifier::parse(game)?),
+            name: Identifier::parse(name)?,
+        })
+    }
+
     pub fn game(&self) -> &GameId {
         &self.game
     }
@@ -200,6 +211,15 @@ mod tests {
             Identifier::parse("bow-"),
             Err(IdentifierError::HyphenAtTheEdge)
         );
+    }
+
+    #[test]
+    fn item_ids_are_read_back_from_their_text() {
+        let item = ItemId::parse("oot/hookshot").unwrap();
+
+        assert_eq!(item.game().as_str(), "oot");
+        assert_eq!(item.name().as_str(), "hookshot");
+        assert!(ItemId::parse("hookshot").is_err());
     }
 
     #[test]

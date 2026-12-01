@@ -3624,11 +3624,13 @@ dependencies = [
 name = "tracker-wasm"
 version = "0.0.0"
 dependencies = [
+ "serde",
  "tracker-application",
  "tracker-domain",
  "tracker-pack",
  "tracker-protocol",
  "tracker-view",
+ "tsify",
  "wasm-bindgen",
 ]
 

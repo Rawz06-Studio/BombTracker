@@ -7,14 +7,15 @@
     "build:wasm": "cargo build -p tracker-wasm --target wasm32-unknown-unknown --release && wasm-bindgen --target web --out-dir web/src/engine target/wasm32-unknown-unknown/release/tracker_wasm.wasm",
     "dev": "pnpm build:wasm && vite",
     "build": "pnpm build:wasm && tsc --noEmit && vite build",
-    "check": "biome check web",
-    "format": "biome check --write web",
+    "check": "biome check web tools",
+    "format": "biome check --write web tools",
     "desktop": "tauri dev",
     "tauri": "tauri"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
     "@tauri-apps/cli": "^2.13.0",
+    "@types/node": "^26.6.11",
     "typescript": "^7.0.2",
     "vite": "^8.4.0"
   }

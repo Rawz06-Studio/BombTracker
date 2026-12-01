@@ -1,7 +1,11 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "files": {
-    "includes": ["web/**", "!web/src/engine"]
+    "includes": [
+      "web/**",
+      "tools/**",
+      "!web/src/engine"
+    ]
   },
   "formatter": {
     "indentStyle": "space",

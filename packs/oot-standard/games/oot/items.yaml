@@ -1,0 +1,113 @@
+items:
+  # Swords and shields
+  kokiri-sword: Kokiri Sword
+  biggoron-sword: Biggoron Sword
+  hylian-shield: Hylian Shield
+  mirror-shield: Mirror Shield
+
+  # Child items
+  slingshot:
+    name: Slingshot
+    steps:
+      - { text: 30 }
+      - { text: 40 }
+      - { text: 50 }
+  boomerang: Boomerang
+  bomb-bag:
+    name: Bomb Bag
+    steps:
+      - { text: 20 }
+      - { text: 30 }
+      - { text: 40 }
+  bombchus: Bombchus
+  magic-bean: Magic Beans
+
+  # Adult items
+  bow:
+    name: Fairy Bow
+    steps:
+      - { text: 30 }
+      - { text: 40 }
+      - { text: 50 }
+  hookshot:
+    name: Hookshot
+    steps:
+      - { name: Hookshot }
+      - { name: Longshot, image: longshot }
+  megaton-hammer: Megaton Hammer
+  iron-boots: Iron Boots
+  hover-boots: Hover Boots
+  goron-tunic: Goron Tunic
+  zora-tunic: Zora Tunic
+
+  # Arrows and magic
+  fire-arrow: Fire Arrow
+  ice-arrow: Ice Arrow
+  light-arrow: Light Arrow
+  dins-fire: Din's Fire
+  farores-wind: Farore's Wind
+  nayrus-love: Nayru's Love
+  lens-of-truth: Lens of Truth
+  magic:
+    name: Magic Meter
+    steps:
+      - { name: Magic Meter }
+      - { name: Double Magic, image: double-magic }
+
+  # Upgrades
+  strength:
+    name: Strength
+    image: goron-bracelet
+    steps:
+      - { name: Goron's Bracelet }
+      - { name: Silver Gauntlets, image: silver-gauntlets }
+      - { name: Golden Gauntlets, image: golden-gauntlets }
+  scale:
+    name: Scale
+    image: silver-scale
+    steps:
+      - { name: Silver Scale }
+      - { name: Golden Scale, image: golden-scale }
+  wallet:
+    name: Wallet
+    steps:
+      - { name: Adult's Wallet, text: 200 }
+      - { name: Giant's Wallet, text: 500 }
+      - { name: Tycoon's Wallet, text: 999, image: tycoon-wallet }
+  ocarina:
+    name: Ocarina
+    image: fairy-ocarina
+    steps:
+      - { name: Fairy Ocarina }
+      - { name: Ocarina of Time, image: ocarina-of-time }
+  bottle:
+    name: Bottles
+    counter: { max: 4 }
+  gold-skulltula:
+    name: Gold Skulltula Tokens
+    counter: { max: 100 }
+
+  # Dungeon rewards
+  kokiri-emerald: Kokiri's Emerald
+  goron-ruby: Goron's Ruby
+  zora-sapphire: Zora's Sapphire
+  forest-medallion: Forest Medallion
+  fire-medallion: Fire Medallion
+  water-medallion: Water Medallion
+  shadow-medallion: Shadow Medallion
+  spirit-medallion: Spirit Medallion
+  light-medallion: Light Medallion
+
+  # Songs
+  zeldas-lullaby: Zelda's Lullaby
+  eponas-song: Epona's Song
+  sarias-song: Saria's Song
+  suns-song: Sun's Song
+  song-of-time: Song of Time
+  song-of-storms: Song of Storms
+  minuet-of-forest: Minuet of Forest
+  bolero-of-fire: Bolero of Fire
+  serenade-of-water: Serenade of Water
+  requiem-of-spirit: Requiem of Spirit
+  nocturne-of-shadow: Nocturne of Shadow
+  prelude-of-light: Prelude of Light

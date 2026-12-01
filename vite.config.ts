@@ -1,8 +1,13 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
+import { packs } from "./tools/vite-packs.ts";
+
+const packsFolder = fileURLToPath(new URL("./packs", import.meta.url));
 
 // The web app lives in web/; the Tauri desktop shell loads the same build.
 export default defineConfig({
   root: "web",
+  plugins: [packs(packsFolder)],
   build: {
     outDir: "../dist",
     emptyOutDir: true,

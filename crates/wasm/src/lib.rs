@@ -1,13 +1,195 @@
 //! WebAssembly entry point exposed to the TypeScript renderer.
 //!
-//! Layer 4 of the Clean Architecture (docs/03-rules.md §2.3).
+//! Layer 4 of the Clean Architecture (docs/03-rules.md §2.3). The API stays
+//! small on purpose (docs/06-architecture.md §4.1): load a pack, read the
+//! view, send inputs. Every type crossing the boundary has generated
+//! TypeScript types.
 
+pub mod dto;
+
+use crate::dto::{DiagnosticView, InputEvent, LoadResult, PackFilesInput, ViewResult};
+use tracker_application::input::{Button, ItemInput, WheelDirection};
+use tracker_application::session::Session;
+use tracker_domain::id::ItemId;
+use tracker_domain::layout::Layout;
+use tracker_pack::diagnostic::{Diagnostic, Location, Severity};
+use tracker_pack::files::PackFiles;
+use tracker_pack::pack::{LoadedPack, PackReport, read_pack};
+use tracker_view::build_view;
+use tracker_view::theme::Theme;
+use tsify::{Ts, Tsify};
+use wasm_bindgen::JsError;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 /// The version of the engine, as `x.y.build` (docs/03-rules.md §7.1).
 #[wasm_bindgen(js_name = engineVersion)]
 pub fn engine_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
+}
+
+/// The engine, as the renderer sees it.
+#[wasm_bindgen]
+pub struct Engine {
+    session: Option<Session>,
+    theme: Theme,
+}
+
+#[wasm_bindgen]
+impl Engine {
+    #[wasm_bindgen(constructor)]
+    pub fn new() -> Engine {
+        Engine {
+            session: None,
+            theme: Theme::standard(),
+        }
+    }
+
+    /// Reads a pack and opens its first layout. On errors, the session that
+    /// was open stays open.
+    #[wasm_bindgen(js_name = loadPack)]
+    pub fn load_pack(&mut self, files: Ts<PackFilesInput>) -> Result<Ts<LoadResult>, JsError> {
+        let input: PackFilesInput = files
+            .to_rust()
+            .map_err(|error| JsError::new(&error.to_string()))?;
+        let report: PackReport = read_pack(&pack_files(input));
+        let diagnostics: Vec<DiagnosticView> =
+            report.diagnostics.iter().map(diagnostic_view).collect();
+        let result: LoadResult = match report.pack {
+            Some(pack) => self.open(pack, diagnostics),
+            None => LoadResult {
+                ok: false,
+                pack_name: None,
+                layout_name: None,
+                diagnostics,
+            },
+        };
+        result
+            .into_ts()
+            .map_err(|error| JsError::new(&error.to_string()))
+    }
+
+    /// The current view, or nothing while no pack is open.
+    pub fn view(&self) -> Result<Ts<ViewResult>, JsError> {
+        let tree = self
+            .session
+            .as_ref()
+            .map(|session| build_view(session.tracker(), session.layout(), &self.theme));
+        ViewResult { tree }
+            .into_ts()
+            .map_err(|error| JsError::new(&error.to_string()))
+    }
+
+    /// Applies an input from the renderer.
+    pub fn input(&mut self, event: Ts<InputEvent>) -> Result<(), JsError> {
+        let event: InputEvent = event
+            .to_rust()
+            .map_err(|error| JsError::new(&error.to_string()))?;
+        let Some(session) = self.session.as_mut() else {
+            return Err(JsError::new("no pack is open"));
+        };
+        match event {
+            InputEvent::Pointer { item, button } => {
+                let button: Button = match button {
+                    dto::PointerButton::Left => Button::Left,
+                    dto::PointerButton::Right => Button::Right,
+                    dto::PointerButton::Middle => Button::Middle,
+                };
+                apply_item_input(session, &item, ItemInput::Press(button))
+            }
+            InputEvent::Wheel { item, direction } => {
+                let direction: WheelDirection = match direction {
+                    dto::WheelTurn::Up => WheelDirection::Up,
+                    dto::WheelTurn::Down => WheelDirection::Down,
+                };
+                apply_item_input(session, &item, ItemInput::Wheel(direction))
+            }
+            InputEvent::Reset => session
+                .reset()
+                .map_err(|error| JsError::new(&error.to_string())),
+        }
+    }
+}
+
+impl Engine {
+    fn open(&mut self, pack: LoadedPack, mut diagnostics: Vec<DiagnosticView>) -> LoadResult {
+        let pack_name: String = pack.name.clone();
+        let Some(layout) = pack.layouts.first().cloned() else {
+            diagnostics.push(DiagnosticView {
+                severity: dto::DiagnosticSeverity::Error,
+                message: "this pack has no layout to show".to_string(),
+                location: "pack.yaml".to_string(),
+            });
+            return LoadResult {
+                ok: false,
+                pack_name: Some(pack_name),
+                layout_name: None,
+                diagnostics,
+            };
+        };
+        let layout_name: String = layout.name.clone();
+        match open_session(pack, layout) {
+            Ok(session) => {
+                self.session = Some(session);
+                LoadResult {
+                    ok: true,
+                    pack_name: Some(pack_name),
+                    layout_name: Some(layout_name),
+                    diagnostics,
+                }
+            }
+            Err(message) => {
+                diagnostics.push(DiagnosticView {
+                    severity: dto::DiagnosticSeverity::Error,
+                    message,
+                    location: "pack.yaml".to_string(),
+                });
+                LoadResult {
+                    ok: false,
+                    pack_name: Some(pack_name),
+                    layout_name: None,
+                    diagnostics,
+                }
+            }
+        }
+    }
+}
+
+fn open_session(pack: LoadedPack, layout: Layout) -> Result<Session, String> {
+    Session::open(pack.games, layout).map_err(|error| error.to_string())
+}
+
+fn apply_item_input(session: &mut Session, item: &str, input: ItemInput) -> Result<(), JsError> {
+    let id: ItemId = ItemId::parse(item).map_err(|error| JsError::new(&error.to_string()))?;
+    session
+        .item_input(id, input)
+        .map_err(|error| JsError::new(&error.to_string()))
+}
+
+fn pack_files(input: PackFilesInput) -> PackFiles {
+    let mut files: PackFiles = PackFiles::new();
+    for path in input.paths {
+        files.add_path(path);
+    }
+    for file in input.texts {
+        files.add_text(file.path, file.content);
+    }
+    files
+}
+
+fn diagnostic_view(diagnostic: &Diagnostic) -> DiagnosticView {
+    let severity: dto::DiagnosticSeverity = match diagnostic.severity {
+        Severity::Error => dto::DiagnosticSeverity::Error,
+        Severity::Warning => dto::DiagnosticSeverity::Warning,
+    };
+    let location: String = match &diagnostic.location {
+        Location::At(position) => position.to_string(),
+        Location::File(file) => file.clone(),
+    };
+    DiagnosticView {
+        severity,
+        message: diagnostic.message.clone(),
+        location,
+    }
 }
 
 #[cfg(test)]
