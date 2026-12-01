@@ -264,7 +264,7 @@ Règle : **YAML pour ce qu'un humain écrit, JSON pour ce que la machine écrit.
 | Plateforme | Avant la 1.0 | À partir de la 1.0 |
 | --- | --- | --- |
 | macOS | Signature locale (*ad hoc*) : l'utilisateur autorise l'application une fois dans *Réglages → Confidentialité et sécurité*. | Signature et notarisation Apple (compte Apple Developer). |
-| Windows | Pas de signature : SmartScreen affiche un avertissement au premier lancement. | Idem, sauf solution abordable (§12). |
+| Windows | Pas de signature : SmartScreen affiche un avertissement au premier lancement. | Idem (§12). |
 | Linux | Pas nécessaire. | Pas nécessaire. |
 
 Le manifeste de l'updater Tauri est signé dans tous les cas (clé gratuite, indépendante des certificats ci-dessus) : une mise à jour ne peut pas être falsifiée.
@@ -310,4 +310,4 @@ Chaque dépendance est justifiée (03 §5). À confirmer au moment de l'impléme
 3. ~~Hébergement~~ : Docker, Dokploy, Traefik (§9).
 4. ~~Signature~~ : Apple à la 1.0, ad hoc avant ; Windows sans signature (§9).
 5. ~~Macros `tsify` / `schemars`~~ : autorisées dans les adaptateurs (§10).
-6. Signature Windows abordable : à étudier si le dépôt est open source (SignPath Foundation, Certum Open Source).
+6. ~~Signature Windows~~ : abandonnée. Sans réputation SmartScreen, une application signée affiche le même avertissement (« Informations complémentaires → Exécuter quand même ») ; seul le nom de l'éditeur remplace « Éditeur inconnu ». Le gain ne justifie pas le coût ni la mise en place.

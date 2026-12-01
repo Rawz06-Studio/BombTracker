@@ -144,6 +144,12 @@ Le code doit pouvoir être lu par quelqu'un qui débute en Rust. Quand une écri
 
 ## 6. Git
 
+### 6.0 Open source et point de départ [A]
+
+- Le projet sera **open source** (licence à choisir).
+- L'historique actuel (cahier des charges, premiers essais) est **provisoire**. Quand le projet sera publiable, tout l'historique sera **réduit à un seul commit de départ**, et les règles ci-dessous s'appliqueront à partir de ce point.
+- D'ici là, on pousse directement sur `main`, sans PR.
+
 ### 6.1 Branches et PR
 
 - [P] Branche principale `main`, toujours fonctionnelle.
