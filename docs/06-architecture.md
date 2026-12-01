@@ -277,6 +277,33 @@ Règle : **YAML pour ce qu'un humain écrit, JSON pour ce que la machine écrit.
 
 Écartés pour l'instant (Could, à la demande des joueurs) : `.exe` portable ou zip Windows (pas de mise à jour automatique, WebView2 non garanti), `.msi`, `.rpm`, Snap, Flatpak.
 
+### Métadonnées des exécutables [A]
+
+Toutes les métadonnées sont renseignées, sur toutes les plateformes, depuis la configuration Tauri (une seule source) :
+
+| Information | Valeur |
+| --- | --- |
+| Nom du produit | `RawZTracker` |
+| Éditeur / entreprise | `RawZ06-Studio` |
+| Site web | `https://rawz06.fr` |
+| Copyright | `© RawZ06-Studio` |
+| Version | `x.y.build` (03 §7.1) |
+| Description | `Item tracker for randomizers` |
+| Identifiant d'application | `fr.rawz06.rawztracker` |
+
+Où elles apparaissent :
+
+| Plateforme | Emplacement |
+| --- | --- |
+| Windows | Fiche de version de l'`.exe` (propriétés, explorateur, gestionnaire des tâches) ; éditeur et lien d'aide dans *Applications installées* (installeur NSIS). |
+| macOS | `Info.plist` de l'app (identifiant, version, copyright), fenêtre *À propos*. |
+| Linux | Champs `Maintainer` et `Homepage` du `.deb` ; fichier `.desktop` de l'AppImage. |
+| Application | Fenêtre *About* : version, éditeur, lien vers le site. |
+
+L'**identifiant d'application** ne doit **jamais changer** : il détermine le dossier des données de l'utilisateur et la continuité des mises à jour automatiques.
+
+Ces métadonnées sont déclaratives : elles ne remplacent pas une signature et ne changent rien à SmartScreen ni à Gatekeeper.
+
 ### Signature des exécutables [A]
 
 **Aucune signature payante, ni avant ni après la 1.0.** Une vraie signature affiche l'identité légale du signataire (nom et prénom pour un particulier), et une auto-signature n'affiche aucun nom : on ne signe donc pas.
