@@ -8,6 +8,8 @@ pub struct Theme {
     pub text_color: String,
     /// The text color of a counter or steps at their maximum.
     pub max_color: String,
+    /// The color of mark labels, such as the dungeon of a medallion.
+    pub mark_color: String,
     /// Width and height of an item, in logical units.
     pub item_size: u32,
     /// Space between children, in logical units.
@@ -23,6 +25,7 @@ impl Theme {
             background: "#1C2E31".to_string(),
             text_color: "#FFFFFF".to_string(),
             max_color: "#00FF00".to_string(),
+            mark_color: "#FFFFFF".to_string(),
             item_size: 32,
             gap: 4,
             missing_opacity: 0.5,

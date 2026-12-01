@@ -1,2 +1,15 @@
 name: Ocarina of Time
 files: [items]
+
+lists:
+  dungeons:
+    - { id: unknown, label: "?" }
+    - { id: deku, label: DEKU }
+    - { id: dodongo, label: DC }
+    - { id: jabu, label: JABU }
+    - { id: forest, label: FOR }
+    - { id: fire, label: FIR }
+    - { id: water, label: WAT }
+    - { id: shadow, label: SHA }
+    - { id: spirit, label: SPI }
+    - { id: free, label: FREE }

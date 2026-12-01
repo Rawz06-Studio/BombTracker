@@ -86,7 +86,7 @@ impl Builder<'_> {
         let definition: &ItemDefinition = self.tracker.definition(id)?;
         let state: ItemState = self.tracker.state(id)?;
         let obtained: bool = definition.is_obtained(&state);
-        let at_max: bool = state.progress == definition.highest_progress();
+        let at_max: bool = state.progress == definition.highest_progress(&state);
         let (name, image, text): (String, &AssetPath, Option<String>) =
             match definition.progression() {
                 Progression::Toggle => (definition.name().to_string(), definition.image(), None),
@@ -108,6 +108,12 @@ impl Builder<'_> {
         } else {
             self.theme.text_color.clone()
         };
+        let mark: Option<String> = state
+            .marks
+            .first()
+            .filter(|value| **value > 0)
+            .and_then(|_| definition.mark_value(&state, 0))
+            .map(|value| value.label.clone());
         Some(ItemView {
             item: id.to_string(),
             name,
@@ -117,6 +123,8 @@ impl Builder<'_> {
             },
             text,
             text_color,
+            mark,
+            mark_color: self.theme.mark_color.clone(),
             size: self.theme.item_size,
             opacity: if obtained {
                 1.0

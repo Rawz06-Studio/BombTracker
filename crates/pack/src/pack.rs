@@ -287,6 +287,63 @@ mod tests {
     }
 
     #[test]
+    fn marks_come_from_game_lists_or_inline_values() {
+        let files = pack_files(&[
+            (
+                "games/oot/game.yaml",
+                "name: Ocarina of Time\nfiles: [items]\nlists:\n  dungeons:\n    - { id: unknown, label: \"?\" }\n    - { id: forest, label: FOR }\n    - fire\n",
+            ),
+            (
+                "games/oot/items.yaml",
+                "items:\n  fire-arrow:\n    name: Forest Medallion\n    marks: { dungeon: dungeons }\n  hookshot:\n    name: Forest Small Key\n    marks:\n      mode: [vanilla, mq]\n    counter:\n      max: { vanilla: 5, mq: 6 }\n",
+            ),
+            (
+                "layouts/compact.yaml",
+                "name: Compact\ngame: oot\ncontent: [fire-arrow, hookshot]\n",
+            ),
+        ]);
+
+        let report = read_pack(&files);
+
+        assert_eq!(messages(&report), Vec::<String>::new());
+        let pack = report.pack.unwrap();
+        let medallion = &pack.games[0].items[0];
+        assert_eq!(medallion.marks()[0].values()[1].label, "FOR");
+        assert_eq!(medallion.marks()[0].values()[2].label, "fire");
+        let keys = &pack.games[0].items[1];
+        let master_quest = keys.cycle_mark(&keys.initial_state(), 0);
+        assert_eq!(keys.highest_progress(&master_quest), 6);
+    }
+
+    #[test]
+    fn an_unknown_list_is_an_error() {
+        let files = pack_files(&[(
+            "games/oot/items.yaml",
+            "items:\n  fire-arrow:\n    name: Forest Medallion\n    marks: { dungeon: dungeonz }\n",
+        )]);
+
+        let report = read_pack(&files);
+
+        assert!(messages(&report)[0].starts_with("unknown list `dungeonz`"));
+    }
+
+    #[test]
+    fn a_maximum_per_value_must_match_a_mark() {
+        let files = pack_files(&[(
+            "games/oot/items.yaml",
+            "items:\n  hookshot:\n    name: Keys\n    marks: { mode: [vanilla, mq] }\n    counter: { max: { vanilla: 5 } }\n",
+        )]);
+
+        let report = read_pack(&files);
+
+        assert!(
+            messages(&report).contains(
+                &"a maximum per value needs a mark with exactly these values".to_string()
+            )
+        );
+    }
+
+    #[test]
     fn layout_rows_hold_items() {
         let pack = read_pack(&pack_files(&[])).pack.unwrap();
 

@@ -5,17 +5,20 @@ use crate::files::PackFiles;
 use crate::images::{ImageLookupError, find_image};
 use crate::read::{self, MapReader};
 use crate::yaml::{self, Node, Value};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use tracker_domain::asset::AssetPath;
 use tracker_domain::game::Game;
 use tracker_domain::id::{GameId, Identifier, ItemId, PackId};
-use tracker_domain::item::{Counter, ItemDefinition, Progression, Step, Steps};
+use tracker_domain::item::{Counter, ItemDefinition, Mark, MarkValue, Progression, Step, Steps};
 
 /// What reading a game needs to know about its pack.
 pub struct GameContext<'a> {
     pub pack: &'a PackId,
     pub files: &'a PackFiles,
 }
+
+/// The value lists of a game (`lists:` in game.yaml), by name.
+type Lists = BTreeMap<Identifier, Vec<MarkValue>>;
 
 /// Reads `games/<id>/game.yaml` and the files it lists. `read_files` receives
 /// every file read, for the "never used" warnings.
@@ -36,6 +39,10 @@ pub fn read_game(
         Some(value) => read::identifiers(value, diagnostics),
         None => Vec::new(),
     };
+    let lists: Lists = match map.optional("lists") {
+        Some(value) => read_lists(value, diagnostics),
+        None => Lists::new(),
+    };
     map.finish(diagnostics);
 
     let mut items: Vec<ItemDefinition> = Vec::new();
@@ -48,7 +55,13 @@ pub fn read_game(
             continue;
         };
         if let Some(items_node) = file_map.optional("items") {
-            items.extend(read_items(items_node, &game_id, context, diagnostics));
+            items.extend(read_items(
+                items_node,
+                &game_id,
+                &lists,
+                context,
+                diagnostics,
+            ));
         }
         file_map.finish(diagnostics);
     }
@@ -86,9 +99,118 @@ pub fn load(
     }
 }
 
+/// `lists:` maps a name to a list of values, each written `forest` or
+/// `{ id: forest, label: FOR }`.
+fn read_lists(node: &Node, diagnostics: &mut Diagnostics) -> Lists {
+    let mut lists: Lists = Lists::new();
+    let Value::Map(entries) = &node.value else {
+        diagnostics.error(
+            &node.position,
+            format!("`lists` must be a map of lists, not {}", node.value.kind()),
+        );
+        return lists;
+    };
+    for (key, value) in entries {
+        let Some(name) = read::identifier_from(&key.text, &key.position, diagnostics) else {
+            continue;
+        };
+        if let Some(values) = read_mark_values(value, diagnostics) {
+            lists.insert(name, values);
+        }
+    }
+    lists
+}
+
+fn read_mark_values(node: &Node, diagnostics: &mut Diagnostics) -> Option<Vec<MarkValue>> {
+    let entries: &[Node] = read::list(node, diagnostics)?;
+    let mut values: Vec<MarkValue> = Vec::new();
+    for entry in entries {
+        let value: Option<MarkValue> = match &entry.value {
+            Value::Map(_) => {
+                let mut map: MapReader<'_> = MapReader::of(entry, "a list value", diagnostics)?;
+                let id: Option<Identifier> = map
+                    .required("id", diagnostics)
+                    .and_then(|value| read::identifier(value, diagnostics));
+                let label: Option<String> = map
+                    .optional("label")
+                    .and_then(|value| read::text(value, diagnostics));
+                map.finish(diagnostics);
+                id.map(|identifier| MarkValue {
+                    label: label.unwrap_or_else(|| identifier.as_str().to_string()),
+                    id: identifier,
+                })
+            }
+            Value::Null
+            | Value::Boolean(_)
+            | Value::Integer(_)
+            | Value::Float(_)
+            | Value::Text(_)
+            | Value::List(_) => read::identifier(entry, diagnostics).map(|identifier| MarkValue {
+                label: identifier.as_str().to_string(),
+                id: identifier,
+            }),
+        };
+        values.extend(value);
+    }
+    if values.is_empty() {
+        diagnostics.error(
+            &node.position,
+            "a list of values cannot be empty".to_string(),
+        );
+        return None;
+    }
+    Some(values)
+}
+
+/// `marks:` maps a mark name to a list name of game.yaml, or to its values.
+fn read_marks(node: &Node, lists: &Lists, diagnostics: &mut Diagnostics) -> Option<Vec<Mark>> {
+    let Value::Map(entries) = &node.value else {
+        diagnostics.error(
+            &node.position,
+            format!("`marks` must be a map of marks, not {}", node.value.kind()),
+        );
+        return None;
+    };
+    let mut marks: Vec<Mark> = Vec::new();
+    for (key, value) in entries {
+        let name: Option<Identifier> = read::identifier_from(&key.text, &key.position, diagnostics);
+        let values: Option<Vec<MarkValue>> = match &value.value {
+            Value::Text(list_name) => match Identifier::parse(list_name)
+                .ok()
+                .and_then(|identifier| lists.get(&identifier))
+            {
+                Some(found) => Some(found.clone()),
+                None => {
+                    diagnostics.error(
+                        &value.position,
+                        format!(
+                            "unknown list `{list_name}`: declare it under `lists:` in game.yaml"
+                        ),
+                    );
+                    None
+                }
+            },
+            Value::Null
+            | Value::Boolean(_)
+            | Value::Integer(_)
+            | Value::Float(_)
+            | Value::List(_)
+            | Value::Map(_) => read_mark_values(value, diagnostics),
+        };
+        if let (Some(name), Some(values)) = (name, values) {
+            match Mark::new(name, values) {
+                Ok(mark) => marks.push(mark),
+                Err(_) => diagnostics.error(&value.position, "a mark needs values".to_string()),
+            }
+        }
+    }
+    Some(marks)
+}
+
 fn read_items(
     node: &Node,
     game: &GameId,
+    lists: &Lists,
     context: &GameContext<'_>,
     diagnostics: &mut Diagnostics,
 ) -> Vec<ItemDefinition> {
@@ -104,7 +226,7 @@ fn read_items(
         let Some(name) = read::identifier_from(&key.text, &key.position, diagnostics) else {
             continue;
         };
-        if let Some(item) = read_item(name, value, game, context, diagnostics) {
+        if let Some(item) = read_item(name, value, game, lists, context, diagnostics) {
             items.push(item);
         }
     }
@@ -116,6 +238,7 @@ fn read_item(
     name: Identifier,
     node: &Node,
     game: &GameId,
+    lists: &Lists,
     context: &GameContext<'_>,
     diagnostics: &mut Diagnostics,
 ) -> Option<ItemDefinition> {
@@ -143,6 +266,10 @@ fn read_item(
     let steps_node: Option<&Node> = map.optional("steps");
     let counter_node: Option<&Node> = map.optional("counter");
     let default_node: Option<&Node> = map.optional("default");
+    let marks: Option<Vec<Mark>> = match map.optional("marks") {
+        Some(value) => read_marks(value, lists, diagnostics),
+        None => Some(Vec::new()),
+    };
     map.finish(diagnostics);
 
     if let (Some(steps), Some(_)) = (steps_node, counter_node) {
@@ -154,6 +281,7 @@ fn read_item(
     }
     let display_name: String = display_name?;
     let image: AssetPath = image?;
+    let marks: Vec<Mark> = marks?;
     let progression: Progression = match (steps_node, counter_node) {
         (Some(steps), _) => Progression::Steps(read_steps(
             steps,
@@ -163,10 +291,17 @@ fn read_item(
             context,
             diagnostics,
         )?),
-        (None, Some(counter)) => Progression::Counter(read_counter(counter, diagnostics)?),
+        (None, Some(counter)) => Progression::Counter(read_counter(counter, &marks, diagnostics)?),
         (None, None) => Progression::Toggle,
     };
-    let item: ItemDefinition = ItemDefinition::new(id, display_name, image, progression);
+    let item: ItemDefinition =
+        match ItemDefinition::new(id, display_name, image, progression).with_marks(marks) {
+            Ok(item) => item,
+            Err(error) => {
+                diagnostics.error(&node.position, error.to_string());
+                return None;
+            }
+        };
     match default_node {
         Some(value) => apply_default(item, value, diagnostics),
         None => Some(item),
@@ -218,11 +353,11 @@ fn read_steps(
     }
 }
 
-fn read_counter(node: &Node, diagnostics: &mut Diagnostics) -> Option<Counter> {
+/// `counter: { max: 100 }`, or a maximum per value of a mark:
+/// `max: { vanilla: 5, mq: 6 }`.
+fn read_counter(node: &Node, marks: &[Mark], diagnostics: &mut Diagnostics) -> Option<Counter> {
     let mut map: MapReader<'_> = MapReader::of(node, "`counter`", diagnostics)?;
-    let max: Option<u32> = map
-        .required("max", diagnostics)
-        .and_then(|value| read::unsigned(value, diagnostics));
+    let max_node: Option<&Node> = map.required("max", diagnostics);
     let min: Option<u32> = match map.optional("min") {
         Some(value) => read::unsigned(value, diagnostics),
         None => Some(0),
@@ -232,13 +367,65 @@ fn read_counter(node: &Node, diagnostics: &mut Diagnostics) -> Option<Counter> {
         None => Some(1),
     };
     map.finish(diagnostics);
-    match Counter::with_bounds(min?, max?, step?) {
+    let max_node: &Node = max_node?;
+    let counter = match &max_node.value {
+        Value::Map(entries) => {
+            let (mark, maxima): (usize, Vec<u32>) =
+                maxima_by_mark(entries, &max_node.position, marks, diagnostics)?;
+            Counter::with_max_by_mark(min?, mark, maxima, step?)
+        }
+        Value::Null
+        | Value::Boolean(_)
+        | Value::Integer(_)
+        | Value::Float(_)
+        | Value::Text(_)
+        | Value::List(_) => {
+            let max: u32 = read::unsigned(max_node, diagnostics)?;
+            Counter::with_bounds(min?, max, step?)
+        }
+    };
+    match counter {
         Ok(counter) => Some(counter),
         Err(error) => {
             diagnostics.error(&node.position, error.to_string());
             None
         }
     }
+}
+
+/// Finds the mark whose values are exactly the keys of `entries`, and the
+/// maximum of each of its values, in the order of the mark.
+fn maxima_by_mark(
+    entries: &[(crate::yaml::Key, Node)],
+    position: &Position,
+    marks: &[Mark],
+    diagnostics: &mut Diagnostics,
+) -> Option<(usize, Vec<u32>)> {
+    let keys: BTreeSet<&str> = entries.iter().map(|(key, _)| key.text.as_str()).collect();
+    for (index, mark) in marks.iter().enumerate() {
+        let values: BTreeSet<&str> = mark
+            .values()
+            .iter()
+            .map(|value| value.id.as_str())
+            .collect();
+        if values != keys {
+            continue;
+        }
+        let mut maxima: Vec<u32> = Vec::new();
+        for value in mark.values() {
+            let node: &Node = entries
+                .iter()
+                .find(|(key, _)| key.text == value.id.as_str())
+                .map(|(_, node)| node)?;
+            maxima.push(read::unsigned(node, diagnostics)?);
+        }
+        return Some((index, maxima));
+    }
+    diagnostics.error(
+        position,
+        "a maximum per value needs a mark with exactly these values".to_string(),
+    );
+    None
 }
 
 /// `default: true` for a toggle, a step number or a value otherwise.

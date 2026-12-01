@@ -44,6 +44,10 @@ pub struct ItemView {
     pub image: AssetRef,
     pub text: Option<String>,
     pub text_color: String,
+    /// The label of the item's first mark, unless it is on its first value
+    /// ("nothing yet"), such as "FOR" under a medallion.
+    pub mark: Option<String>,
+    pub mark_color: String,
     pub size: u32,
     pub opacity: f32,
     pub grayscale: bool,

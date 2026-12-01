@@ -14,6 +14,8 @@ pub enum Command {
     Advance(ItemId),
     /// One step back, cyclic.
     Retreat(ItemId),
+    /// The next value of one mark of the item, cyclic.
+    CycleMark { item: ItemId, mark: usize },
     /// A full state, from a room or a save.
     SetItem(ItemId, ItemState),
     /// Every item back to its start state.
@@ -122,6 +124,12 @@ impl Tracker {
                 let (definition, state) = self.definition_and_state(&item)?;
                 let previous: ItemState = definition.retreat(&state);
                 self.store(item, previous);
+                Ok(())
+            }
+            Command::CycleMark { item, mark } => {
+                let (definition, state) = self.definition_and_state(&item)?;
+                let next: ItemState = definition.cycle_mark(&state, mark);
+                self.store(item, next);
                 Ok(())
             }
             Command::SetItem(item, state) => {

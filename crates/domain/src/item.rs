@@ -1,10 +1,7 @@
-//! Items: a progression, with its cyclic rules (docs/04-modele-domaine.md §3).
-//!
-//! Marks arrive with ticket 2.1; the state already holds them so that saves and
-//! the network format do not change then.
+//! Items: a progression plus cyclic marks (docs/04-modele-domaine.md §3).
 
 use crate::asset::AssetPath;
-use crate::id::ItemId;
+use crate::id::{Identifier, ItemId};
 use std::fmt;
 
 /// The state of one item. It is the same shape for every item, in memory, in
@@ -65,11 +62,61 @@ impl Steps {
     }
 }
 
+/// One value a mark can take, such as `forest` shown as "FOR".
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MarkValue {
+    pub id: Identifier,
+    pub label: String,
+}
+
+/// Extra information that cycles through a list of values, such as the
+/// dungeon of a medallion. The first value means "nothing yet".
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Mark {
+    name: Identifier,
+    values: Vec<MarkValue>,
+}
+
+/// Why a mark cannot be used.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MarkError {
+    NoValues,
+}
+
+impl Mark {
+    pub fn new(name: Identifier, values: Vec<MarkValue>) -> Result<Mark, MarkError> {
+        if values.is_empty() {
+            return Err(MarkError::NoValues);
+        }
+        Ok(Mark { name, values })
+    }
+
+    pub fn name(&self) -> &Identifier {
+        &self.name
+    }
+
+    pub fn values(&self) -> &[MarkValue] {
+        &self.values
+    }
+
+    fn value_count(&self) -> u32 {
+        u32::try_from(self.values.len()).unwrap_or(u32::MAX)
+    }
+}
+
+/// The highest value of a counter: fixed, or chosen by the value of a mark
+/// (5 small keys in a vanilla dungeon, 6 in its Master Quest version).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CounterMax {
+    Fixed(u32),
+    ByMark { mark: usize, maxima: Vec<u32> },
+}
+
 /// The bounds of a `counter` item, such as 0 to 100 Gold Skulltula Tokens.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Counter {
     min: u32,
-    max: u32,
+    max: CounterMax,
     step: u32,
 }
 
@@ -99,15 +146,57 @@ impl Counter {
         if step == 0 {
             return Err(CounterError::ZeroStep);
         }
-        Ok(Counter { min, max, step })
+        Ok(Counter {
+            min,
+            max: CounterMax::Fixed(max),
+            step,
+        })
+    }
+
+    /// A counter whose maximum is `maxima[i]` while mark `mark` is on value `i`.
+    pub fn with_max_by_mark(
+        min: u32,
+        mark: usize,
+        maxima: Vec<u32>,
+        step: u32,
+    ) -> Result<Counter, CounterError> {
+        if let Some(lowest_max) = maxima.iter().min()
+            && min > *lowest_max
+        {
+            return Err(CounterError::MinAboveMax {
+                min,
+                max: *lowest_max,
+            });
+        }
+        if step == 0 {
+            return Err(CounterError::ZeroStep);
+        }
+        Ok(Counter {
+            min,
+            max: CounterMax::ByMark { mark, maxima },
+            step,
+        })
     }
 
     pub fn min(&self) -> u32 {
         self.min
     }
 
-    pub fn max(&self) -> u32 {
-        self.max
+    pub fn max(&self) -> &CounterMax {
+        &self.max
+    }
+
+    /// The maximum while the item's marks are `marks`.
+    pub fn max_for(&self, marks: &[u32]) -> u32 {
+        match &self.max {
+            CounterMax::Fixed(max) => *max,
+            CounterMax::ByMark { mark, maxima } => marks
+                .get(*mark)
+                .and_then(|value| usize::try_from(*value).ok())
+                .and_then(|index| maxima.get(index))
+                .copied()
+                .unwrap_or(self.min),
+        }
     }
 
     pub fn step(&self) -> u32 {
@@ -133,6 +222,7 @@ pub struct ItemDefinition {
     name: String,
     image: AssetPath,
     progression: Progression,
+    marks: Vec<Mark>,
     start: u32,
 }
 
@@ -144,6 +234,9 @@ pub enum ItemDefinitionError {
         lowest: u32,
         highest: u32,
     },
+    /// The counter maximum follows a mark the item does not have, or does
+    /// not give a maximum for each of its values.
+    CounterMarkMismatch,
 }
 
 impl fmt::Display for ItemDefinitionError {
@@ -156,6 +249,10 @@ impl fmt::Display for ItemDefinitionError {
             } => write!(
                 formatter,
                 "the start state {start} is outside {lowest} to {highest}"
+            ),
+            ItemDefinitionError::CounterMarkMismatch => write!(
+                formatter,
+                "the counter maximum must give a value for each value of one mark"
             ),
         }
     }
@@ -175,14 +272,28 @@ impl ItemDefinition {
             name,
             image,
             progression,
+            marks: Vec::new(),
             start,
         }
+    }
+
+    /// The same item, with `marks`.
+    pub fn with_marks(self, marks: Vec<Mark>) -> Result<ItemDefinition, ItemDefinitionError> {
+        if let Progression::Counter(counter) = &self.progression
+            && let CounterMax::ByMark { mark, maxima } = counter.max()
+        {
+            let value_count: Option<usize> = marks.get(*mark).map(|found| found.values().len());
+            if value_count != Some(maxima.len()) {
+                return Err(ItemDefinitionError::CounterMarkMismatch);
+            }
+        }
+        Ok(ItemDefinition { marks, ..self })
     }
 
     /// The same item, starting at `start` (the `default` key of a pack).
     pub fn starting_at(self, start: u32) -> Result<ItemDefinition, ItemDefinitionError> {
         let lowest: u32 = self.lowest_progress();
-        let highest: u32 = self.highest_progress();
+        let highest: u32 = self.highest_progress(&self.initial_state());
         if start < lowest || start > highest {
             return Err(ItemDefinitionError::StartOutOfRange {
                 start,
@@ -209,32 +320,75 @@ impl ItemDefinition {
         &self.progression
     }
 
+    pub fn marks(&self) -> &[Mark] {
+        &self.marks
+    }
+
     pub fn lowest_progress(&self) -> u32 {
         lowest_progress_of(&self.progression)
     }
 
-    pub fn highest_progress(&self) -> u32 {
+    /// The highest progress while the item is in `state`: a counter maximum
+    /// may depend on a mark.
+    pub fn highest_progress(&self, state: &ItemState) -> u32 {
         match &self.progression {
             Progression::Toggle => 1,
             Progression::Steps(steps) => steps.count(),
-            Progression::Counter(counter) => counter.max(),
+            Progression::Counter(counter) => counter.max_for(&state.marks),
         }
     }
 
     pub fn initial_state(&self) -> ItemState {
-        ItemState::at(self.start)
+        ItemState {
+            progress: self.start,
+            marks: vec![0; self.marks.len()],
+        }
     }
 
     /// Whether `state` fits this item; states from the network are checked.
     pub fn accepts(&self, state: &ItemState) -> bool {
-        state.progress >= self.lowest_progress() && state.progress <= self.highest_progress()
+        let marks_fit: bool = state.marks.len() == self.marks.len()
+            && self
+                .marks
+                .iter()
+                .zip(&state.marks)
+                .all(|(mark, value)| *value < mark.value_count());
+        marks_fit
+            && state.progress >= self.lowest_progress()
+            && state.progress <= self.highest_progress(state)
+    }
+
+    /// The next value of mark `mark`, cyclic. A progress above a new counter
+    /// maximum is brought down to it.
+    pub fn cycle_mark(&self, state: &ItemState, mark: usize) -> ItemState {
+        let mut marks: Vec<u32> = state.marks.clone();
+        if let (Some(definition), Some(value)) = (self.marks.get(mark), marks.get_mut(mark)) {
+            let next: u32 = value.saturating_add(1);
+            *value = if next < definition.value_count() {
+                next
+            } else {
+                0
+            };
+        }
+        let mut next_state: ItemState = ItemState {
+            progress: state.progress,
+            marks,
+        };
+        next_state.progress = next_state.progress.min(self.highest_progress(&next_state));
+        next_state
+    }
+
+    /// The value of mark `mark` in `state`.
+    pub fn mark_value(&self, state: &ItemState, mark: usize) -> Option<&MarkValue> {
+        let index: usize = usize::try_from(*state.marks.get(mark)?).ok()?;
+        self.marks.get(mark)?.values().get(index)
     }
 
     /// One step further; after the highest progress, back to the lowest.
     pub fn advance(&self, state: &ItemState) -> ItemState {
         let step: u32 = self.progress_step();
         let next: u32 = match state.progress.checked_add(step) {
-            Some(value) if value <= self.highest_progress() => value,
+            Some(value) if value <= self.highest_progress(state) => value,
             Some(_) | None => self.lowest_progress(),
         };
         ItemState {
@@ -248,7 +402,7 @@ impl ItemDefinition {
         let step: u32 = self.progress_step();
         let previous: u32 = match state.progress.checked_sub(step) {
             Some(value) if value >= self.lowest_progress() => value,
-            Some(_) | None => self.highest_progress(),
+            Some(_) | None => self.highest_progress(state),
         };
         ItemState {
             progress: previous,
@@ -398,6 +552,104 @@ mod tests {
 
         assert_eq!(below_zero.progress, 100);
         assert_eq!(above_max.progress, 0);
+    }
+
+    #[test]
+    fn a_counter_maximum_can_follow_a_mark() {
+        let mode = Mark::new(
+            Identifier::parse("mode").unwrap(),
+            vec![
+                MarkValue {
+                    id: Identifier::parse("vanilla").unwrap(),
+                    label: "vanilla".to_string(),
+                },
+                MarkValue {
+                    id: Identifier::parse("mq").unwrap(),
+                    label: "MQ".to_string(),
+                },
+            ],
+        )
+        .unwrap();
+        let keys = ItemDefinition::new(
+            item_id("forest-small-key"),
+            "Forest Small Key".to_string(),
+            image("forest-small-key"),
+            Progression::Counter(Counter::with_max_by_mark(0, 0, vec![5, 6], 1).unwrap()),
+        )
+        .with_marks(vec![mode])
+        .unwrap();
+
+        let vanilla_full = ItemState {
+            progress: 5,
+            marks: vec![0],
+        };
+        let master_quest = keys.cycle_mark(&vanilla_full, 0);
+
+        assert_eq!(keys.advance(&vanilla_full).progress, 0);
+        assert_eq!(keys.advance(&master_quest).progress, 6);
+        assert_eq!(keys.mark_value(&master_quest, 0).unwrap().label, "MQ");
+    }
+
+    #[test]
+    fn a_lower_maximum_brings_the_progress_down() {
+        let mode = Mark::new(
+            Identifier::parse("mode").unwrap(),
+            vec![
+                MarkValue {
+                    id: Identifier::parse("mq").unwrap(),
+                    label: "MQ".to_string(),
+                },
+                MarkValue {
+                    id: Identifier::parse("vanilla").unwrap(),
+                    label: "vanilla".to_string(),
+                },
+            ],
+        )
+        .unwrap();
+        let keys = ItemDefinition::new(
+            item_id("forest-small-key"),
+            "Forest Small Key".to_string(),
+            image("forest-small-key"),
+            Progression::Counter(Counter::with_max_by_mark(0, 0, vec![6, 5], 1).unwrap()),
+        )
+        .with_marks(vec![mode])
+        .unwrap();
+
+        let state = keys.cycle_mark(
+            &ItemState {
+                progress: 6,
+                marks: vec![0],
+            },
+            0,
+        );
+
+        assert_eq!(state.progress, 5);
+    }
+
+    #[test]
+    fn marks_cycle_back_to_their_first_value() {
+        let dungeon = Mark::new(
+            Identifier::parse("dungeon").unwrap(),
+            vec![
+                MarkValue {
+                    id: Identifier::parse("unknown").unwrap(),
+                    label: "?".to_string(),
+                },
+                MarkValue {
+                    id: Identifier::parse("forest").unwrap(),
+                    label: "FOR".to_string(),
+                },
+            ],
+        )
+        .unwrap();
+        let medallion = toggle().with_marks(vec![dungeon]).unwrap();
+
+        let once = medallion.cycle_mark(&medallion.initial_state(), 0);
+        let twice = medallion.cycle_mark(&once, 0);
+
+        assert_eq!(medallion.mark_value(&once, 0).unwrap().label, "FOR");
+        assert_eq!(twice.marks, vec![0]);
+        assert!(!medallion.accepts(&ItemState::at(1)));
     }
 
     #[test]

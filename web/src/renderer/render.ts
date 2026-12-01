@@ -100,6 +100,11 @@ function applyItem(element: HTMLElement, item: ItemView, context: RenderContext)
   image.style.opacity = String(item.opacity);
   image.style.filter = item.grayscale ? "grayscale(1)" : "";
 
+  const mark = childOfClass(element, "span", "item-mark");
+  mark.textContent = item.mark ?? "";
+  mark.hidden = item.mark === undefined || item.mark === null;
+  mark.style.color = item.markColor;
+
   const text = childOfClass(element, "span", "item-text");
   text.textContent = item.text ?? "";
   text.hidden = item.text === undefined || item.text === null;

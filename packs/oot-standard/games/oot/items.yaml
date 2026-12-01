@@ -88,15 +88,33 @@ items:
     counter: { max: 100 }
 
   # Dungeon rewards
-  kokiri-emerald: Kokiri's Emerald
-  goron-ruby: Goron's Ruby
-  zora-sapphire: Zora's Sapphire
-  forest-medallion: Forest Medallion
-  fire-medallion: Fire Medallion
-  water-medallion: Water Medallion
-  shadow-medallion: Shadow Medallion
-  spirit-medallion: Spirit Medallion
-  light-medallion: Light Medallion
+  kokiri-emerald:
+    name: Kokiri's Emerald
+    marks: { dungeon: dungeons }
+  goron-ruby:
+    name: Goron's Ruby
+    marks: { dungeon: dungeons }
+  zora-sapphire:
+    name: Zora's Sapphire
+    marks: { dungeon: dungeons }
+  forest-medallion:
+    name: Forest Medallion
+    marks: { dungeon: dungeons }
+  fire-medallion:
+    name: Fire Medallion
+    marks: { dungeon: dungeons }
+  water-medallion:
+    name: Water Medallion
+    marks: { dungeon: dungeons }
+  shadow-medallion:
+    name: Shadow Medallion
+    marks: { dungeon: dungeons }
+  spirit-medallion:
+    name: Spirit Medallion
+    marks: { dungeon: dungeons }
+  light-medallion:
+    name: Light Medallion
+    marks: { dungeon: dungeons }
 
   # Songs
   zeldas-lullaby: Zelda's Lullaby

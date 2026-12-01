@@ -38,8 +38,14 @@ impl Session {
             ItemInput::Press(Button::Right) | ItemInput::Wheel(WheelDirection::Down) => {
                 Some(Command::Retreat(item))
             }
-            // The middle button cycles marks, which arrive with ticket 2.1.
-            ItemInput::Press(Button::Middle) => None,
+            // The middle button cycles the first mark, if the item has one.
+            ItemInput::Press(Button::Middle) => {
+                let has_mark: bool = self
+                    .tracker
+                    .definition(&item)
+                    .is_some_and(|definition| !definition.marks().is_empty());
+                has_mark.then_some(Command::CycleMark { item, mark: 0 })
+            }
         };
         match command {
             Some(command) => self.tracker.apply(command),
