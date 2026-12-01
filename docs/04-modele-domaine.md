@@ -1,0 +1,267 @@
+# RawZTracker — 04. Modèle du domaine
+
+> Ce que le tracker manipule, indépendamment du YAML, de l'écran et du réseau (couche 1 de la Clean Architecture, voir 03 §2.3).
+> Le format YAML (05) et l'architecture technique (06) découleront de ce modèle.
+> Légende : **[A]** = décidé par Alexandre, **[P]** = proposition à valider, **[?]** = question ouverte.
+
+---
+
+## 1. Vue d'ensemble
+
+```
+Pack ──contient──▶ Game ──définit──▶ Item, Zone, HintKind, Setting
+  │
+  └──contient──▶ Layout ──référence──▶ Item (par identifiant)
+
+Composition ──assemble──▶ Layouts + disposition + liens entre items + settings
+
+TrackerState ──tient──▶ l'état de chaque Item + les Hints saisis
+  ▲
+  └── modifié uniquement par des Commands (base de l'annulation et de la synchro)
+```
+
+Trois idées structurent le modèle :
+
+1. **Les données du jeu sont séparées de la présentation.** Un `Game` décrit les items ; un `Layout` les place. Un même item peut apparaître dans plusieurs layouts : c'est le même objet (02, B-C6).
+2. **Un seul modèle d'état pour tous les items.** Au lieu de 13 types d'items, quelques primitives combinables. Le protocole de synchro et les sauvegardes ne connaissent que cet état générique : ajouter un comportement ne les casse pas (leçon du PoC, 01 §2.6).
+3. **Tout changement passe par une commande.** Cela donne l'annulation, la synchro et les tests gratuitement.
+
+---
+
+## 2. Pack et Game
+
+### Pack [P]
+
+L'unité distribuée (dossier local ou store).
+
+| Champ | Exemple | Rôle |
+| --- | --- | --- |
+| `id` | `oot-standard` | Identifiant unique dans le store. |
+| `name` | `OoT Standard` | Nom affiché. |
+| `version` | `2.1.0` | Version du pack (03 §7.2). |
+| `tracker` | `0.6` | Version du tracker visée (03 §7.2). |
+| `authors` | `[Alexandre]` | |
+| `requires` | `oot-items >= 2.0` | Dépendances vers d'autres packs. |
+| contenu | games, layouts, thèmes, images | |
+
+Un pack peut ne contenir qu'un jeu (`oot-items`), que des layouts (`oot-compact-fr`), ou les deux.
+
+### Game [P]
+
+Décrit un jeu : `id` court (`oot`, `mm`), nom, et les listes suivantes.
+
+- **Items** (§3).
+- **Zones** : les lieux nommés du jeu (`kokiri-forest`, `deku-tree`…), utilisés par les hints et les labels de donjon.
+- **Types de hints** (§5).
+- **Settings** de seed (§7).
+
+Tous les identifiants d'un jeu sont **préfixés par le jeu** : `oot/hookshot`, `mm/hookshot`. Deux jeux ne partagent jamais un identifiant (02, B-C5).
+
+---
+
+## 3. Item : une progression + des marques [P]
+
+### 3.1 Le principe
+
+Chaque item a :
+
+- une **progression** principale, qui dit « combien » on l'a ;
+- zéro, une ou plusieurs **marques**, des informations annexes qui tournent sur une liste de valeurs.
+
+| Progression | État | Exemples |
+| --- | --- | --- |
+| `toggle` | 0 ou 1 | Fire Arrow, Din's Fire, Go mode |
+| `steps` | 0 à N (0 = pas obtenu) ; chaque étape a son nom, son image et/ou son texte | Hookshot → Longshot ; Bomb Bag 20 / 30 / 40 ; Strength 1 / 2 / 3 |
+| `counter` | entier entre `min` et `max`, avec un `step` | Gold Skulltulas (0-100), pièces de Triforce, petites clés |
+
+| Marque | Valeurs | Exemples |
+| --- | --- | --- |
+| liste de valeurs cyclique | la première est « rien » | Donjon d'un médaillon (`?`, `deku`, `dodongo`, `jabu`, `forest`…), coche « terminé », « MQ / vanilla » |
+
+### 3.2 Correspondance avec les anciens types (pour vérifier la couverture)
+
+L'ancien format n'influence pas la conception (02, B-F10). Ce tableau sert seulement à vérifier qu'aucun besoin réel n'est perdu.
+
+| Ancien type | Nouveau modèle |
+| --- | --- |
+| Item | `toggle` |
+| EvolutionItem, IncrementalItem | `steps` |
+| CountItem | `counter` |
+| CheckItem | `toggle` + marque `done` |
+| LabelItem | `toggle` + marque de donjon |
+| AlternateEvolutionItem | `steps` + marque |
+| AlternateCountItem | `counter` dont le `max` dépend d'une marque (`vanilla: 5`, `mq: 6`) |
+| GoModeItem | `toggle` + style « glow » dans le layout |
+| SubMenuItem, OpenLinkItem, EditableBox | Pas des items : éléments de layout (§6) |
+| ActiveItems / InactiveItems | Visibilité conditionnelle dans le layout (§6) |
+| DraggableEvolutionItem | Interaction de layout (drag & drop, Should) |
+
+### 3.3 L'état d'un item
+
+```
+ItemState {
+    progress: u32        // 0 = pas obtenu
+    marks:    Vec<u32>   // index dans la liste de valeurs de chaque marque
+}
+```
+
+C'est le seul format d'état. Il est le même pour tous les items, en mémoire, dans les sauvegardes et sur le réseau.
+
+### 3.4 Actions sur un item
+
+Les entrées brutes (clic gauche, clic droit, molette, clic milieu) sont traduites en actions par le layout. Valeurs par défaut proposées :
+
+| Entrée | Action par défaut |
+| --- | --- |
+| Clic gauche | `advance` : progression + 1 (s'arrête au max, ou repasse à 0 : [?]) |
+| Clic droit | `retreat` : progression - 1 |
+| Molette | `advance` / `retreat` (utile pour les compteurs) |
+| Clic milieu | `cycle_mark` : marque suivante |
+
+Un layout peut remplacer ces correspondances item par item.
+
+---
+
+## 4. TrackerState et Commands [P]
+
+### 4.1 L'état du tracker
+
+```
+TrackerState {
+    items: Map<ItemId, ItemState>   // seuls les items différents de leur état initial sont stockés
+    hints: List<Hint>
+    revision: u64                   // pour la synchro
+}
+```
+
+### 4.2 Les commandes
+
+Toute modification est une commande :
+
+| Commande | Effet |
+| --- | --- |
+| `Advance(item)` / `Retreat(item)` | Change la progression. |
+| `CycleMark(item, mark)` | Passe à la valeur suivante de la marque. |
+| `SetItem(item, state)` | Fixe un état complet (utilisé par la synchro et le chargement). |
+| `AddHint(hint)` / `EditHint(id, hint)` / `RemoveHint(id)` | Gère les hints. |
+| `Reset` | Remet tout à l'état initial. |
+
+Conséquences :
+
+- **Annuler / rétablir** : on garde l'historique des états avant chaque commande.
+- **Synchro** : le client transforme sa commande en `SetItem` avec l'état **absolu** résultant. Recevoir deux fois le même message ne change rien, et deux clients qui cliquent en même temps convergent sur la dernière valeur reçue par le serveur.
+- **Tests** : un test = un état de départ, une suite de commandes, un état attendu.
+
+### 4.3 Liens entre items (fusion OoTxMM, 02 B-C7)
+
+Une composition peut déclarer que plusieurs items **partagent** un même état : `oot/hookshot = mm/hookshot`. Le domaine résout chaque identifiant lié vers un état unique. Par défaut, aucun lien.
+
+---
+
+## 5. Hints [P]
+
+### 5.1 Types de hints
+
+Définis par le jeu, pour que le modèle ne soit pas propre à OoTR. Pour OoTR :
+
+| Type | Contenu | Exemple |
+| --- | --- | --- |
+| `woth` | une zone | Deku Tree is on the Way of the Hero |
+| `barren` | une zone | Gerudo Valley is barren |
+| `path` | une zone + un objectif | Fire Temple is on the path to Volvagia |
+| `location` | un emplacement + un item | Frogs 2 → Hookshot |
+| `item` | un item + une zone | the Bow is in Spirit Temple |
+| `free` | texte libre | |
+
+### 5.2 Un hint saisi
+
+```
+Hint {
+    id:     HintId
+    kind:   HintKindId        // oot/woth
+    zone:   Option<ZoneId>
+    goal:   Option<GoalId>    // pour path
+    item:   Option<ItemId>
+    text:   Option<String>    // emplacement ou note libre
+    marked: bool              // zone explorée, hint traité
+}
+```
+
+Les listes proposées à la saisie (zones, objectifs, items) viennent du jeu : la saisie se fait par recherche dans une liste, pas en tapant du texte libre (02, B-H3).
+
+---
+
+## 6. Layout [P]
+
+Un arbre de nœuds, sans aucun état propre : il lit le `TrackerState` et émet des commandes.
+
+| Nœud | Rôle |
+| --- | --- |
+| `row`, `column` | Enchaîne ses enfants horizontalement ou verticalement. |
+| `grid` | Grille de N colonnes. |
+| `item` | Affiche un item (image de l'étape courante, opacité si non obtenu, texte, marque). |
+| `text` | Texte fixe (titre de section). |
+| `image` | Image décorative. |
+| `hints` | Liste des hints d'un ou plusieurs types. |
+| `note` | Zone de texte libre (sauvegardée). |
+| `popup` | Groupe d'items qui s'ouvre au clic sur un item (ancien sous-menu). |
+| `link` | Ouvre une URL. |
+| `spacer` | Espace vide. |
+
+Propriétés communes : espacement, alignement, taille, style, et **`visible_if`** (condition sur l'état d'un item ou un setting : remplace les anciens ActiveItems / InactiveItems).
+
+Les détails (syntaxe, composants réutilisables, thèmes) appartiennent au document 05.
+
+---
+
+## 7. Composition et settings [P]
+
+### Composition
+
+```
+Composition {
+    layouts:  List<LayoutRef>        // ex. oot-standard/compact, oot-standard/keys
+    hidden:   Set<LayoutRef>         // masqués pour l'instant (02, B-C2)
+    docking:  DockTree               // disposition dans la fenêtre (02, B-C3)
+    links:    List<ItemLink>         // fusions entre jeux (§4.3)
+    settings: Map<SettingId, Value>  // settings de la seed (§7)
+}
+```
+
+`DockTree` est un arbre de découpages : une zone est soit un layout, soit une division horizontale ou verticale de deux zones avec une proportion. Un layout peut aussi être détaché dans sa propre fenêtre (Should).
+
+Une composition s'enregistre comme **preset** (02, B-C8).
+
+### Settings de seed (Should)
+
+Le jeu déclare ses settings (`oot/keysanity: bool`, `oot/mq-dungeons: 0..12`…). Les layouts et les compositions les utilisent dans `visible_if`, ou pour ajouter un layout (« si keysanity, ajouter le layout des clés »).
+
+---
+
+## 8. Room [P]
+
+Le domaine ne connaît d'une room que ce qui touche à l'état :
+
+- l'état partagé est un `TrackerState` complet, sur lequel tous les clients convergent ;
+- une room est liée à **une composition de jeux** (les mêmes jeux et les mêmes liens chez tous les participants), mais chacun peut afficher ses propres layouts et sa propre disposition ;
+- le reste (connexion, révisions, reprise après coupure) est dans l'adaptateur de synchro (06).
+
+---
+
+## 9. Questions ouvertes
+
+1. Clic gauche au maximum d'une progression : on reste au max, ou on revient à 0 ?
+2. Les hints sont-ils partagés dans une room comme les items ?
+3. Dans une room, chacun peut-il avoir ses propres layouts (proposé §8), ou tout le monde voit-il la même chose ?
+4. Faut-il gérer plusieurs **joueurs** dans une même room (restream à 2-4 coureurs) dès maintenant dans le modèle, même si l'interface vient plus tard ?
+
+---
+
+## 10. Suite du cahier des charges
+
+| Document | Contenu |
+| --- | --- |
+| 05 — Format des packs | Structure des dossiers, syntaxe YAML des jeux, layouts, thèmes, composants ; règles de validation. |
+| 06 — Architecture technique | Crates, interface WASM ↔ rendu, arbre de vue, protocole de synchro, CI. |
+| 07 — Interface | Écrans : accueil, choix de la composition, tracker, disposition, saisie des hints, rooms. |
+| 08 — Plan de réalisation | Découpage de la v1 en tickets, ordre de livraison. |
