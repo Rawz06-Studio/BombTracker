@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/brand/logo.svg" alt="RawZTracker" width="420"></p>
+
 # RawZTracker
 
 An item tracker for randomizers, starting with the

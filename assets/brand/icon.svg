@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-label="RawZTracker">
+  <!-- A grid of item slots, three of them obtained: a tracker at a glance. -->
+  <rect width="96" height="96" rx="20" fill="#1C2E31"/>
+  <g fill="#335156">
+    <rect x="16" y="16" width="18" height="18" rx="4"/>
+    <rect x="39" y="16" width="18" height="18" rx="4"/>
+    <rect x="16" y="39" width="18" height="18" rx="4"/>
+    <rect x="62" y="39" width="18" height="18" rx="4"/>
+    <rect x="39" y="62" width="18" height="18" rx="4"/>
+    <rect x="62" y="62" width="18" height="18" rx="4"/>
+  </g>
+  <g fill="#E7BF40">
+    <rect x="62" y="16" width="18" height="18" rx="4"/>
+    <rect x="39" y="39" width="18" height="18" rx="4"/>
+    <rect x="16" y="62" width="18" height="18" rx="4"/>
+  </g>
+</svg>
