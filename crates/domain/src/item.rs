@@ -1,6 +1,6 @@
 //! Items: a progression plus cyclic marks (docs/04-modele-domaine.md §3).
 
-use crate::asset::AssetPath;
+use crate::asset::Image;
 use crate::id::{Identifier, ItemId};
 use std::fmt;
 
@@ -28,7 +28,7 @@ impl ItemState {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Step {
     pub name: String,
-    pub image: AssetPath,
+    pub image: Image,
     /// A short text drawn over the image, such as "30" for a bomb bag.
     pub text: Option<String>,
 }
@@ -220,7 +220,7 @@ pub enum Progression {
 pub struct ItemDefinition {
     id: ItemId,
     name: String,
-    image: AssetPath,
+    image: Image,
     progression: Progression,
     marks: Vec<Mark>,
     start: u32,
@@ -260,12 +260,7 @@ impl fmt::Display for ItemDefinitionError {
 
 impl ItemDefinition {
     /// An item that starts at its lowest progress.
-    pub fn new(
-        id: ItemId,
-        name: String,
-        image: AssetPath,
-        progression: Progression,
-    ) -> ItemDefinition {
+    pub fn new(id: ItemId, name: String, image: Image, progression: Progression) -> ItemDefinition {
         let start: u32 = lowest_progress_of(&progression);
         ItemDefinition {
             id,
@@ -312,7 +307,7 @@ impl ItemDefinition {
         &self.name
     }
 
-    pub fn image(&self) -> &AssetPath {
+    pub fn image(&self) -> &Image {
         &self.image
     }
 
@@ -447,6 +442,7 @@ fn lowest_progress_of(progression: &Progression) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::asset::AssetPath;
     use crate::id::{GameId, Identifier, PackId};
 
     fn item_id(name: &str) -> ItemId {
@@ -456,11 +452,11 @@ mod tests {
         )
     }
 
-    fn image(name: &str) -> AssetPath {
-        AssetPath::new(
+    fn image(name: &str) -> Image {
+        Image::whole(AssetPath::new(
             PackId::new(Identifier::parse("oot-standard").unwrap()),
             format!("games/oot/images/{name}.png"),
-        )
+        ))
     }
 
     fn toggle() -> ItemDefinition {

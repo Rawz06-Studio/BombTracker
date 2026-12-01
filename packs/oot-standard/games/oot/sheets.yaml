@@ -1,0 +1,8 @@
+# The songs come from one sprite sheet, cut into named cells of 35x35 pixels.
+sheets:
+  songs:
+    file: images/songs.png
+    cell: 35x35
+    names:
+      - [zeldas-lullaby, eponas-song, sarias-song, suns-song, song-of-time, song-of-storms]
+      - [minuet-of-forest, bolero-of-fire, serenade-of-water, requiem-of-spirit, nocturne-of-shadow, prelude-of-light]

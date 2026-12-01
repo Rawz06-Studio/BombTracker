@@ -32,3 +32,37 @@ impl fmt::Display for AssetPath {
         write!(formatter, "{}/{}", self.pack, self.path)
     }
 }
+
+/// A rectangle of an image file, in pixels: one cell of a sprite sheet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ImageRegion {
+    pub x: u32,
+    pub y: u32,
+    pub width: u32,
+    pub height: u32,
+}
+
+/// An image to display: a whole file, or one cell of a sprite sheet.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Image {
+    pub asset: AssetPath,
+    pub region: Option<ImageRegion>,
+}
+
+impl Image {
+    /// A whole image file.
+    pub fn whole(asset: AssetPath) -> Image {
+        Image {
+            asset,
+            region: None,
+        }
+    }
+
+    /// One cell of a sprite sheet.
+    pub fn cell(asset: AssetPath, region: ImageRegion) -> Image {
+        Image {
+            asset,
+            region: Some(region),
+        }
+    }
+}

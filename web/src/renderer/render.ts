@@ -90,15 +90,17 @@ function applyItem(element: HTMLElement, item: ItemView, context: RenderContext)
   element.style.width = `${item.size}px`;
   element.style.height = `${item.size}px`;
 
-  const image = childOfClass(element, "img", "item-image");
+  const frame = childOfClass(element, "div", "item-frame");
+  frame.style.opacity = String(item.opacity);
+  frame.style.filter = item.grayscale ? "grayscale(1)" : "";
+  const image = childOfClass(frame, "img", "item-image");
   const source = context.assetUrl(item.image);
   if (image.getAttribute("src") !== source) {
     image.setAttribute("src", source);
   }
   image.alt = item.name;
   image.draggable = false;
-  image.style.opacity = String(item.opacity);
-  image.style.filter = item.grayscale ? "grayscale(1)" : "";
+  applyRegion(image, item);
 
   const mark = childOfClass(element, "span", "item-mark");
   mark.textContent = item.mark ?? "";
@@ -109,6 +111,20 @@ function applyItem(element: HTMLElement, item: ItemView, context: RenderContext)
   text.textContent = item.text ?? "";
   text.hidden = item.text === undefined || item.text === null;
   text.style.color = item.textColor;
+}
+
+/** Shows only the sheet cell of a sprite sheet image, scaled to the item. */
+function applyRegion(image: HTMLImageElement, item: ItemView): void {
+  const region = item.image.region;
+  if (region === undefined || region === null) {
+    image.classList.remove("item-image-cell");
+    image.style.transform = "";
+    return;
+  }
+  const scaleX = item.size / region.width;
+  const scaleY = item.size / region.height;
+  image.classList.add("item-image-cell");
+  image.style.transform = `scale(${scaleX}, ${scaleY}) translate(${-region.x}px, ${-region.y}px)`;
 }
 
 /** The child of `parent` with `className`, created once and kept. */

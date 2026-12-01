@@ -274,8 +274,8 @@ sheets:
     names:
       - [deku-stick, deku-nut, bombs, bow, fire-arrow, dins-fire]
       - [slingshot, ocarina, bombchu, hookshot, longshot, ice-arrow]
-      # "-" pour une case vide
-      - [boomerang, lens, beans, hammer, -, light-arrow]
+      # "_" pour une case vide ("-" seul n'est pas accepté par YAML entre crochets)
+      - [boomerang, lens, beans, hammer, _, light-arrow]
 ```
 
 On peut mélanger : une planche pour les items de base, des fichiers séparés pour quelques items.

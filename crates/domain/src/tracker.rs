@@ -182,7 +182,7 @@ impl Tracker {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::asset::AssetPath;
+    use crate::asset::{AssetPath, Image};
     use crate::id::{Identifier, PackId};
     use crate::item::Progression;
 
@@ -198,10 +198,10 @@ mod tests {
         ItemDefinition::new(
             item_id(name),
             name.to_string(),
-            AssetPath::new(
+            Image::whole(AssetPath::new(
                 PackId::new(Identifier::parse("oot-standard").unwrap()),
                 format!("{name}.png"),
-            ),
+            )),
             Progression::Toggle,
         )
     }

@@ -8,8 +8,8 @@ pub mod theme;
 pub mod tree;
 
 use crate::theme::Theme;
-use crate::tree::{AssetRef, ItemView, ViewKind, ViewNode, ViewTree};
-use tracker_domain::asset::AssetPath;
+use crate::tree::{AssetRef, ItemView, Region, ViewKind, ViewNode, ViewTree};
+use tracker_domain::asset::Image;
 use tracker_domain::id::ItemId;
 use tracker_domain::item::{ItemDefinition, ItemState, Progression};
 use tracker_domain::layout::{Layout, LayoutNode};
@@ -87,22 +87,21 @@ impl Builder<'_> {
         let state: ItemState = self.tracker.state(id)?;
         let obtained: bool = definition.is_obtained(&state);
         let at_max: bool = state.progress == definition.highest_progress(&state);
-        let (name, image, text): (String, &AssetPath, Option<String>) =
-            match definition.progression() {
-                Progression::Toggle => (definition.name().to_string(), definition.image(), None),
-                Progression::Steps(steps) => match definition.current_step(&state) {
-                    Some(step) => (step.name.clone(), &step.image, step.text.clone()),
-                    // Not obtained: the first step, dimmed, without its text.
-                    None => match steps.as_slice().first() {
-                        Some(first) => (first.name.clone(), &first.image, None),
-                        None => (definition.name().to_string(), definition.image(), None),
-                    },
+        let (name, image, text): (String, &Image, Option<String>) = match definition.progression() {
+            Progression::Toggle => (definition.name().to_string(), definition.image(), None),
+            Progression::Steps(steps) => match definition.current_step(&state) {
+                Some(step) => (step.name.clone(), &step.image, step.text.clone()),
+                // Not obtained: the first step, dimmed, without its text.
+                None => match steps.as_slice().first() {
+                    Some(first) => (first.name.clone(), &first.image, None),
+                    None => (definition.name().to_string(), definition.image(), None),
                 },
-                Progression::Counter(_) => {
-                    let text: Option<String> = obtained.then(|| state.progress.to_string());
-                    (definition.name().to_string(), definition.image(), text)
-                }
-            };
+            },
+            Progression::Counter(_) => {
+                let text: Option<String> = obtained.then(|| state.progress.to_string());
+                (definition.name().to_string(), definition.image(), text)
+            }
+        };
         let text_color: String = if at_max && obtained {
             self.theme.max_color.clone()
         } else {
@@ -118,8 +117,14 @@ impl Builder<'_> {
             item: id.to_string(),
             name,
             image: AssetRef {
-                pack: image.pack().as_str().to_string(),
-                path: image.path().to_string(),
+                pack: image.asset.pack().as_str().to_string(),
+                path: image.asset.path().to_string(),
+                region: image.region.map(|region| Region {
+                    x: region.x,
+                    y: region.y,
+                    width: region.width,
+                    height: region.height,
+                }),
             },
             text,
             text_color,
@@ -139,6 +144,7 @@ impl Builder<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tracker_domain::asset::AssetPath;
     use tracker_domain::game::Game;
     use tracker_domain::id::{GameId, Identifier, LayoutId, PackId};
     use tracker_domain::item::{Counter, Step, Steps};
@@ -157,8 +163,11 @@ mod tests {
         ItemId::new(GameId::new(identifier("oot")), identifier(name))
     }
 
-    fn image(name: &str) -> AssetPath {
-        AssetPath::new(pack(), format!("games/oot/images/{name}.png"))
+    fn image(name: &str) -> Image {
+        Image::whole(AssetPath::new(
+            pack(),
+            format!("games/oot/images/{name}.png"),
+        ))
     }
 
     fn tracker() -> Tracker {

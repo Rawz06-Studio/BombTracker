@@ -184,11 +184,11 @@ mod tests {
             panic!("the hookshot has steps");
         };
         assert_eq!(
-            steps.as_slice()[0].image.path(),
+            steps.as_slice()[0].image.asset.path(),
             "games/oot/images/hookshot.png"
         );
         assert_eq!(
-            steps.as_slice()[1].image.path(),
+            steps.as_slice()[1].image.asset.path(),
             "games/oot/images/longshot.png"
         );
         let bomb_bag = items.iter().find(|item| item.name() == "Bomb Bag").unwrap();

@@ -62,7 +62,7 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tracker_domain::asset::AssetPath;
+    use tracker_domain::asset::{AssetPath, Image};
     use tracker_domain::id::{GameId, Identifier, LayoutId, PackId};
     use tracker_domain::item::{ItemDefinition, ItemState, Progression};
     use tracker_domain::layout::LayoutNode;
@@ -83,7 +83,7 @@ mod tests {
             items: vec![ItemDefinition::new(
                 bow(),
                 "Bow".to_string(),
-                AssetPath::new(pack.clone(), "bow.png".to_string()),
+                Image::whole(AssetPath::new(pack.clone(), "bow.png".to_string())),
                 Progression::Toggle,
             )],
         };

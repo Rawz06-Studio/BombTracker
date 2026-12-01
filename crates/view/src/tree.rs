@@ -59,4 +59,16 @@ pub struct ItemView {
 pub struct AssetRef {
     pub pack: String,
     pub path: String,
+    /// The cell to show, for an image of a sprite sheet.
+    pub region: Option<Region>,
+}
+
+/// A rectangle of an image, in pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct Region {
+    pub x: u32,
+    pub y: u32,
+    pub width: u32,
+    pub height: u32,
 }

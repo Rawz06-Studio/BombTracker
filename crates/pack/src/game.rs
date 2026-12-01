@@ -2,11 +2,11 @@
 
 use crate::diagnostic::{Diagnostic, Diagnostics, Position};
 use crate::files::PackFiles;
-use crate::images::{ImageLookupError, find_image};
+use crate::images::{ImageLookupError, ImageSource, Sheets, find_image, read_sheets};
 use crate::read::{self, MapReader};
 use crate::yaml::{self, Node, Value};
 use std::collections::{BTreeMap, BTreeSet};
-use tracker_domain::asset::AssetPath;
+use tracker_domain::asset::Image;
 use tracker_domain::game::Game;
 use tracker_domain::id::{GameId, Identifier, ItemId, PackId};
 use tracker_domain::item::{Counter, ItemDefinition, Mark, MarkValue, Progression, Step, Steps};
@@ -45,25 +45,49 @@ pub fn read_game(
     };
     map.finish(diagnostics);
 
-    let mut items: Vec<ItemDefinition> = Vec::new();
-    for file_name in file_names {
-        let path: String = format!("games/{id}/{file_name}.yaml");
-        let Some(file_node) = load(&path, context.files, read_files, diagnostics) else {
+    // Sheets may be in any file, so every file is read before the items.
+    let file_nodes: Vec<Node> = file_names
+        .iter()
+        .filter_map(|file_name| {
+            let path: String = format!("games/{id}/{file_name}.yaml");
+            load(&path, context.files, read_files, diagnostics)
+        })
+        .collect();
+    let mut sheets: Sheets = Sheets::new();
+    let mut item_nodes: Vec<&Node> = Vec::new();
+    for file_node in &file_nodes {
+        let Some(mut file_map) = MapReader::of(file_node, &file_node.position.file, diagnostics)
+        else {
             continue;
         };
-        let Some(mut file_map) = MapReader::of(&file_node, &path, diagnostics) else {
-            continue;
-        };
-        if let Some(items_node) = file_map.optional("items") {
-            items.extend(read_items(
-                items_node,
+        if let Some(sheets_node) = file_map.optional("sheets") {
+            read_sheets(
+                sheets_node,
+                context.pack,
                 &game_id,
-                &lists,
-                context,
+                context.files,
+                &mut sheets,
                 diagnostics,
-            ));
+            );
         }
+        item_nodes.extend(file_map.optional("items"));
         file_map.finish(diagnostics);
+    }
+    let source: ImageSource<'_> = ImageSource {
+        pack: context.pack,
+        game: &game_id,
+        files: context.files,
+        sheets: &sheets,
+    };
+    let mut items: Vec<ItemDefinition> = Vec::new();
+    for items_node in item_nodes {
+        items.extend(read_items(
+            items_node,
+            &game_id,
+            &lists,
+            &source,
+            diagnostics,
+        ));
     }
     report_duplicate_items(&items, diagnostics, &game_file);
     Some(Game {
@@ -211,7 +235,7 @@ fn read_items(
     node: &Node,
     game: &GameId,
     lists: &Lists,
-    context: &GameContext<'_>,
+    source: &ImageSource<'_>,
     diagnostics: &mut Diagnostics,
 ) -> Vec<ItemDefinition> {
     let Value::Map(entries) = &node.value else {
@@ -226,7 +250,7 @@ fn read_items(
         let Some(name) = read::identifier_from(&key.text, &key.position, diagnostics) else {
             continue;
         };
-        if let Some(item) = read_item(name, value, game, lists, context, diagnostics) {
+        if let Some(item) = read_item(name, value, game, lists, source, diagnostics) {
             items.push(item);
         }
     }
@@ -239,13 +263,12 @@ fn read_item(
     node: &Node,
     game: &GameId,
     lists: &Lists,
-    context: &GameContext<'_>,
+    source: &ImageSource<'_>,
     diagnostics: &mut Diagnostics,
 ) -> Option<ItemDefinition> {
     let id: ItemId = ItemId::new(game.clone(), name.clone());
     if let Value::Text(display_name) = &node.value {
-        let image: AssetPath =
-            find_item_image(name.as_str(), &node.position, game, context, diagnostics)?;
+        let image: Image = find_item_image(name.as_str(), &node.position, source, diagnostics)?;
         return Some(ItemDefinition::new(
             id,
             display_name.clone(),
@@ -261,8 +284,7 @@ fn read_item(
         Some(value) => read::text(value, diagnostics)?,
         None => name.as_str().to_string(),
     };
-    let image: Option<AssetPath> =
-        find_item_image(&image_name, &node.position, game, context, diagnostics);
+    let image: Option<Image> = find_item_image(&image_name, &node.position, source, diagnostics);
     let steps_node: Option<&Node> = map.optional("steps");
     let counter_node: Option<&Node> = map.optional("counter");
     let default_node: Option<&Node> = map.optional("default");
@@ -280,15 +302,14 @@ fn read_item(
         return None;
     }
     let display_name: String = display_name?;
-    let image: AssetPath = image?;
+    let image: Image = image?;
     let marks: Vec<Mark> = marks?;
     let progression: Progression = match (steps_node, counter_node) {
         (Some(steps), _) => Progression::Steps(read_steps(
             steps,
             &display_name,
             &image,
-            game,
-            context,
+            source,
             diagnostics,
         )?),
         (None, Some(counter)) => Progression::Counter(read_counter(counter, &marks, diagnostics)?),
@@ -311,9 +332,8 @@ fn read_item(
 fn read_steps(
     node: &Node,
     item_name: &str,
-    item_image: &AssetPath,
-    game: &GameId,
-    context: &GameContext<'_>,
+    item_image: &Image,
+    source: &ImageSource<'_>,
     diagnostics: &mut Diagnostics,
 ) -> Option<Steps> {
     let entries: &[Node] = read::list(node, diagnostics)?;
@@ -327,9 +347,9 @@ fn read_steps(
             Some(value) => read::text(value, diagnostics).unwrap_or_default(),
             None => item_name.to_string(),
         };
-        let image: Option<AssetPath> = match map.optional("image") {
+        let image: Option<Image> = match map.optional("image") {
             Some(value) => read::text(value, diagnostics).and_then(|image_name| {
-                find_item_image(&image_name, &value.position, game, context, diagnostics)
+                find_item_image(&image_name, &value.position, source, diagnostics)
             }),
             None => Some(item_image.clone()),
         };
@@ -466,12 +486,11 @@ fn apply_default(
 fn find_item_image(
     name: &str,
     position: &Position,
-    game: &GameId,
-    context: &GameContext<'_>,
+    source: &ImageSource<'_>,
     diagnostics: &mut Diagnostics,
-) -> Option<AssetPath> {
-    match find_image(name, game, context.files) {
-        Ok(path) => Some(AssetPath::new(context.pack.clone(), path)),
+) -> Option<Image> {
+    match find_image(name, source) {
+        Ok(image) => Some(image),
         Err(ImageLookupError::NotFound { searched }) => {
             diagnostics.error(
                 position,

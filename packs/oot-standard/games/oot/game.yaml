@@ -1,5 +1,5 @@
 name: Ocarina of Time
-files: [items]
+files: [items, sheets]
 
 lists:
   dungeons:

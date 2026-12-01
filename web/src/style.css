@@ -38,12 +38,30 @@ body {
   cursor: pointer;
 }
 
+.item-frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  transition: opacity 80ms linear;
+}
+
 .item-image {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
-  transition: opacity 80ms linear;
+}
+
+/* A sprite sheet keeps its natural size; the transform shows one cell. */
+.item-image-cell {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  transform-origin: 0 0;
 }
 
 .item-text {
