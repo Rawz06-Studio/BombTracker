@@ -10,3 +10,4 @@
 | [02-besoins.md](02-besoins.md) | Requirements, technical choices and the v1 scope |
 | [03-rules.md](03-rules.md) | Development rules: languages, Clean Code, Clean Architecture, explicit Rust, versioning |
 | [04-modele-domaine.md](04-modele-domaine.md) | Domain model: games, items, state, commands, hints, layouts, compositions |
+| [05-format-packs.md](05-format-packs.md) | Pack format: folders, YAML syntax for games, layouts, themes and presets, validation |

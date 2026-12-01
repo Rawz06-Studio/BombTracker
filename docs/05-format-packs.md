@@ -1,0 +1,423 @@
+# RawZTracker — 05. Format des packs
+
+> Comment on écrit un pack : dossiers, fichiers YAML, images, règles de validation.
+> S'appuie sur le modèle du domaine (04). Le public visé est un **joueur qui n'est pas développeur** (02 §1).
+> Légende : **[A]** = décidé par Alexandre, **[P]** = proposition à valider, **[?]** = question ouverte.
+
+---
+
+## 1. Principes [P]
+
+1. **Lisible avant tout** : un fichier doit se comprendre sans documentation. Les formes courtes existent pour les cas fréquents, les formes longues pour le reste.
+2. **Un fichier = un rôle**, déterminé par le dossier où il se trouve.
+3. **Références par nom**, jamais par numéro ni par position dans une image.
+4. **Aucune erreur silencieuse** : tout nom inconnu, toute clé mal écrite, toute image manquante bloque le chargement avec un message précis.
+5. **Valeurs par défaut documentées** : ce qu'on n'écrit pas a une valeur connue et listée dans ce document.
+
+### Conventions de nommage
+
+| Quoi | Convention | Exemples |
+| --- | --- | --- |
+| **Clés** YAML (les mots du format) | `snake_case` anglais | `visible_if`, `hint_kinds` |
+| **Identifiants** (ce que l'auteur nomme) | minuscules, chiffres, tirets | `hookshot`, `forest-medallion`, `kokiri-forest` |
+| Noms affichés | texte libre, en anglais | `Forest Medallion` |
+| Couleurs | hexadécimal | `"#1C2E31"` |
+
+Les deux conventions se distinguent au premier coup d'œil : ce qui contient un `_` est un mot du format, ce qui contient un `-` est un nom choisi par l'auteur.
+
+### Références
+
+| Écriture | Signification |
+| --- | --- |
+| `hookshot` | l'item `hookshot` du jeu par défaut du fichier (déclaré par `game:`) |
+| `mm/hookshot` | l'item `hookshot` du jeu `mm` |
+| `compact` | le layout `compact` du même pack |
+| `oot-keys/keys` | le layout `keys` du pack `oot-keys` |
+
+---
+
+## 2. Structure d'un pack [P]
+
+```
+oot-standard/
+├── pack.yaml               # le manifeste
+├── games/
+│   └── oot/                # un dossier par jeu ; le nom du dossier est l'identifiant du jeu
+│       ├── game.yaml       # nom, listes, zones, types de hints, settings
+│       ├── items.yaml      # les items
+│       ├── sheets.yaml     # planches de sprites (facultatif)
+│       └── images/         # une image par item, et/ou des planches
+├── layouts/                # un fichier par layout ; nom du fichier = identifiant
+│   ├── compact.yaml
+│   ├── keys.yaml
+│   └── hints.yaml
+├── themes/
+│   └── dark.yaml
+├── presets/                # compositions prêtes à l'emploi
+│   └── keysanity.yaml
+├── fonts/
+└── images/                 # images de décor partagées par les layouts
+```
+
+- Tous les dossiers sont facultatifs : un pack peut ne contenir que des layouts (et dépendre d'un pack qui fournit le jeu).
+- Dans un dossier de jeu, on peut découper librement en plusieurs fichiers (`items-dungeons.yaml`, `items-songs.yaml`…) : **tous les `.yaml` du dossier sont lus et fusionnés**. Un identifiant défini deux fois est une erreur.
+
+---
+
+## 3. Le manifeste : `pack.yaml` [P]
+
+```yaml
+id: oot-standard
+name: OoT Standard
+version: 1.0.0          # version du pack (03 §7.2)
+tracker: "0.1"          # version du tracker visée (03 §7.2)
+authors: [RawZ]
+description: Item tracker for OoTR standard races, with keys and hints.
+requires:               # facultatif
+  oot-items: ">= 2.0"
+```
+
+| Clé | Obligatoire | Défaut |
+| --- | --- | --- |
+| `id`, `name`, `version`, `tracker` | oui | |
+| `authors`, `description` | non | vide |
+| `requires` | non | aucune dépendance |
+
+---
+
+## 4. Un jeu
+
+### 4.1 `game.yaml`
+
+```yaml
+name: Ocarina of Time
+
+# Listes de valeurs réutilisables par les marques des items
+lists:
+  dungeons:
+    - { id: unknown, label: "?" }
+    - { id: deku,    label: DEKU }
+    - { id: dodongo, label: DC }
+    - { id: jabu,    label: JABU }
+    - { id: forest,  label: FOR }
+    - { id: fire,    label: FIR }
+    - { id: water,   label: WAT }
+    - { id: shadow,  label: SHA }
+    - { id: spirit,  label: SPI }
+    - { id: free,    label: FREE }
+
+# Les lieux du jeu, pour les hints
+zones:
+  kokiri-forest: Kokiri Forest
+  lost-woods: Lost Woods
+  deku-tree: Deku Tree
+  # ...
+
+# Les objectifs des hints « path »
+goals:
+  gohma: Queen Gohma
+  volvagia: Volvagia
+  gold-skulltula: Gold Skulltula Tokens
+  # ...
+
+# Les types de hints et les champs à saisir
+hint_kinds:
+  woth:     { name: Way of the Hero, fields: [zone] }
+  barren:   { name: Barren,          fields: [zone] }
+  path:     { name: Path,            fields: [zone, goal] }
+  location: { name: Location,        fields: [text, item] }
+  item:     { name: Item,            fields: [item, zone] }
+  free:     { name: Note,            fields: [text] }
+
+# Settings de la seed (Should)
+settings:
+  keysanity: { name: Keysanity, type: bool, default: false }
+  mq-dungeons: { name: MQ dungeons, type: number, min: 0, max: 12, default: 0 }
+```
+
+Champs de hint disponibles : `zone`, `goal`, `item`, `text`.
+
+### 4.2 `items.yaml`
+
+Chaque item est une **progression** (`toggle` par défaut, `steps` ou `counter`) avec des **marques** facultatives (04 §3).
+
+```yaml
+items:
+  # Toggle : la forme la plus courte
+  fire-arrow: Fire Arrow
+  dins-fire: Din's Fire
+
+  # Steps : une étape par entrée, dans l'ordre
+  hookshot:
+    name: Hookshot
+    steps:
+      - { name: Hookshot, image: hookshot }
+      - { name: Longshot, image: longshot }
+
+  # Steps qui ne changent que le texte affiché
+  bomb-bag:
+    name: Bomb Bag
+    steps:
+      - { text: "20" }
+      - { text: "30" }
+      - { text: "40" }
+
+  # Counter
+  gold-skulltula:
+    name: Gold Skulltula Token
+    counter: { max: 100 }
+
+  # Toggle + marque qui parcourt la liste « dungeons »
+  forest-medallion:
+    name: Forest Medallion
+    marks:
+      dungeon: dungeons
+
+  # Counter dont le max dépend d'une marque (vanilla / MQ)
+  forest-small-key:
+    name: Forest Temple Small Key
+    marks:
+      mode: [vanilla, mq]
+    counter:
+      max: { vanilla: 5, mq: 6 }
+```
+
+| Clé d'un item | Défaut |
+| --- | --- |
+| `name` | obligatoire (la forme courte `id: Nom` le fournit) |
+| `image` | une image du même nom que l'item (§5) |
+| `steps` | aucune : l'item est un `toggle` |
+| `counter.min` / `counter.step` / `counter.start` | `0` / `1` / `min` |
+| `marks` | aucune |
+| `steps[].image` | l'image de l'item |
+| `steps[].name` | le nom de l'item |
+
+`steps` et `counter` ne peuvent pas être utilisés ensemble.
+
+---
+
+## 5. Images [A] [P]
+
+Une image se désigne **par son nom**, sans extension. Le tracker la cherche dans cet ordre :
+
+1. dans les **planches** déclarées par `sheets.yaml` ;
+2. dans le dossier `images/` du jeu, puis dans le dossier `images/` du pack : `hookshot.png`, `hookshot.svg` ou `hookshot.webp`.
+
+Un nom trouvé à deux endroits est une **erreur** (ambiguïté), pas un choix silencieux.
+
+### Une image par item
+
+Il suffit de déposer `images/hookshot.png` : l'item `hookshot` l'utilise sans rien écrire.
+
+### Planches de sprites : `sheets.yaml`
+
+Les cases sont **nommées**, ligne par ligne :
+
+```yaml
+sheets:
+  items:
+    file: images/items.png
+    cell: 32x32
+    names:
+      - [deku-stick, deku-nut, bombs, bow, fire-arrow, dins-fire]
+      - [slingshot, ocarina, bombchu, hookshot, longshot, ice-arrow]
+      # "-" pour une case vide
+      - [boomerang, lens, beans, hammer, -, light-arrow]
+```
+
+On peut mélanger : une planche pour les items de base, des fichiers séparés pour quelques items.
+
+Formats acceptés : PNG, WebP, SVG. Polices : TTF, OTF, WOFF2.
+
+---
+
+## 6. Layouts
+
+### 6.1 Structure d'un fichier
+
+```yaml
+name: Compact
+game: oot               # jeu par défaut des références d'items
+theme: dark             # facultatif, sinon le thème par défaut
+resize: scale           # scale (tout grandit) ou reflow (les grilles se réorganisent)
+
+content:
+  - row: [deku-stick, deku-nut, bomb-bag, bow, fire-arrow, dins-fire]
+  - row: [slingshot, ocarina, bombchu, hookshot, ice-arrow, farores-wind]
+  - grid:
+      columns: 6
+      items:
+        - forest-medallion
+        - fire-medallion
+        - water-medallion
+        - spirit-medallion
+        - shadow-medallion
+        - light-medallion
+```
+
+### 6.2 Les nœuds
+
+Chaque entrée de `content` est un nœud. Une **liste de noms** est la forme courte d'une liste d'items.
+
+| Nœud | Forme courte | Forme longue (clés principales) |
+| --- | --- | --- |
+| `row` | `row: [a, b, c]` | `gap`, `align`, `content` |
+| `column` | `column: [a, b, c]` | `gap`, `align`, `content` |
+| `grid` | | `columns` (nombre, ou `auto` en reflow), `gap`, `items` ou `content` |
+| `item` | `- hookshot` | `item`, `style`, `size`, `show` (`image`, `text`, `mark`), `on` (actions) |
+| `text` | `text: Songs` | `text`, `style` |
+| `image` | `image: separator` | `image`, `size` |
+| `hints` | `hints: [woth, barren]` | `kinds`, `max`, `style` |
+| `note` | `note: notes` | identifiant de la note, `lines` |
+| `popup` | | `trigger` (l'item qui l'ouvre), `content` |
+| `link` | | `text` ou `image`, `url` |
+| `spacer` | `spacer: 8` | taille |
+| `include` | `include: medallions` | un fragment (§6.4) |
+
+Exemple de forme longue :
+
+```yaml
+content:
+  - row:
+      gap: 8
+      align: center
+      content:
+        - item: hookshot
+          size: 40
+        - item: forest-medallion
+          show: [image, mark]          # affiche la marque « donjon » sous l'image
+        - item: bomb-bag
+          on:
+            left_click: retreat         # remplace les actions par défaut (04 §3.4)
+            right_click: advance
+```
+
+### 6.3 Visibilité conditionnelle
+
+Tout nœud accepte `visible_if`. Les conditions sont **structurées**, pas du texte à interpréter : elles se valident au chargement.
+
+```yaml
+visible_if: { setting: keysanity }                     # setting booléen vrai
+visible_if: { item: hookshot }                         # item obtenu (progression > 0)
+visible_if: { item: hookshot, at_least: 2 }            # Longshot
+visible_if: { item: forest-small-key, mark: { mode: mq } }
+visible_if: { not: { setting: keysanity } }
+visible_if: { all: [ { item: bow }, { item: fire-arrow } ] }
+visible_if: { any: [ { item: hookshot }, { item: mm/hookshot } ] }
+```
+
+### 6.4 Réutilisation : fragments et styles
+
+- Un **fragment** est un fichier de `layouts/` qui commence par `fragment: true`. Il ne s'affiche pas seul ; on l'insère avec `include: medallions`. Il évite de recopier un bloc (les médaillons, la ligne des chansons) entre plusieurs layouts.
+- Un **style** est un ensemble nommé de propriétés défini dans le thème (§7), appliqué avec `style: big`.
+- [P] Les **composants paramétrés** (un bloc réutilisé avec des items différents) sont reportés : on verra à l'usage si les fragments et les styles suffisent.
+
+### 6.5 Taille et redimensionnement
+
+- Les tailles s'expriment en **unités logiques** : 1 unité = 1 pixel à l'échelle 1.
+- `resize: scale` : le layout est calculé à sa taille naturelle, puis agrandi ou réduit pour remplir sa zone. Rendu identique à toutes les tailles.
+- `resize: reflow` : les grilles avec `columns: auto` placent autant de colonnes que la largeur le permet ; les tailles d'items restent fixes.
+- Les images SVG restent nettes à toutes les échelles. Les images bitmap peuvent demander un rendu `pixelated` (thème) pour le pixel art.
+
+---
+
+## 7. Thèmes : `themes/<id>.yaml` [P]
+
+```yaml
+background: "#1C2E31"
+font: { file: fonts/outfit-bold.ttf, size: 11, color: "#FFFFFF" }
+
+item:
+  size: 32
+  gap: 4
+  missing: { opacity: 0.5, grayscale: true }   # item pas obtenu
+  max_color: "#00FF00"                          # compteur ou étapes au maximum
+  rendering: smooth                             # ou pixelated
+
+styles:
+  big:     { size: 48 }
+  title:   { font: { size: 14 }, color: "#FFD200" }
+  go-mode: { glow: images/glow.png }
+```
+
+Un layout sans thème utilise le thème par défaut du tracker. Un style peut redéfinir n'importe quelle propriété du thème pour un nœud.
+
+---
+
+## 8. Presets : `presets/<id>.yaml` [P]
+
+Une composition prête à l'emploi (04 §7). La disposition réutilise le vocabulaire des layouts (`row`, `column`) avec des proportions.
+
+```yaml
+name: Keysanity
+layouts: [compact, keys, hints]
+
+arrangement:
+  row:
+    - compact: 70%
+    - column: [keys, hints]       # partagent les 30 % restants à parts égales
+
+settings:
+  oot/keysanity: true
+```
+
+Preset OoTxMM, avec deux jeux et une fusion d'items :
+
+```yaml
+name: OoTxMM shared items
+layouts: [oot-standard/compact, mm-standard/compact]
+arrangement:
+  row: [oot-standard/compact, mm-standard/compact]
+links:
+  - [oot/hookshot, mm/hookshot]
+  - [oot/bow, mm/bow]
+```
+
+---
+
+## 9. Validation [P]
+
+Le pack est entièrement vérifié **au chargement**, et par la CI du store avant publication. Chaque message donne **le fichier, la ligne, la colonne et une suggestion** quand c'est possible.
+
+```
+error: unknown item "hookshoot"
+  --> layouts/compact.yaml:4:38
+   |
+ 4 |   - row: [slingshot, ocarina, bombchu, hookshoot]
+   |                                        ^^^^^^^^^ did you mean "hookshot"?
+```
+
+### Erreurs (le pack ne se charge pas)
+
+- Fichier YAML mal formé.
+- **Clé inconnue** (`colums`, `visibleif`) : avec suggestion de la clé proche.
+- Clé obligatoire absente, valeur du mauvais type, nombre hors limites.
+- Identifiant invalide (majuscules, espaces) ou défini deux fois.
+- Référence vers un item, une liste, une zone, un layout, un style ou un setting inconnu.
+- Image introuvable ou ambiguë ; police introuvable.
+- `steps` et `counter` ensemble.
+- `include` qui forme une boucle.
+- Version du tracker incompatible (03 §7.2), dépendance manquante ou de mauvaise version.
+
+### Avertissements (le pack se charge)
+
+- Image ou police jamais utilisée.
+- Item défini mais présent dans aucun layout du pack.
+
+### Schéma pour l'éditeur
+
+Le tracker publie un **schéma JSON** par version. Une ligne en tête de fichier active l'autocomplétion, la documentation au survol et le soulignement des erreurs dans VS Code (extension YAML de Red Hat) :
+
+```yaml
+# yaml-language-server: $schema=https://<à définir>/schemas/0.1/layout.json
+```
+
+---
+
+## 10. Questions ouvertes
+
+1. Conventions de nommage : `snake_case` pour les clés et tirets pour les identifiants (§1), ça te convient ?
+2. `toggle` par défaut quand ni `steps` ni `counter` n'est écrit (§4.2) : implicite mais très concis. On garde, ou on exige `type: toggle` ?
+3. Fusion automatique de tous les `.yaml` d'un dossier de jeu (§2) : pratique pour découper, mais un fichier oublié dans le dossier est lu quand même. On garde ?
+4. Composants paramétrés reportés (§6.4) : d'accord pour commencer avec fragments + styles ?
+5. Les emplacements (`location`) des hints : texte libre (§4.1), ou une liste complète des emplacements du jeu à maintenir dans le pack ?
