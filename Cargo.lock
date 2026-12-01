@@ -3918,14 +3918,14 @@ dependencies = [
 
 [[package]]
 name = "tracker-application"
-version = "0.0.0"
+version = "0.1.13"
 dependencies = [
  "tracker-domain",
 ]
 
 [[package]]
 name = "tracker-cli"
-version = "0.0.0"
+version = "0.1.13"
 dependencies = [
  "tracker-domain",
  "tracker-pack",
@@ -3933,7 +3933,7 @@ dependencies = [
 
 [[package]]
 name = "tracker-desktop"
-version = "0.0.0"
+version = "0.1.13"
 dependencies = [
  "notify",
  "serde",
@@ -3944,11 +3944,11 @@ dependencies = [
 
 [[package]]
 name = "tracker-domain"
-version = "0.0.0"
+version = "0.1.13"
 
 [[package]]
 name = "tracker-pack"
-version = "0.0.0"
+version = "0.1.13"
 dependencies = [
  "jsonschema",
  "saphyr",
@@ -3960,14 +3960,14 @@ dependencies = [
 
 [[package]]
 name = "tracker-protocol"
-version = "0.0.0"
+version = "0.1.13"
 dependencies = [
  "tracker-domain",
 ]
 
 [[package]]
 name = "tracker-server"
-version = "0.0.0"
+version = "0.1.13"
 dependencies = [
  "tracker-domain",
  "tracker-protocol",
@@ -3975,7 +3975,7 @@ dependencies = [
 
 [[package]]
 name = "tracker-view"
-version = "0.0.0"
+version = "0.1.13"
 dependencies = [
  "serde",
  "tracker-application",
@@ -3986,7 +3986,7 @@ dependencies = [
 
 [[package]]
 name = "tracker-wasm"
-version = "0.0.0"
+version = "0.1.13"
 dependencies = [
  "serde",
  "tracker-application",
