@@ -14,8 +14,8 @@ use tracker_domain::asset::{AssetPath, Image};
 use tracker_domain::id::{Identifier, ItemId};
 use tracker_domain::item::{ItemDefinition, ItemState, Progression};
 use tracker_domain::layout::{
-    Action, ImageNode, ItemActions, ItemNode, Layout, LayoutNode, LinkLabel, LinkNode, NoteNode,
-    PopupNode, TextNode,
+    Action, GridColumns, ImageNode, ItemActions, ItemNode, Layout, LayoutNode, LinkLabel, LinkNode,
+    NoteNode, PopupNode, Resize, TextNode,
 };
 use tracker_domain::theme::{Rendering, Style, Theme};
 use tracker_domain::tracker::Tracker;
@@ -95,6 +95,7 @@ pub fn build_view(
         },
         background: theme.background.as_str().to_string(),
         pixelated: theme.rendering == Rendering::Pixelated,
+        scale_to_window: layout.resize == Resize::Scale,
         fonts,
     }
 }
@@ -130,7 +131,11 @@ impl Builder<'_> {
             ),
             LayoutNode::Grid(grid) => (
                 ViewKind::Grid {
-                    columns: grid.columns(),
+                    columns: match grid.columns() {
+                        GridColumns::Fixed(count) => Some(count),
+                        GridColumns::Automatic => None,
+                    },
+                    item_size: self.theme.item_size,
                     gap: grid.gap.unwrap_or(self.theme.gap),
                 },
                 self.children(&grid.children, key),
@@ -376,6 +381,7 @@ mod tests {
             id: LayoutId::new(pack(), identifier("compact")),
             name: "Compact".to_string(),
             theme: None,
+            resize: Resize::Scale,
             content: vec![LayoutNode::Row(Container {
                 gap: Some(8),
                 children: vec![

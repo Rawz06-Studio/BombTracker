@@ -13,8 +13,27 @@ body {
   user-select: none;
 }
 
+html,
+body {
+  height: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
 #tracker {
   display: inline-block;
+}
+
+/* resize: scale — the root is scaled from its top left corner. */
+#tracker > * {
+  transform-origin: 0 0;
+}
+
+/* resize: reflow — the layout takes the width and grids fill it. */
+#tracker.reflow {
+  display: block;
+  height: 100%;
+  overflow: auto;
 }
 
 .node-row {
@@ -180,4 +199,8 @@ body {
 .diagnostics-note {
   margin: 0 0 6px;
   font-style: italic;
+}
+
+#tracker.reflow > .node-column {
+  align-items: stretch;
 }

@@ -214,7 +214,7 @@ fn warn_about_unused_files(
 mod tests {
     use super::*;
     use crate::diagnostic::{Location, Position, Severity};
-    use tracker_domain::layout::Action;
+    use tracker_domain::layout::{Action, GridColumns, Resize};
 
     fn pack_files(extra: &[(&str, &str)]) -> PackFiles {
         let mut files = PackFiles::new();
@@ -680,6 +680,31 @@ mod tests {
             messages(&report),
             vec!["this file is not used by any item, layout or theme"]
         );
+    }
+
+    #[test]
+    fn a_reflow_layout_can_use_automatic_columns() {
+        let files = pack_files(&[(
+            "layouts/compact.yaml",
+            "name: Compact\ngame: oot\nresize: reflow\ncontent:\n  - grid:\n      columns: auto\n      items: [bomb-bag, hookshot]\n",
+        )]);
+
+        let report = read_pack(&files);
+
+        assert_eq!(messages(&report), Vec::<String>::new());
+        let layout = &report.pack.unwrap().layouts[0];
+        assert_eq!(layout.resize, Resize::Reflow);
+        let LayoutNode::Grid(grid) = &layout.content[0] else {
+            panic!("the node is a grid");
+        };
+        assert_eq!(grid.columns(), GridColumns::Automatic);
+    }
+
+    #[test]
+    fn layouts_scale_with_the_window_by_default() {
+        let pack = read_pack(&pack_files(&[])).pack.unwrap();
+
+        assert_eq!(pack.layouts[0].resize, Resize::Scale);
     }
 
     #[test]

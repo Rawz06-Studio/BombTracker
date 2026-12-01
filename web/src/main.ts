@@ -6,7 +6,7 @@ import { isDesktop, tauriHost } from "./host/tauri.js";
 import { webHost } from "./host/web.js";
 import { showDiagnostics } from "./renderer/diagnostics.js";
 import { listenToInputs } from "./renderer/inputs.js";
-import { render } from "./renderer/render.js";
+import { fitToWindow, render } from "./renderer/render.js";
 
 /** The pack opened at start, until the composition screen exists (M3). */
 const DEFAULT_PACK = "oot-standard";
@@ -46,6 +46,13 @@ async function start(): Promise<void> {
     }
     redraw();
   };
+
+  new ResizeObserver(() => {
+    const tree = engine.view().tree;
+    if (tree !== undefined && tree !== null) {
+      fitToWindow(tracker, tree.scaleToWindow);
+    }
+  }).observe(document.body);
 
   listenToInputs(tracker, (input: InputEvent) => {
     engine.input(input);

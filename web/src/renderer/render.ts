@@ -21,11 +21,40 @@ export function render(container: HTMLElement, tree: ViewTree, context: RenderCo
   loadFonts(tree.fonts, context);
   container.classList.toggle("pixelated", tree.pixelated);
   container.style.setProperty("--tracker-background", tree.background);
+  container.classList.toggle("reflow", !tree.scaleToWindow);
   const previous = container.firstElementChild;
   const element = renderNode(tree.root, previous instanceof HTMLElement ? previous : null, context);
   if (element !== previous) {
     container.replaceChildren(element);
   }
+  fitToWindow(container, tree.scaleToWindow);
+}
+
+/**
+ * `resize: scale`: draws the layout at its natural size, then scales it so
+ * that it fills the window without changing its proportions.
+ */
+export function fitToWindow(container: HTMLElement, scaleToWindow: boolean): void {
+  const root = container.firstElementChild;
+  if (!(root instanceof HTMLElement)) {
+    return;
+  }
+  root.style.transform = "";
+  container.style.width = "";
+  container.style.height = "";
+  if (!scaleToWindow) {
+    return;
+  }
+  const width = root.offsetWidth;
+  const height = root.offsetHeight;
+  const available = container.parentElement?.getBoundingClientRect();
+  if (width === 0 || height === 0 || available === undefined) {
+    return;
+  }
+  const scale = Math.min(available.width / width, available.height / height);
+  root.style.transform = `scale(${scale})`;
+  container.style.width = `${width * scale}px`;
+  container.style.height = `${height * scale}px`;
 }
 
 const loadedFonts = new Set<string>();
@@ -111,7 +140,10 @@ function applyKind(element: HTMLElement, kind: ViewKind, context: RenderContext)
     case "grid":
       element.className = "node-grid";
       style.gap = `${kind.gap}px`;
-      style.gridTemplateColumns = `repeat(${kind.columns}, max-content)`;
+      style.gridTemplateColumns =
+        kind.columns === undefined || kind.columns === null
+          ? `repeat(auto-fill, ${kind.itemSize}px)`
+          : `repeat(${kind.columns}, max-content)`;
       return;
     case "text":
       element.className = "node-text";

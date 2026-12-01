@@ -12,8 +12,8 @@ use tracker_domain::asset::Image;
 use tracker_domain::id::{GameId, Identifier, ItemId, LayoutId, PackId};
 use tracker_domain::item::ItemDefinition;
 use tracker_domain::layout::{
-    Action, Condition, Container, Grid, ImageNode, ItemActions, ItemNode, Layout, LayoutNode,
-    LinkLabel, LinkNode, NoteNode, PopupNode, TextNode,
+    Action, Condition, Container, Grid, GridColumns, ImageNode, ItemActions, ItemNode, Layout,
+    LayoutNode, LinkLabel, LinkNode, NoteNode, PopupNode, Resize, TextNode,
 };
 
 /// What reading a layout needs to know: the items, styles and files it may use.
@@ -81,6 +81,9 @@ pub fn read_layout(
         .optional("game")
         .and_then(|value| read::identifier(value, state.diagnostics))
         .map(GameId::new);
+    let resize: Option<Resize> = map
+        .optional("resize")
+        .and_then(|value| read_resize(value, state.diagnostics));
     // Read by `theme_of` before the layout; marked as known here.
     let _theme: Option<&Node> = map.optional("theme");
     if let Some(fragment) = map.optional("fragment") {
@@ -102,6 +105,7 @@ pub fn read_layout(
         id,
         name: name?,
         theme: context.theme.cloned(),
+        resize: resize.unwrap_or(Resize::Scale),
         content,
     })
 }
@@ -419,9 +423,9 @@ impl NodeReader<'_> {
     /// `grid: { columns: 6, gap: 4, items: [...] }` (`content` works too).
     fn grid(&self, node: &Node, state: &mut ReadState<'_>) -> Option<Grid> {
         let mut map: MapReader<'_> = MapReader::of(node, "a grid", state.diagnostics)?;
-        let columns: Option<u32> = map
+        let columns: Option<GridColumns> = map
             .required("columns", state.diagnostics)
-            .and_then(|value| read::unsigned(value, state.diagnostics));
+            .and_then(|value| grid_columns(value, state.diagnostics));
         let gap: Option<u32> = map
             .optional("gap")
             .and_then(|value| read::unsigned(value, state.diagnostics));
@@ -758,6 +762,30 @@ fn read_action(node: &Node, diagnostics: &mut Diagnostics) -> Option<Action> {
                 format!(
                     "unknown action `{other}`: expected advance, retreat, cycle_mark, toggle_popup or nothing"
                 ),
+            );
+            None
+        }
+    }
+}
+
+/// `columns: 6`, or `columns: auto` to fill the width in reflow mode.
+fn grid_columns(node: &Node, diagnostics: &mut Diagnostics) -> Option<GridColumns> {
+    if node.value == Value::Text("auto".to_string()) {
+        return Some(GridColumns::Automatic);
+    }
+    read::unsigned(node, diagnostics).map(GridColumns::Fixed)
+}
+
+/// `resize: scale` (the default) or `resize: reflow`.
+fn read_resize(node: &Node, diagnostics: &mut Diagnostics) -> Option<Resize> {
+    let written: String = read::text(node, diagnostics)?;
+    match written.as_str() {
+        "scale" => Some(Resize::Scale),
+        "reflow" => Some(Resize::Reflow),
+        other => {
+            diagnostics.error(
+                &node.position,
+                format!("unknown resize `{other}`: expected scale or reflow"),
             );
             None
         }

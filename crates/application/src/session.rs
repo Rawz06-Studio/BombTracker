@@ -114,7 +114,7 @@ mod tests {
     use tracker_domain::asset::{AssetPath, Image};
     use tracker_domain::id::{GameId, LayoutId, PackId};
     use tracker_domain::item::{ItemDefinition, ItemState, Progression};
-    use tracker_domain::layout::{ItemActions, ItemNode, LayoutNode};
+    use tracker_domain::layout::{ItemActions, ItemNode, LayoutNode, Resize};
 
     fn identifier(text: &str) -> Identifier {
         Identifier::parse(text).unwrap()
@@ -140,6 +140,7 @@ mod tests {
             id: LayoutId::new(pack, identifier("compact")),
             name: "Compact".to_string(),
             theme: None,
+            resize: Resize::Scale,
             content: vec![LayoutNode::Item(ItemNode {
                 item: bow(),
                 style: None,

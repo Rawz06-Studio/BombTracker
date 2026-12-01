@@ -14,7 +14,26 @@ pub struct Layout {
     pub name: String,
     /// The theme of the pack this layout uses; the standard theme if absent.
     pub theme: Option<Identifier>,
+    /// How the layout follows the size of its window.
+    pub resize: Resize,
     pub content: Vec<LayoutNode>,
+}
+
+/// How a layout follows the size of its window (docs/05-format-packs.md §6.5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Resize {
+    /// Drawn at its natural size, then scaled to fill the window.
+    Scale,
+    /// Items keep their size; grids with automatic columns fill the width.
+    Reflow,
+}
+
+/// The number of columns of a grid.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GridColumns {
+    Fixed(u32),
+    /// As many as the width allows (`columns: auto`).
+    Automatic,
 }
 
 /// One node of a layout.
@@ -196,7 +215,7 @@ pub struct Container {
 /// The children of a grid.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Grid {
-    columns: u32,
+    columns: GridColumns,
     pub gap: Option<u32>,
     pub children: Vec<LayoutNode>,
 }
@@ -209,11 +228,11 @@ pub enum GridError {
 
 impl Grid {
     pub fn new(
-        columns: u32,
+        columns: GridColumns,
         gap: Option<u32>,
         children: Vec<LayoutNode>,
     ) -> Result<Grid, GridError> {
-        if columns == 0 {
+        if columns == GridColumns::Fixed(0) {
             return Err(GridError::NoColumns);
         }
         Ok(Grid {
@@ -223,7 +242,7 @@ impl Grid {
         })
     }
 
-    pub fn columns(&self) -> u32 {
+    pub fn columns(&self) -> GridColumns {
         self.columns
     }
 }

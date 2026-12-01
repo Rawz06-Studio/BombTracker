@@ -12,6 +12,9 @@ pub struct ViewTree {
     pub background: String,
     /// Sharp pixels for every image, for pixel art.
     pub pixelated: bool,
+    /// Scale the whole layout to fill the window (`resize: scale`); otherwise
+    /// it keeps its size and automatic grids fill the width.
+    pub scale_to_window: bool,
     /// The pack fonts the tree uses, to load before drawing.
     pub fonts: Vec<FontFace>,
 }
@@ -46,7 +49,11 @@ pub struct ViewNode {
 
 /// What a node is, with everything needed to draw it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Tsify)]
-#[serde(tag = "type", rename_all = "camelCase")]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum ViewKind {
     Row {
         gap: u32,
@@ -54,9 +61,11 @@ pub enum ViewKind {
     Column {
         gap: u32,
     },
+    /// `columns` absent: as many columns of `item_size` as the width allows.
     Grid {
-        columns: u32,
+        columns: Option<u32>,
         gap: u32,
+        item_size: u32,
     },
     Item(Box<ItemView>),
     Text {
