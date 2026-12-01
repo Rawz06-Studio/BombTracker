@@ -249,7 +249,9 @@ Le jeu déclare ses settings (`oot/keysanity: bool`, `oot/mq-dungeons: 0..12`…
 - [A] **Tout est partagé, tout le monde voit la même chose** : l'état des items, les **hints**, et la **composition entière** (layouts, layouts masqués, disposition, liens, settings). Un changement de composition fait par un participant s'applique chez tous.
 - [P] Seule la **taille de la fenêtre** reste propre à chacun : la disposition est partagée en proportions, et chaque écran la met à son échelle.
 - [A] **Une room = un seul état = un coureur.** Pour un restream à plusieurs coureurs, on ouvre une room par coureur.
-- [A] **Pas de limite de participants** : n'importe qui ayant le nom de la room peut la rejoindre et modifier l'état.
+- [A] **Pas de limite de participants** : n'importe qui ayant le nom de la room (et son mot de passe, s'il y en a un) peut la rejoindre et modifier l'état.
+- [A] **Mot de passe facultatif**, choisi à la création de la room, pour empêcher les intrus de la rejoindre.
+- [A] Chaque participant a un **nom affiché**, visible par les autres participants.
 - [P] Le reste (connexion, révisions, reprise après coupure, version du protocole) est dans l'adaptateur de synchro (06).
 
 ---

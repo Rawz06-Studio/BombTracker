@@ -24,7 +24,7 @@
 | Jouer seul | Accueil → choisir un preset (ou composer) → tracker |
 | Reprendre une partie | Accueil → session récente → tracker, dans l'état où on l'a laissé |
 | Tracker à plusieurs | Accueil → *Join room* → nom de la room → tracker partagé |
-| Afficher une room dans OBS | Copier le lien d'affichage de la room → source navigateur OBS |
+| Afficher son tracker dans OBS | Capture de la fenêtre, ou lien de la room en source navigateur |
 | Créer un layout | Écrire le YAML dans son éditeur → le tracker se recharge à chaque sauvegarde |
 
 ---
@@ -48,6 +48,7 @@
 └──────────────────────────────────────────────────────────────┘
 ```
 
+- [A] L'application **s'ouvre toujours sur l'accueil**.
 - **Sessions récentes** : une session = une composition + son état. Un clic la rouvre telle quelle.
 - **Presets** : ceux des packs installés et ceux enregistrés par l'utilisateur.
 - **New tracker** ouvre l'écran de composition (§3.2).
@@ -150,6 +151,8 @@ Un clic sur une case de hint ouvre une petite fenêtre de saisie, à côté de l
 ┌─ Join room ────────────────────────────┐
 │ Room name  [ zelda-cup             ]   │
 │            [ ⚄ Random name ]           │
+│ Password   [ ••••••                ]   │
+│ Your name  [ RawZ06                ]   │
 │                                        │
 │ ⓘ Everyone in the room shares items,   │
 │   hints and layouts.                   │
@@ -158,23 +161,26 @@ Un clic sur une case de hint ouvre une petite fenêtre de saisie, à côté de l
 └────────────────────────────────────────┘
 ```
 
-- Si la room n'existe pas, elle est créée avec la session en cours.
-- Si elle existe, la session locale est **remplacée** par celle de la room, après confirmation.
+- Si la room n'existe pas, elle est créée avec la session en cours ; le mot de passe saisi devient celui de la room (vide = pas de mot de passe).
+- Si elle a un mot de passe et qu'il est faux : message « Wrong password », la saisie reste ouverte.
+- Le **nom affiché** est pré-rempli avec celui des réglages.
+- [A] Si elle existe, la session locale est **remplacée** par celle de la room, après confirmation.
 - Pack manquant : message clair (« This room needs oot-standard 1.2 ») ; avec le store (Should), bouton pour l'installer.
 
 **Pendant la partie**, l'indicateur de la barre d'outils montre :
 
 | Indicateur | Sens |
 | --- | --- |
-| ● vert + nombre | Connecté, nombre de participants |
+| ● vert + nombre | Connecté, nombre de participants ; au survol, leurs noms |
 | ● orange | Reconnexion en cours (les changements continuent localement) |
 | ● rouge | Déconnecté ; bouton pour réessayer |
 
-Menu de la room : copier le **lien de la room**, copier le **lien d'affichage** (§3.7), quitter la room.
+Menu de la room : liste des participants, copier le **lien de la room** (sans le mot de passe), quitter la room.
 
 ### 3.7 Affichage pour OBS [P]
 
-- **Lien d'affichage** d'une room : version web en **lecture seule**, sans barre d'outils, sans réaction aux clics. Pour une source navigateur OBS : aucune modification accidentelle possible.
+- [A] **Pas de vue en lecture seule** : le streamer affiche son tracker et l'édite lui-même. Il capture sa fenêtre, ou ajoute le lien de la room comme source navigateur dans OBS.
+- La barre d'outils étant cachée par défaut (§3.3), la capture ne montre que les layouts.
 - Fond : celui du thème ; [Should] fond transparent ou couleur de chroma (02, B-R4).
 - Desktop (Should) : détacher un layout dans sa propre fenêtre, sans bordure, pour une capture de fenêtre.
 
@@ -182,11 +188,11 @@ Menu de la room : copier le **lien de la room**, copier le **lien d'affichage** 
 
 | Section | Contenu |
 | --- | --- |
-| General | Langue (English seulement en v1), fenêtre toujours au premier plan, ouvrir la dernière session au démarrage. |
+| General | Langue (English seulement en v1), fenêtre toujours au premier plan. |
 | Shortcuts | Liste des raccourcis, modifiables. |
 | Sound | Activer / désactiver, volume (Should). |
 | Packs | Dossier des packs, ouvrir le dossier, recharger. |
-| Online | Adresse du serveur (pour un serveur auto-hébergé), nom affiché dans les rooms [?]. |
+| Online | Adresse du serveur (pour un serveur auto-hébergé), nom affiché dans les rooms. |
 | Updates | Vérifier au démarrage, *Check for updates*. |
 
 ### 3.9 Packs [P]
@@ -256,14 +262,15 @@ Sur macOS, `Cmd` remplace `Ctrl`.
 
 - Interface de l'application **sobre et sombre**, pour ne pas concurrencer les layouts.
 - Les couleurs, polices et icônes de l'interface sont définies une fois (jetons de design), séparément des thèmes de packs.
-- [?] Garder l'esprit du menu d'accueil du PoC (artworks, badges *official* / *update*) ou partir sur quelque chose de plus neutre ?
+- [A] On garde **l'esprit** de l'accueil du PoC (artworks, badges *official* / *update*), mais **refait proprement** : une mise en page **responsive** qui s'adapte à la taille de la fenêtre, à la place de la grille fixe du PoC.
 
 ---
 
 ## 7. Questions ouvertes
 
-1. Au lancement : ouvrir l'**accueil**, ou directement la **dernière session** (réglable, proposé §3.8) ? Quel défaut ?
-2. **Nom affiché dans les rooms** : utile pour savoir qui est connecté, ou inutile (on montre seulement le nombre de participants) ?
-3. **Lien d'affichage en lecture seule** pour OBS (§3.7) : ça te convient ?
-4. **Identité visuelle** de l'accueil : esprit du PoC ou plus neutre (§6) ?
-5. Rejoindre une room existante **remplace** la session locale (§3.6) : d'accord ?
+1. ~~Au lancement~~ : l'accueil, avec toutes les informations.
+2. ~~Nom affiché dans les rooms~~ : oui (§3.6).
+3. ~~Lecture seule pour OBS~~ : non, le streamer édite lui-même (§3.7).
+4. ~~Identité visuelle~~ : l'esprit du PoC, redessiné et responsive (§6).
+5. ~~Rejoindre une room existante~~ : remplace la session locale après confirmation (§3.6).
+6. Mot de passe des rooms : ajouté (§3.6).

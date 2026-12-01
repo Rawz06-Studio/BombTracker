@@ -181,7 +181,7 @@ Rechargement à chaud (desktop) :
 | Client → serveur | Contenu |
 | --- | --- |
 | `Hello` | version du protocole (03 §7.3), version du tracker |
-| `Join` | nom de la room ; composition si la room est nouvelle |
+| `Join` | nom de la room, mot de passe (facultatif), nom affiché du participant ; composition et mot de passe choisi si la room est nouvelle |
 | `SetItem` | identifiant, `ItemState` |
 | `SetHint` / `RemoveHint` | hint complet / identifiant |
 | `SetComposition` | composition complète (layouts, disposition, liens, settings) |
@@ -189,13 +189,19 @@ Rechargement à chaud (desktop) :
 
 | Serveur → client | Contenu |
 | --- | --- |
-| `Welcome` / `Refused` | accepté, ou refusé avec la raison (version incompatible, room pleine…) |
+| `Welcome` / `Refused` | accepté, ou refusé avec la raison (version incompatible, mot de passe incorrect, room pleine…) |
+| `Participants` | liste des noms affichés, envoyée à chaque arrivée ou départ |
 | `Snapshot` | état complet de la room, composition, révision (à la connexion et à la reconnexion) |
 | `Update` | un changement, sa révision, l'identifiant de la connexion qui l'a fait |
 
 ### 6.3 Rooms
 
 - Créées au premier `Join`, nom insensible à la casse.
+- [A] **Mot de passe facultatif**, fixé par le créateur :
+  - le serveur n'en garde qu'une **empreinte** (hachage salé, par exemple Argon2), jamais le mot de passe en clair ;
+  - il circule uniquement sur une connexion chiffrée (`wss://`, HTTPS assuré par Traefik) ;
+  - les tentatives sont limitées par connexion et par adresse, pour empêcher de le deviner ;
+  - il n'est **pas inclus** dans le lien de la room : on le transmet séparément.
 - Tous les participants doivent avoir les **packs de la composition** (mêmes identifiants, versions compatibles). Il manque un pack : le client l'affiche (« install oot-standard 1.2 ») ; avec le store (Should), il propose de le télécharger.
 - Pas de limite de participants (04 §8). Limites techniques anti-abus : taille des messages, nombre de rooms, débit par connexion.
 - [A] **Gardées en mémoire uniquement** (perdues si le serveur redémarre).
