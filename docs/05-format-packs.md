@@ -238,7 +238,7 @@ items:
 | --- | --- |
 | `name` | obligatoire (la forme courte `id: Nom` le fournit) |
 | `image` | une image du même nom que l'item (§5) |
-| `steps` | aucune : l'item est un `toggle` |
+| `steps` | aucune : sans `steps` ni `counter`, l'item est un `toggle` [A] |
 | `default` | état de départ : `true` / `false` pour un toggle, un numéro d'étape ou une valeur pour `steps` et `counter`. Absent = `false`, étape 0, ou `min` |
 | `counter.min` / `counter.step` | `0` / `1` |
 | `marks` | aucune |
@@ -376,7 +376,7 @@ visible_if: { any: [ { item: hookshot }, { item: mm/hookshot } ] }
 
 - Un **fragment** est un fichier de `layouts/` qui commence par `fragment: true`. Il ne s'affiche pas seul ; on l'insère avec `include: medallions`. Il évite de recopier un bloc (les médaillons, la ligne des chansons) entre plusieurs layouts.
 - Un **style** est un ensemble nommé de propriétés défini dans le thème (§7), appliqué avec `style: big`.
-- [P] Les **composants paramétrés** (un bloc réutilisé avec des items différents) sont reportés : on verra à l'usage si les fragments et les styles suffisent.
+- [A] **On factorise, on ne paramètre pas.** Pas de composants à paramètres, pas de variables, pas de boucles. On préfère un peu de redondance à des paramètres : chaque bloc écrit en entier peut être ajusté finement, sans contrainte imposée par un modèle commun.
 
 ### 6.5 Taille et redimensionnement
 
@@ -486,6 +486,6 @@ Le tracker publie un **schéma JSON** par version. Une ligne en tête de fichier
 1. ~~Conventions de nommage~~ : validées (§1).
 2. ~~État de départ~~ : clé `default` (§4.2).
 3. ~~Fichiers d'un jeu~~ : arbre de chargement depuis `pack.yaml`, avertissement pour un fichier non référencé (§2).
-4. Composants paramétrés : nécessaires en v1 ? (voir la discussion)
+4. ~~Composants paramétrés~~ : non, ni paramètres ni boucles ; fragments et styles uniquement (§6.4).
 5. ~~Emplacements des hints~~ : always en dur, sometimes et dual dans une liste finie, texte libre en complément (§4.1).
-6. Type de progression implicite : un item sans `steps` ni `counter` est un toggle. On garde, ou on exige `type: toggle` ?
+6. ~~Type de progression implicite~~ : un item sans `steps` ni `counter` est un toggle, sans rien écrire (§4.2).
