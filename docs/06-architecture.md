@@ -249,7 +249,7 @@ Règle : **YAML pour ce qu'un humain écrit, JSON pour ce que la machine écrit.
 ### À chaque fusion sur `main` (03 §8)
 
 1. Calcul de la version `x.y.build`, mise à jour de `CHANGELOG.md` avec git-cliff, tag.
-2. Builds desktop Windows, macOS, Linux (matrice GitHub Actions, action officielle de Tauri).
+2. Builds desktop Windows, macOS, Linux (matrice GitHub Actions, action officielle de Tauri), dans les formats ci-dessous.
 3. Build de la version web et de l'image Docker du serveur.
 4. Release GitHub avec les exécutables et les notes de version ; manifeste de mise à jour signé pour l'updater de Tauri.
 5. Déploiement du serveur.
@@ -264,6 +264,18 @@ Règle : **YAML pour ce qu'un humain écrit, JSON pour ce que la machine écrit.
 | `BIND` | `0.0.0.0:3000` | Adresse d'écoute |
 | `ROOM_IDLE_TIMEOUT` | `12h` | Délai sans activité avant suppression d'une room |
 | `MAX_ROOMS` | à définir | Limite anti-abus |
+
+### Formats distribués [A]
+
+| Plateforme | Format | Mise à jour automatique | Remarques |
+| --- | --- | --- | --- |
+| macOS | **`.dmg`** | Oui | On glisse l'app dans Applications. Pas de `.pkg` : demande les droits administrateur et macOS bloque plus durement un `.pkg` non signé. |
+| Windows | **`setup.exe` (NSIS)**, installé **pour l'utilisateur courant** | Oui | Pas de droits administrateur, pas de fenêtre UAC. Installe WebView2 s'il manque. |
+| Linux | **`.AppImage`** | Oui | Fonctionne sur toutes les distributions ; seul format Linux que l'updater de Tauri met à jour. |
+| Linux | **`.deb`** | Non (mise à jour manuelle) | Pour Debian et Ubuntu. |
+| Web | Aucun | Toujours à jour | Servie par le serveur. |
+
+Écartés pour l'instant (Could, à la demande des joueurs) : `.exe` portable ou zip Windows (pas de mise à jour automatique, WebView2 non garanti), `.msi`, `.rpm`, Snap, Flatpak.
 
 ### Signature des exécutables [A]
 
