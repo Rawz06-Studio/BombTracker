@@ -2,7 +2,7 @@
 
 use serde::Serialize;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use tracker_pack::disk::read_folder;
 use tracker_pack::files::PackFiles;
 
@@ -72,6 +72,21 @@ impl PackFolders {
                 })
                 .collect(),
         })
+    }
+
+    /// The file `path` of the pack `id`, if it exists and stays inside the
+    /// pack folder: `..` and absolute paths are refused.
+    pub fn file(&self, id: &str, path: &str) -> Option<PathBuf> {
+        let relative: &Path = Path::new(path);
+        let stays_inside: bool = relative
+            .components()
+            .all(|component| matches!(component, Component::Normal(_)));
+        if !stays_inside {
+            return None;
+        }
+        let entry: PackEntry = self.list().into_iter().find(|entry| entry.id == id)?;
+        let file: PathBuf = Path::new(&entry.root).join(relative);
+        file.is_file().then_some(file)
     }
 
     /// The pack a changed file belongs to, if it is inside one of the folders.

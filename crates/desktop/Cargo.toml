@@ -19,7 +19,7 @@ notify = "9.0.0"
 # Data sent to the web app through Tauri commands.
 serde = { version = "1.0.229", features = ["derive"] }
 # Desktop shell around the web app (docs/02 §3, docs/06 §10).
-tauri = { version = "2", features = ["protocol-asset"] }
+tauri = { version = "2", features = [] }
 tracker-pack = { path = "../pack" }
 
 [build-dependencies]

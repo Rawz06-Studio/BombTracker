@@ -8,6 +8,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod packs;
+mod protocol;
 
 use crate::packs::{PackEntry, PackFilesOutput, PackFolders};
 use notify::{Event, RecursiveMode, Watcher};
@@ -31,11 +32,12 @@ fn read_pack(folders: State<'_, PackFolders>, id: String) -> Result<PackFilesOut
 /// Opens the main window, which loads the web app.
 fn main() -> Result<(), tauri::Error> {
     tauri::Builder::default()
+        .register_uri_scheme_protocol(protocol::SCHEME, |context, request| {
+            let folders: State<'_, PackFolders> = context.app_handle().state();
+            protocol::serve(&folders, &request)
+        })
         .setup(|app| {
             let folders: PackFolders = pack_folders(app.handle())?;
-            let scope = app.asset_protocol_scope();
-            scope.allow_directory(&folders.official, true)?;
-            scope.allow_directory(&folders.user, true)?;
             watch_packs(app.handle(), &folders)?;
             app.manage(folders);
             Ok(())

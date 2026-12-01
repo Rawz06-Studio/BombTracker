@@ -280,11 +280,13 @@ Règle : **YAML pour ce qu'un humain écrit, JSON pour ce que la machine écrit.
 
 | Plateforme | Format | Mise à jour automatique | Remarques |
 | --- | --- | --- | --- |
-| macOS | **`.dmg`** | Oui | On glisse l'app dans Applications. Pas de `.pkg` : demande les droits administrateur et macOS bloque plus durement un `.pkg` non signé. |
+| macOS | **`.dmg` universel** (Apple Silicon et Intel dans un seul fichier) | Oui | On glisse l'app dans Applications. Pas de `.pkg` : demande les droits administrateur et macOS bloque plus durement un `.pkg` non signé. |
 | Windows | **`setup.exe` (NSIS)**, installé **pour l'utilisateur courant** | Oui | Pas de droits administrateur, pas de fenêtre UAC. Installe WebView2 s'il manque. |
 | Linux | **`.AppImage`** | Oui | Fonctionne sur toutes les distributions ; seul format Linux que l'updater de Tauri met à jour. |
 | Linux | **`.deb`** | Non (mise à jour manuelle) | Pour Debian et Ubuntu. |
 | Web | Aucun | Toujours à jour | Servie par le serveur. |
+
+[A] Les fichiers portent le **nom du système**, pas celui de l'architecture : `RawZTracker-<version>-macOS.dmg`, `RawZTracker-<version>-Windows-setup.exe`, `RawZTracker-<version>-Linux.AppImage`, `RawZTracker-<version>-Linux-Debian-Ubuntu.deb`.
 
 Écartés pour l'instant (Could, à la demande des joueurs) : `.exe` portable ou zip Windows (pas de mise à jour automatique, WebView2 non garanti), `.msi`, `.rpm`, Snap, Flatpak.
 

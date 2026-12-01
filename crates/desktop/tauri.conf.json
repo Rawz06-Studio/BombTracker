@@ -24,13 +24,7 @@
         "minWidth": 200,
         "minHeight": 150
       }
-    ],
-    "security": {
-      "assetProtocol": {
-        "enable": true,
-        "scope": []
-      }
-    }
+    ]
   },
   "bundle": {
     "active": true,
@@ -61,6 +55,9 @@
     },
     "resources": {
       "../../packs/": "packs/"
+    },
+    "macOS": {
+      "signingIdentity": "-"
     }
   }
 }

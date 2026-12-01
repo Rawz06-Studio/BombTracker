@@ -11,16 +11,9 @@ interface DiskPack extends PackListing {
   source: "official" | "user";
 }
 
-const roots = new Map<string, string>();
-
 export const tauriHost: Host = {
   async listPacks(): Promise<PackListing[]> {
-    const packs = await invoke<DiskPack[]>("list_packs");
-    roots.clear();
-    for (const pack of packs) {
-      roots.set(pack.id, pack.root);
-    }
-    return packs;
+    return invoke<DiskPack[]>("list_packs");
   },
 
   readPackFiles(packId: string): Promise<PackFilesInput> {
@@ -28,11 +21,8 @@ export const tauriHost: Host = {
   },
 
   assetUrl(asset: AssetRef): string {
-    const root = roots.get(asset.pack);
-    if (root === undefined) {
-      return "";
-    }
-    return convertFileSrc(`${root}/${asset.path}`);
+    // Served by the app's `pack://` protocol, the same way on every system.
+    return convertFileSrc(`${asset.pack}/${asset.path}`, "pack");
   },
 
   watchPacks(changed: (packId: string) => void): void {
