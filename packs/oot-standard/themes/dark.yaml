@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../../../schemas/theme.schema.json
 background: "#1C2E31"
 font: { file: fonts/outfit-bold.ttf, size: 11, color: "#FFFFFF" }
 

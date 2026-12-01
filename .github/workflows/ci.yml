@@ -41,6 +41,8 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Tests
         run: cargo test --workspace --locked
+      - name: Official packs
+        run: cargo run --locked -p tracker-cli -- validate packs/*
 
   web:
     name: Web

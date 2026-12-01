@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../../../../schemas/game.schema.json
 name: Ocarina of Time
 files: [items, sheets]
 

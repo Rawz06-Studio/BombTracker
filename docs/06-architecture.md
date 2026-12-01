@@ -350,7 +350,7 @@ Chaque dépendance est justifiée (03 §5). À confirmer au moment de l'impléme
 | Lecture YAML avec positions | `saphyr` | YAML 1.2 (pas de `no` → `false`), maintenu, donne les positions pour les messages d'erreur. `serde_yaml` n'est plus maintenu. |
 | Pont Rust ↔ JS | `wasm-bindgen`, `serde-wasm-bindgen` | Standard de l'écosystème. |
 | Types TS générés | `tsify` | S'intègre à `wasm-bindgen`. |
-| Schéma JSON des packs | `schemars` | Généré depuis les structures Rust : le schéma ne peut pas diverger du code. |
+| Schéma JSON des packs | Écrit à la main (`schemas/`) | Le lecteur de packs n'utilise pas serde (il garde les positions), il n'y a donc pas de structures d'où générer le schéma. Un test (`jsonschema`, en dépendance de test) vérifie que les packs officiels le respectent. `schemars` n'est pas utilisé. |
 | Application desktop | `tauri` 2 | Décision 02 §3. |
 | Surveillance des fichiers | `notify` | Standard, multiplateforme. |
 | Serveur | `axum`, `tokio` | Repris du PoC, éprouvés. |

@@ -1,6 +1,7 @@
 //! Errors and warnings about a pack, with the place they come from
 //! (docs/05-format-packs.md §9).
 
+use crate::files::PackFiles;
 use std::fmt;
 
 /// A place in a pack file. Lines and columns start at 1.
@@ -81,6 +82,30 @@ impl fmt::Display for Diagnostic {
     }
 }
 
+impl Diagnostic {
+    /// The diagnostic followed by the line it points to, with a caret under
+    /// the column, as in docs/05-format-packs.md §9.
+    pub fn with_source(&self, files: &PackFiles) -> String {
+        let Location::At(position) = &self.location else {
+            return self.to_string();
+        };
+        let line: Option<&str> = files.text(&position.file).and_then(|text| {
+            let index: usize = usize::try_from(position.line).ok()?.checked_sub(1)?;
+            text.lines().nth(index)
+        });
+        let Some(line) = line else {
+            return self.to_string();
+        };
+        let number: String = position.line.to_string();
+        let margin: String = " ".repeat(number.len());
+        let column: usize = usize::try_from(position.column)
+            .unwrap_or(1)
+            .saturating_sub(1);
+        let caret: String = format!("{}^", " ".repeat(column));
+        format!("{self}\n{margin} |\n{number} | {line}\n{margin} | {caret}")
+    }
+}
+
 /// The problems found so far. Reading goes on after an error, so that the
 /// author sees every problem at once, not only the first.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -111,5 +136,34 @@ impl Diagnostics {
 
     pub fn as_slice(&self) -> &[Diagnostic] {
         &self.0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_diagnostic_shows_its_line_with_a_caret() {
+        let mut files = PackFiles::new();
+        files.add_text(
+            "layouts/compact.yaml".to_string(),
+            "name: Compact\ncontent: [hookshoot]\n".to_string(),
+        );
+        let diagnostic = Diagnostic::error(
+            Position {
+                file: "layouts/compact.yaml".to_string(),
+                line: 2,
+                column: 11,
+            },
+            "unknown item `oot/hookshoot`".to_string(),
+        );
+
+        let text = diagnostic.with_source(&files);
+
+        assert_eq!(
+            text,
+            "error: unknown item `oot/hookshoot`\n  --> layouts/compact.yaml:2:11\n  |\n2 | content: [hookshoot]\n  |           ^"
+        );
     }
 }

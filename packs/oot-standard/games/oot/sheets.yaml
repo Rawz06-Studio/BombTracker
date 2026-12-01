@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../../../../schemas/game-file.schema.json
 # The songs come from one sprite sheet, cut into named cells of 35x35 pixels.
 sheets:
   songs:

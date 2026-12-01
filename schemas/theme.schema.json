@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "theme.schema.json",
+  "title": "RawZTracker theme (themes/<id>.yaml)",
+  "description": "Every key is optional: a theme only writes what differs from the standard theme.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "background": { "$ref": "#/$defs/color" },
+    "font": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "file": { "type": "string", "description": "A font file of the pack: TTF, OTF or WOFF2." },
+        "size": { "type": "integer", "minimum": 1 },
+        "color": { "$ref": "#/$defs/color" }
+      }
+    },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "size": { "type": "integer", "minimum": 1 },
+        "gap": { "type": "integer", "minimum": 0 },
+        "missing": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+            "grayscale": { "type": "boolean" }
+          }
+        },
+        "max_color": { "$ref": "#/$defs/color" },
+        "mark_color": { "$ref": "#/$defs/color" },
+        "rendering": { "enum": ["smooth", "pixelated"] }
+      }
+    },
+    "styles": {
+      "type": "object",
+      "propertyNames": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "size": { "type": "integer", "minimum": 1 },
+          "color": { "$ref": "#/$defs/color" },
+          "font": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": { "size": { "type": "integer", "minimum": 1 } }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "color": { "type": "string", "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$" }
+  }
+}

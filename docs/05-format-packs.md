@@ -473,11 +473,21 @@ error: unknown item "hookshoot"
 
 ### Schéma pour l'éditeur
 
-Le tracker publie un **schéma JSON** par version. Une ligne en tête de fichier active l'autocomplétion, la documentation au survol et le soulignement des erreurs dans VS Code (extension YAML de Red Hat) :
+Le dépôt fournit un **schéma JSON** par type de fichier dans [`schemas/`](../schemas) (`pack`, `game`, `game-file`, `layout`, `theme`). La commande `tracker schema <dossier>` les écrit où on veut. Une ligne en tête de fichier active l'autocomplétion, la documentation au survol et le soulignement des erreurs dans VS Code (extension YAML de Red Hat) :
 
 ```yaml
-# yaml-language-server: $schema=https://<à définir>/schemas/0.1/layout.json
+# yaml-language-server: $schema=../../schemas/layout.schema.json
 ```
+
+Les schémas sont écrits à la main (le lecteur de packs est écrit à la main lui aussi, pour garder les positions) ; un test vérifie que tous les fichiers des packs officiels les respectent.
+
+### En ligne de commande
+
+```
+tracker validate <dossier du pack>
+```
+
+Affiche chaque erreur et avertissement avec la ligne concernée, et échoue s'il y a une erreur. La CI valide ainsi les packs officiels.
 
 ---
 
