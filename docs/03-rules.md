@@ -24,7 +24,7 @@ Le code suit les principes de Robert C. Martin (*Clean Code*, *Clean Architectur
 
 ### 2.1 Clean Code
 
-- **Noms qui disent l'intention** : `unlocked_stage_count`, pas `n` ni `cnt`. Pas d'abréviations, sauf celles du domaine (`woth`, `mq`) définies dans le glossaire (§7).
+- **Noms qui disent l'intention** : `unlocked_stage_count`, pas `n` ni `cnt`. Pas d'abréviations, sauf celles du domaine (`woth`, `mq`) définies dans le glossaire (§9).
 - **Fonctions courtes qui font une seule chose**, à un seul niveau d'abstraction. Repère : si une fonction ne tient pas sur un écran, on la découpe.
 - **Peu d'arguments** : au-delà de trois, on regroupe dans une structure nommée.
 - **Pas d'effet de bord caché** : une fonction qui s'appelle `is_…` ou `get_…` ne modifie rien.
@@ -142,16 +142,110 @@ Le code doit pouvoir être lu par quelqu'un qui débute en Rust. Quand une écri
 
 ---
 
-## 6. Git [P]
+## 6. Git
 
-- Branche principale `main`, toujours fonctionnelle.
-- Une branche et une PR par sujet ; PR petites et relisibles.
-- Messages de commit en anglais, à l'impératif, qui expliquent le pourquoi : `Add counter items for gold skulltulas`.
-- Pas de secrets dans le dépôt.
+### 6.1 Branches et PR
+
+- [P] Branche principale `main`, toujours fonctionnelle.
+- [A] **Une PR = un ticket.** Petite et relisible.
+- [A] Fusion par **merge commit**, pas de squash. Réglage GitHub : le message du merge commit est **le titre de la PR** (*Settings → General → Pull Requests → Allow merge commits → Default message: Pull request title and description*). Squash et rebase merge sont désactivés.
+- [P] Pas de secrets dans le dépôt.
+
+### 6.2 Messages de commit : Conventional Commits [A]
+
+Format : `<type>(<portée optionnelle>): <description>`, en anglais, à l'impératif.
+
+```
+feat(items): add counter items for gold skulltulas
+fix(sync): keep hints after a room reset
+feat(format)!: rename `stages` to `steps` in item files
+```
+
+| Type | Usage | Effet sur la version |
+| --- | --- | --- |
+| `feat` | Nouvelle fonctionnalité | `y + 1` |
+| `fix` | Correction de bug | build seulement |
+| `perf`, `refactor` | Performance, restructuration sans changement visible | build seulement |
+| `docs`, `test`, `chore`, `ci`, `build`, `style` | Le reste | build seulement |
+| `!` après le type | Changement cassant, migration nécessaire | `x + 1` |
+
+- Le **titre de chaque PR** suit ce format : c'est lui qui devient le merge commit, donc la ligne du changelog. La CI vérifie le titre.
+- Les commits **à l'intérieur d'une branche** suivent aussi la convention, mais n'apparaissent pas dans le changelog : on peut y avancer par petits pas.
 
 ---
 
-## 7. Glossaire
+## 7. Versioning [A]
+
+Il y a trois versions distinctes, chacune avec son rôle.
+
+### 7.1 L'application : `x.y.build`
+
+Une seule version pour tout le workspace (client desktop, version web, serveur).
+
+| Partie | Quand elle change |
+| --- | --- |
+| `x` majeure | `0` pendant toute l'alpha / beta. `1` à la sortie officielle. `2`, `3`… à chaque **migration** (changement cassant pour les packs ou les sauvegardes). |
+| `y` mineure | `+ 1` à chaque **ticket livré** (PR `feat` fusionnée). Revient à `0` quand `x` change. |
+| `build` | `+ 1` à **chaque build** de la CI. **Ne revient jamais à zéro** : c'est le numéro d'exécution de la CI. |
+
+Un correctif ne change que le build. Exemple :
+
+```
+0.4.37   ticket « hints » livré
+0.4.38   le déploiement de 0.4.37 a échoué : nouveau build
+0.4.41   déployé, mais des utilisateurs signalent un bug : correctif, nouveau build
+0.5.42   ticket suivant livré
+1.0.60   sortie officielle
+```
+
+Le format reste syntaxiquement compatible SemVer, ce qu'exige le système de mise à jour de Tauri.
+
+### 7.2 Les packs : `version` + `tracker`
+
+Chaque pack déclare deux champs distincts, qui répondent à deux questions différentes :
+
+```yaml
+version: 2.1.0   # l'historique du pack lui-même
+tracker: "0.6"   # la version du tracker pour laquelle il a été pensé
+```
+
+**`version`** (`x.y.z`, propre au pack, géré par son auteur) :
+
+| Partie | Quand elle change |
+| --- | --- |
+| `x` | Changement cassant pour les utilisateurs du pack : items renommés ou supprimés (les sauvegardes et les rooms ne correspondent plus). |
+| `y` | Ajout : nouveaux items, nouveau layout. |
+| `z` | Correction : image, position, faute de frappe. |
+
+Le store s'appuie sur ce champ pour signaler les mises à jour et résoudre les dépendances entre packs (`oot-items >= 2.0`).
+
+**`tracker`** (`x.y` de l'application) : la version minimale du tracker pour laquelle le pack a été écrit.
+
+| Tracker installé | Pack `tracker: "0.6"` |
+| --- | --- |
+| `0.6.x`, `0.9.x` (même majeure, mineure ≥ 6) | Chargé. |
+| `0.5.x` (mineure plus ancienne) | Refusé : « ce pack demande le tracker 0.6 ou plus récent ». |
+| `1.x.x` (autre majeure) | Refusé : « ce pack doit être migré vers le tracker 1 ». |
+
+### 7.3 Le protocole de synchro
+
+Un numéro entier, envoyé à la connexion à une room. Il ne change que lorsque les messages changent de façon incompatible. Le serveur refuse un client d'une autre version avec un message clair (« mettez à jour votre tracker »), pour qu'un vieux client ne puisse pas corrompre une room.
+
+---
+
+## 8. Changelog et releases [A]
+
+- `CHANGELOG.md` à la racine, en anglais, au format [Keep a Changelog](https://keepachangelog.com/).
+- Généré par **git-cliff**, configuré pour ne lire que les **merge commits de `main`** (`--first-parent`). Une PR = une entrée.
+- Les entrées sont groupées par type : *Features* (`feat`), *Fixes* (`fix`), *Breaking changes* (`!`). Les types `docs`, `chore`, `ci`… n'apparaissent pas.
+- La CI, à chaque fusion sur `main` :
+  1. calcule la version (`x` et `y` d'après le merge commit, `build` = numéro d'exécution) ;
+  2. met à jour `CHANGELOG.md` et la version du workspace ;
+  3. tague `vX.Y.BUILD`, construit les exécutables et publie la release GitHub avec les notes de version.
+
+---
+
+## 9. Glossaire
 
 | Terme | Sens |
 | --- | --- |
