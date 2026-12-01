@@ -1,0 +1,58 @@
+//! The view tree sent to the renderer. Its TypeScript types are generated
+//! from these structures (docs/06-architecture.md §4.1).
+
+use serde::{Deserialize, Serialize};
+use tsify::Tsify;
+
+/// What the renderer draws.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct ViewTree {
+    pub root: ViewNode,
+    pub background: String,
+}
+
+/// One node. `key` stays the same from one render to the next, so the
+/// renderer only touches the elements that changed.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct ViewNode {
+    pub key: String,
+    pub kind: ViewKind,
+    pub children: Vec<ViewNode>,
+}
+
+/// What a node is, with everything needed to draw it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Tsify)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum ViewKind {
+    Row { gap: u32 },
+    Column { gap: u32 },
+    Grid { columns: u32, gap: u32 },
+    Item(ItemView),
+    Text { text: String, color: String },
+    Spacer { size: u32 },
+}
+
+/// An item, as it looks now.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct ItemView {
+    /// The item id, such as `oot/hookshot`, sent back with inputs.
+    pub item: String,
+    pub name: String,
+    pub image: AssetRef,
+    pub text: Option<String>,
+    pub text_color: String,
+    pub size: u32,
+    pub opacity: f32,
+    pub grayscale: bool,
+}
+
+/// A file of a pack; the host turns it into a URL.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct AssetRef {
+    pub pack: String,
+    pub path: String,
+}
