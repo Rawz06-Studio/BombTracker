@@ -155,7 +155,7 @@ Tickets techniques (`chore`, `ci`, `build`) : ils ne changent que le build.
 | --- | --- | --- |
 | 7.1 | `feat(packs): complete the OoT items` | Tous les items OoTR, images. |
 | 7.2 | `feat(packs): add the OoT keys layout` | Démontre la composition « keysanity ». |
-| 7.3 | `feat(packs): add the OoT standard and keysanity presets` | |
+| 7.3 | `feat(packs): add the OoT standard and keysanity presets` | Presets prêts à l'emploi, avec leur disposition (05 §8). |
 | 7.4 | `docs: write the pack author guide` | Guide en anglais pour écrire un pack (format, exemples, erreurs fréquentes). |
 | 7.5 | `feat!: release 1.0` | Passage à la majeure `1` (03 §7.1). |
 
@@ -177,6 +177,6 @@ Ordre proposé, à revoir après la 1.0 :
 
 ## 5. Questions ouvertes
 
-1. **Point de départ open source** (03 §6.0) : quand réduire l'historique et passer aux PR ? Je propose **à la fin de M0** : le workflow PR, le versioning et le changelog servent alors dès le premier ticket `feat`.
-2. **Suivi des tickets** : on crée ces tickets en **issues GitHub** (avec un milestone par jalon), ou ce document suffit ?
-3. L'**ordre des jalons** te convient-il, notamment les rooms (M5) après les hints (M4) ?
+1. ~~Point de départ open source~~ : [A] **à la fin de M0**. L'historique est réduit à un commit de départ ; le workflow PR, le versioning et le changelog s'appliquent dès le premier ticket `feat`.
+2. ~~Suivi des tickets~~ : [A] **issues GitHub**, un milestone par jalon. Ce document reste la vue d'ensemble ; les issues portent le suivi.
+3. ~~Ordre des jalons~~ : [A] validé.
