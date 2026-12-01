@@ -60,7 +60,24 @@ oot-standard/
 ```
 
 - Tous les dossiers sont facultatifs : un pack peut ne contenir que des layouts (et dépendre d'un pack qui fournit le jeu).
-- Dans un dossier de jeu, on peut découper librement en plusieurs fichiers (`items-dungeons.yaml`, `items-songs.yaml`…) : **tous les `.yaml` du dossier sont lus et fusionnés**. Un identifiant défini deux fois est une erreur.
+
+### Arbre de chargement [A]
+
+Les fichiers ne sont pas découverts en parcourant les dossiers : ils sont lus **en suivant les références**, depuis `pack.yaml`.
+
+```
+pack.yaml
+├── games: [oot]               → games/oot/game.yaml
+│                                  └── files: [items, items-songs, sheets]
+├── layouts: [compact, keys]   → layouts/compact.yaml
+│                                  ├── theme: dark          → themes/dark.yaml
+│                                  └── include: medallions  → layouts/medallions.yaml
+└── presets: [keysanity]       → presets/keysanity.yaml
+```
+
+- On peut découper librement un jeu en plusieurs fichiers (`items-dungeons.yaml`, `items-songs.yaml`…), à condition de les lister dans `files:` de `game.yaml`.
+- **Un fichier que personne ne référence n'est pas lu**, et le tracker affiche un avertissement (« `items-old.yaml` is not used »).
+- Un identifiant défini deux fois est une erreur.
 
 ---
 
@@ -75,6 +92,11 @@ authors: [RawZ]
 description: Item tracker for OoTR standard races, with keys and hints.
 requires:               # facultatif
   oot-items: ">= 2.0"
+
+# Racines de l'arbre de chargement (§2)
+games: [oot]
+layouts: [compact, keys, hints]
+presets: [keysanity]
 ```
 
 | Clé | Obligatoire | Défaut |
@@ -82,6 +104,9 @@ requires:               # facultatif
 | `id`, `name`, `version`, `tracker` | oui | |
 | `authors`, `description` | non | vide |
 | `requires` | non | aucune dépendance |
+| `games`, `layouts`, `presets` | non | aucun |
+
+Seuls les layouts listés ici sont proposés à l'utilisateur. Les fragments et les thèmes sont chargés parce qu'un layout les référence.
 
 ---
 
@@ -91,6 +116,9 @@ requires:               # facultatif
 
 ```yaml
 name: Ocarina of Time
+
+# Les autres fichiers du jeu (§2)
+files: [items, sheets]
 
 # Listes de valeurs réutilisables par les marques des items
 lists:
@@ -120,14 +148,23 @@ goals:
   gold-skulltula: Gold Skulltula Tokens
   # ...
 
+# Les emplacements qui peuvent être hintés (liste finie)
+locations:
+  frogs-2: Frogs 2
+  skull-mask: Deku Theater Skull Mask
+  anju-chickens: Anju's Chickens
+  # ...
+
 # Les types de hints et les champs à saisir
 hint_kinds:
-  woth:     { name: Way of the Hero, fields: [zone] }
-  barren:   { name: Barren,          fields: [zone] }
-  path:     { name: Path,            fields: [zone, goal] }
-  location: { name: Location,        fields: [text, item] }
-  item:     { name: Item,            fields: [item, zone] }
-  free:     { name: Note,            fields: [text] }
+  woth:      { name: Way of the Hero, fields: [zone] }
+  barren:    { name: Barren,          fields: [zone] }
+  path:      { name: Path,            fields: [zone, goal] }
+  always:    { name: Always,          fields: [location, item] }
+  sometimes: { name: Sometimes,       fields: [location, item] }
+  dual:      { name: Dual,            fields: [location, item, location, item] }
+  item:      { name: Item,            fields: [item, zone] }
+  free:      { name: Note,            fields: [text] }
 
 # Settings de la seed (Should)
 settings:
@@ -135,7 +172,17 @@ settings:
   mq-dungeons: { name: MQ dungeons, type: number, min: 0, max: 12, default: 0 }
 ```
 
-Champs de hint disponibles : `zone`, `goal`, `item`, `text`.
+Champs de hint disponibles : `zone`, `goal`, `location`, `item`, `text`. Les `zone`, `goal` et `location` se choisissent dans les listes du jeu ; `item` dans les items du jeu ; `text` est libre.
+
+Les trois familles de hints d'emplacement [A] :
+
+| Famille | Fonctionnement |
+| --- | --- |
+| **Always** | L'emplacement est toujours hinté (Frogs 2, Skull Mask…) : il est **écrit en dur dans le layout**, l'utilisateur ne saisit que l'item. |
+| **Sometimes** | L'utilisateur **choisit l'emplacement** dans la liste finie `locations`, puis l'item. |
+| **Dual** | Comme Sometimes, mais avec **deux emplacements** (et leurs items) dans un même hint. |
+
+Chaque hint garde en plus un **champ texte libre** facultatif : pour un emplacement absent de la liste, ou pour noter une précision.
 
 ### 4.2 `items.yaml`
 
@@ -146,6 +193,11 @@ items:
   # Toggle : la forme la plus courte
   fire-arrow: Fire Arrow
   dins-fire: Din's Fire
+
+  # Toggle obtenu dès le départ
+  kokiri-sword:
+    name: Kokiri Sword
+    default: true
 
   # Steps : une étape par entrée, dans l'ordre
   hookshot:
@@ -187,7 +239,8 @@ items:
 | `name` | obligatoire (la forme courte `id: Nom` le fournit) |
 | `image` | une image du même nom que l'item (§5) |
 | `steps` | aucune : l'item est un `toggle` |
-| `counter.min` / `counter.step` / `counter.start` | `0` / `1` / `min` |
+| `default` | état de départ : `true` / `false` pour un toggle, un numéro d'étape ou une valeur pour `steps` et `counter`. Absent = `false`, étape 0, ou `min` |
+| `counter.min` / `counter.step` | `0` / `1` |
 | `marks` | aucune |
 | `steps[].image` | l'image de l'item |
 | `steps[].name` | le nom de l'item |
@@ -267,7 +320,7 @@ Chaque entrée de `content` est un nœud. Une **liste de noms** est la forme cou
 | `item` | `- hookshot` | `item`, `style`, `size`, `show` (`image`, `text`, `mark`), `on` (actions) |
 | `text` | `text: Songs` | `text`, `style` |
 | `image` | `image: separator` | `image`, `size` |
-| `hints` | `hints: [woth, barren]` | `kinds`, `max`, `style` |
+| `hints` | `hints: [woth, barren]` | `kinds`, `max`, `style` ; pour `always` : `locations` (les emplacements écrits en dur) |
 | `note` | `note: notes` | identifiant de la note, `lines` |
 | `popup` | | `trigger` (l'item qui l'ouvre), `content` |
 | `link` | | `text` ou `image`, `url` |
@@ -290,6 +343,19 @@ content:
           on:
             left_click: retreat         # remplace les actions par défaut (04 §3.4)
             right_click: advance
+```
+
+Exemple de layout de hints :
+
+```yaml
+content:
+  - hints:
+      kinds: [always]
+      locations: [frogs-2, skull-mask, biggoron-sword]   # en dur : on ne saisit que l'item
+  - hints: { kinds: [sometimes, dual], max: 6 }          # emplacement choisi dans la liste
+  - hints: { kinds: [woth], max: 5 }
+  - hints: { kinds: [barren], max: 3 }
+  - hints: [free]
 ```
 
 ### 6.3 Visibilité conditionnelle
@@ -401,6 +467,7 @@ error: unknown item "hookshoot"
 
 ### Avertissements (le pack se charge)
 
+- Fichier YAML présent dans le pack mais référencé par personne (§2) : il n'est pas lu.
 - Image ou police jamais utilisée.
 - Item défini mais présent dans aucun layout du pack.
 
@@ -416,8 +483,9 @@ Le tracker publie un **schéma JSON** par version. Une ligne en tête de fichier
 
 ## 10. Questions ouvertes
 
-1. Conventions de nommage : `snake_case` pour les clés et tirets pour les identifiants (§1), ça te convient ?
-2. `toggle` par défaut quand ni `steps` ni `counter` n'est écrit (§4.2) : implicite mais très concis. On garde, ou on exige `type: toggle` ?
-3. Fusion automatique de tous les `.yaml` d'un dossier de jeu (§2) : pratique pour découper, mais un fichier oublié dans le dossier est lu quand même. On garde ?
-4. Composants paramétrés reportés (§6.4) : d'accord pour commencer avec fragments + styles ?
-5. Les emplacements (`location`) des hints : texte libre (§4.1), ou une liste complète des emplacements du jeu à maintenir dans le pack ?
+1. ~~Conventions de nommage~~ : validées (§1).
+2. ~~État de départ~~ : clé `default` (§4.2).
+3. ~~Fichiers d'un jeu~~ : arbre de chargement depuis `pack.yaml`, avertissement pour un fichier non référencé (§2).
+4. Composants paramétrés : nécessaires en v1 ? (voir la discussion)
+5. ~~Emplacements des hints~~ : always en dur, sometimes et dual dans une liste finie, texte libre en complément (§4.1).
+6. Type de progression implicite : un item sans `steps` ni `counter` est un toggle. On garde, ou on exige `type: toggle` ?

@@ -172,7 +172,9 @@ Définis par le jeu, pour que le modèle ne soit pas propre à OoTR. Pour OoTR :
 | `woth` | une zone | Deku Tree is on the Way of the Hero |
 | `barren` | une zone | Gerudo Valley is barren |
 | `path` | une zone + un objectif | Fire Temple is on the path to Volvagia |
-| `location` | un emplacement + un item | Frogs 2 → Hookshot |
+| `always` | un emplacement **fixé par le layout** + un item | Frogs 2 → Hookshot |
+| `sometimes` | un emplacement **choisi dans une liste finie** + un item | Anju's Chickens → Bow |
+| `dual` | deux emplacements de la liste + leurs items | Frogs 1 & 2 → Bow, Hookshot |
 | `item` | un item + une zone | the Bow is in Spirit Temple |
 | `free` | texte libre | |
 
@@ -180,17 +182,18 @@ Définis par le jeu, pour que le modèle ne soit pas propre à OoTR. Pour OoTR :
 
 ```
 Hint {
-    id:     HintId
-    kind:   HintKindId        // oot/woth
-    zone:   Option<ZoneId>
-    goal:   Option<GoalId>    // pour path
-    item:   Option<ItemId>
-    text:   Option<String>    // emplacement ou note libre
-    marked: bool              // zone explorée, hint traité
+    id:        HintId
+    kind:      HintKindId              // oot/woth
+    zone:      Option<ZoneId>
+    goal:      Option<GoalId>          // pour path
+    locations: Vec<(LocationId, Option<ItemId>)>  // 1 pour always / sometimes, 2 pour dual
+    item:      Option<ItemId>          // pour le type item
+    text:      Option<String>          // texte libre, toujours possible en complément
+    marked:    bool                    // zone explorée, hint traité
 }
 ```
 
-Les listes proposées à la saisie (zones, objectifs, items) viennent du jeu : la saisie se fait par recherche dans une liste, pas en tapant du texte libre (02, B-H3).
+Les listes proposées à la saisie (zones, objectifs, emplacements, items) viennent du jeu : la saisie se fait par recherche dans une liste (02, B-H3). [A] Un champ texte libre reste toujours disponible, pour un emplacement absent de la liste ou une précision.
 
 ---
 
