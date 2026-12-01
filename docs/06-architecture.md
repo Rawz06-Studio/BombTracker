@@ -1,0 +1,289 @@
+# RawZTracker — 06. Architecture technique
+
+> Comment le code est organisé et comment les morceaux communiquent.
+> Applique les décisions de 02 §3 (Tauri, engine Rust en WASM partout, rendu TypeScript minimal) et les règles de 03 (Clean Architecture, une crate par couche).
+> Légende : **[A]** = décidé par RawZ06, **[P]** = proposition à valider, **[?]** = question ouverte.
+
+---
+
+## 1. Vue d'ensemble
+
+```
+┌────────────────────── Webview Tauri  /  navigateur  /  source OBS ──────────────────────┐
+│                                                                                          │
+│  renderer/ (TypeScript)              host/ (TypeScript)                                  │
+│   arbre de vue → DOM + CSS            web.ts   : fetch, localStorage, WebSocket          │
+│   entrées → engine                    tauri.ts : fichiers, fenêtres, surveillance        │
+│        ▲            │                        ▲                                           │
+│        │ ViewTree   │ Input                  │ appels de l'hôte (lire un fichier…)       │
+│  ┌─────┴────────────▼────────────────────────┴───────────────────────────────────────┐   │
+│  │ tracker-wasm  (engine Rust compilé en WASM)                                       │   │
+│  │   tracker-application ─ tracker-domain                                            │   │
+│  │   tracker-pack · tracker-view · tracker-protocol                                  │   │
+│  └───────────────────────────────────────────────────────────────────────────────────┘   │
+└──────────────────────────────────────────────────────────────────────────────────────────┘
+         │ desktop uniquement                                │ WebSocket
+         ▼                                                   ▼
+  tracker-desktop (Tauri, Rust natif)                 tracker-server (axum)
+   fichiers · surveillance · fenêtres                  rooms · version web
+   menus · mises à jour                                (ne lit aucun pack)
+```
+
+Principes :
+
+- [A] **Un seul engine, en WASM, partout.** Le code natif de Tauri ne fait que ce que le navigateur ne sait pas faire.
+- [P] **Le renderer et l'hôte sont les seules parties en TypeScript.** Ni l'un ni l'autre ne contient de règle métier.
+- [P] **Le serveur ne connaît aucun jeu.** Grâce à l'état générique des items (04 §3.3), il stocke et diffuse des états sans charger de pack.
+
+---
+
+## 2. Organisation du dépôt [P]
+
+```
+RawZTracker/
+├── Cargo.toml                 # workspace Rust
+├── crates/
+│   ├── domain/                # tracker-domain       couche 1
+│   ├── application/           # tracker-application  couche 2
+│   ├── pack/                  # tracker-pack         couche 3 : YAML → domaine, validation, schéma
+│   ├── view/                  # tracker-view         couche 3 : domaine → arbre de vue
+│   ├── protocol/              # tracker-protocol     couche 3 : messages de synchro
+│   ├── wasm/                  # tracker-wasm         couche 4 : API exposée au TypeScript
+│   ├── desktop/               # tracker-desktop      couche 4 : application Tauri
+│   ├── server/                # tracker-server       couche 4 : serveur de rooms
+│   └── cli/                   # tracker-cli          couche 4 : valider un pack, générer le schéma
+├── web/
+│   ├── renderer/              # arbre de vue → DOM
+│   ├── host/                  # web.ts, tauri.ts
+│   └── index.html
+├── packs/                     # packs officiels (oot-standard…)
+├── docs/
+└── .github/workflows/
+```
+
+### Crates et dépendances
+
+| Crate | Couche | Rôle | Dépend de |
+| --- | --- | --- | --- |
+| `tracker-domain` | 1 | Items, état, commandes, hints, layouts, composition | rien |
+| `tracker-application` | 2 | Cas d'usage ; ports (traits) vers l'extérieur | `domain` |
+| `tracker-pack` | 3 | Lecture YAML, validation avec positions, génération du schéma JSON | `application`, `domain` |
+| `tracker-view` | 3 | Calcule l'arbre de vue à partir de l'état et des layouts | `application`, `domain` |
+| `tracker-protocol` | 3 | Messages de synchro, sérialisation | `domain` |
+| `tracker-wasm` | 4 | Assemble tout, expose l'API au TypeScript | toutes les crates 1-3 |
+| `tracker-desktop` | 4 | Fenêtres, fichiers, surveillance, menus, mises à jour | `pack` (lecture du dossier de packs) |
+| `tracker-server` | 4 | Rooms WebSocket, version web | `protocol`, `domain` |
+| `tracker-cli` | 4 | `tracker validate <pack>`, `tracker schema` (CI et store) | `pack`, `domain` |
+
+Séparer `pack`, `view` et `protocol` en trois crates permet au serveur de ne dépendre que du protocole : il ne compile ni le lecteur YAML ni le calcul de vue.
+
+---
+
+## 3. Les ports : ce que l'engine demande à l'extérieur [P]
+
+Définis comme traits dans `tracker-application` (inversion des dépendances, 03 §2.2). Chaque plateforme fournit son implémentation.
+
+| Port | Rôle | Web | Desktop |
+| --- | --- | --- | --- |
+| `PackSource` | Lister les packs, lire un fichier d'un pack | `fetch` vers le serveur | commande Tauri → disque |
+| `SaveStore` | Lire / écrire les sauvegardes et préférences | IndexedDB | commande Tauri → disque |
+| `SyncTransport` | Ouvrir une room, envoyer, recevoir | WebSocket du navigateur | WebSocket du navigateur (la webview en a un) |
+| `AssetResolver` | Transformer un nom d'image en URL affichable | URL du serveur | protocole d'assets de Tauri |
+| `Clock` | L'heure (expiration, horodatage des sauvegardes) | `Date` | `Date` |
+
+Côté WASM, ces ports sont implémentés par des **fonctions TypeScript injectées** au démarrage (`host/web.ts` ou `host/tauri.ts`). L'engine ne sait pas sur quelle plateforme il tourne.
+
+---
+
+## 4. Engine ↔ renderer
+
+### 4.1 L'API WASM [P]
+
+Volontairement petite :
+
+| Appel | Sens | Rôle |
+| --- | --- | --- |
+| `start(host)` | TS → WASM | Démarre l'engine avec les fonctions de l'hôte. |
+| `open_composition(preset)` | TS → WASM | Charge les packs nécessaires et ouvre une composition. |
+| `input(event)` | TS → WASM | Transmet une entrée brute (§4.3). |
+| `on_view(callback)` | WASM → TS | Appelé avec un nouvel arbre de vue à chaque changement. |
+| `on_message(callback)` | WASM → TS | Erreurs de pack, état de la connexion, notifications. |
+
+Les types échangés sont **générés depuis Rust** (03 §2) : aucun type n'est écrit deux fois.
+
+### 4.2 L'arbre de vue [P]
+
+L'engine calcule un arbre **entièrement résolu** : le renderer n'a rien à décider.
+
+```
+ViewNode {
+    key:      String          // stable d'un rendu à l'autre (ex. "compact/row-2/hookshot")
+    kind:     Row | Column | Grid | Item | Text | Image | Hints | Note | Link | Spacer | Dock | Popup
+    style:    ResolvedStyle   // taille, espacement, couleurs, opacité, niveaux de gris, police…
+    image:    Option<ImageRef>  // URL + découpe éventuelle dans une planche
+    text:     Option<String>
+    children: Vec<ViewNode>
+}
+```
+
+- L'engine envoie l'**arbre complet** à chaque changement. Le renderer compare par `key` et ne touche que les éléments du DOM qui ont changé. Un tracker fait quelques centaines de nœuds : c'est négligeable.
+- `Row`, `Column`, `Grid` deviennent du CSS flex / grid ; `Dock` devient une grille CSS avec des séparateurs déplaçables.
+- Une case de planche de sprites devient une image CSS avec `background-position`.
+- Les polices du thème sont déclarées avec `@font-face` à l'ouverture de la composition.
+
+### 4.3 Les entrées [P]
+
+Le renderer envoie des entrées **brutes**, sans les interpréter :
+
+```
+Input =
+    Pointer { key, button: Left | Right | Middle }
+  | Wheel   { key, direction: Up | Down }
+  | Drop    { source_key, target_key }                 // Should
+  | Key     { code, ctrl, shift, alt, meta }
+  | Resize  { key, ratio }                             // séparateur du dock déplacé
+  | Text    { key, value }                             // note, champ libre d'un hint
+```
+
+C'est l'engine qui traduit `Pointer { key: "compact/…/hookshot", button: Left }` en commande `Advance(oot/hookshot)`, selon le layout (04 §3.4). Les raccourcis clavier (annuler, rétablir, reset) sont aussi décidés par l'engine.
+
+### 4.4 Taille du renderer
+
+Objectif : **quelques centaines de lignes de TypeScript**, sans framework d'interface. Si la réconciliation du DOM devient trop compliquée à maintenir, on prendra une petite bibliothèque dédiée plutôt qu'un framework complet.
+
+---
+
+## 5. Chargement des packs et rechargement à chaud [P]
+
+1. L'engine lit `pack.yaml` via `PackSource`, puis suit l'arbre de références (05 §2).
+2. `tracker-pack` convertit le YAML en structures intermédiaires **qui gardent la position** (fichier, ligne, colonne) de chaque valeur, puis en types du domaine. Toutes les erreurs sont collectées, pas seulement la première.
+3. Si le pack est valide, la composition est (re)construite et l'état existant est conservé pour les items qui existent toujours.
+
+Rechargement à chaud (desktop) :
+
+- `tracker-desktop` surveille le dossier des packs installés localement.
+- À chaque modification, l'engine recharge le pack. **S'il contient des erreurs, l'ancienne version reste affichée** et un panneau liste les erreurs ; dès que le fichier est corrigé, le tracker se met à jour.
+
+---
+
+## 6. Synchronisation en ligne [P]
+
+### 6.1 Principes
+
+- WebSocket, messages JSON (lisibles au débogage).
+- Le serveur garde **l'état de référence** de chaque room et lui attribue un numéro de **révision**.
+- Les clients appliquent leurs changements tout de suite (mise à jour optimiste) et se recalent sur ce que le serveur renvoie, comme dans le PoC (01 §2.6).
+- Les changements envoyés sont des **états absolus** (04 §4.2) : recevoir deux fois le même message ne change rien.
+
+### 6.2 Messages
+
+| Client → serveur | Contenu |
+| --- | --- |
+| `Hello` | version du protocole (03 §7.3), version du tracker |
+| `Join` | nom de la room ; composition si la room est nouvelle |
+| `SetItem` | identifiant, `ItemState` |
+| `SetHint` / `RemoveHint` | hint complet / identifiant |
+| `SetComposition` | composition complète (layouts, disposition, liens, settings) |
+| `Reset` | |
+
+| Serveur → client | Contenu |
+| --- | --- |
+| `Welcome` / `Refused` | accepté, ou refusé avec la raison (version incompatible, room pleine…) |
+| `Snapshot` | état complet de la room, composition, révision (à la connexion et à la reconnexion) |
+| `Update` | un changement, sa révision, l'identifiant de la connexion qui l'a fait |
+
+### 6.3 Rooms
+
+- Créées au premier `Join`, nom insensible à la casse.
+- Tous les participants doivent avoir les **packs de la composition** (mêmes identifiants, versions compatibles). Il manque un pack : le client l'affiche (« install oot-standard 1.2 ») ; avec le store (Should), il propose de le télécharger.
+- Pas de limite de participants (04 §8). Limites techniques anti-abus : taille des messages, nombre de rooms, débit par connexion.
+- Supprimées après une période d'inactivité.
+- Reconnexion automatique : le client renvoie `Join`, reçoit un `Snapshot` et réapplique ses changements non confirmés.
+
+### 6.4 Fenêtres détachées (Should)
+
+Une fenêtre détachée (pour OBS) doit montrer le même état que la fenêtre principale. Proposition : réutiliser le protocole de synchro sur un **canal local** (événements Tauri) au lieu du réseau. La fenêtre principale joue le rôle du serveur ; aucun mécanisme supplémentaire à écrire.
+
+---
+
+## 7. Formats de données [P]
+
+| Données | Format | Pourquoi |
+| --- | --- | --- |
+| Packs | YAML (05) | Écrit par des humains. |
+| Sauvegardes, préférences | JSON avec un champ `version` | Écrit par la machine ; versionné pour être migré. |
+| Messages de synchro | JSON | Lisible au débogage. |
+| Index du store | JSON | Généré par la CI. |
+
+Règle : **YAML pour ce qu'un humain écrit, JSON pour ce que la machine écrit.**
+
+---
+
+## 8. Store (Should) [P]
+
+- Dépôt GitHub « registre » ; un pack = un dossier ou une référence vers le dépôt de son auteur.
+- La CI du registre lance `tracker-cli validate` sur chaque PR et refuse un pack invalide.
+- À la fusion, la CI publie chaque pack en archive et régénère `index.json` (identifiant, nom, version, version du tracker, dépendances, captures), servi par GitHub Pages.
+- L'application lit l'index, télécharge les archives et les installe dans le dossier de packs. Les packs installés fonctionnent hors ligne.
+
+---
+
+## 9. CI/CD [P]
+
+### Sur chaque PR
+
+- Titre de PR au format Conventional Commits (03 §6.2).
+- Rust : `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`.
+- Build WASM.
+- TypeScript : vérification des types (`strict`), lint, format.
+- Validation des packs officiels avec `tracker-cli`.
+
+### À chaque fusion sur `main` (03 §8)
+
+1. Calcul de la version `x.y.build`, mise à jour de `CHANGELOG.md` avec git-cliff, tag.
+2. Builds desktop Windows, macOS, Linux (matrice GitHub Actions, action officielle de Tauri).
+3. Build de la version web et de l'image Docker du serveur.
+4. Release GitHub avec les exécutables et les notes de version ; manifeste de mise à jour signé pour l'updater de Tauri.
+5. Déploiement du serveur.
+
+---
+
+## 10. Dépendances principales [P]
+
+Chaque dépendance est justifiée (03 §5). À confirmer au moment de l'implémentation.
+
+| Besoin | Choix | Pourquoi |
+| --- | --- | --- |
+| Lecture YAML avec positions | `saphyr` | YAML 1.2 (pas de `no` → `false`), maintenu, donne les positions pour les messages d'erreur. `serde_yaml` n'est plus maintenu. |
+| Pont Rust ↔ JS | `wasm-bindgen`, `serde-wasm-bindgen` | Standard de l'écosystème. |
+| Types TS générés | `tsify` | S'intègre à `wasm-bindgen`. |
+| Schéma JSON des packs | `schemars` | Généré depuis les structures Rust : le schéma ne peut pas diverger du code. |
+| Application desktop | `tauri` 2 | Décision 02 §3. |
+| Surveillance des fichiers | `notify` | Standard, multiplateforme. |
+| Serveur | `axum`, `tokio` | Repris du PoC, éprouvés. |
+| Bundler web | Vite | Rapide, configuration minimale. |
+
+`tsify` et `schemars` apportent des macros `derive` hors de la liste autorisée (03 §3) : elles ne seraient utilisées que dans les adaptateurs (`pack`, `wasm`). [?] À valider.
+
+---
+
+## 11. Tests par couche [P]
+
+| Couche | Tests |
+| --- | --- |
+| `domain`, `application` | Unitaires : état de départ + commandes → état attendu. |
+| `pack` | Packs d'exemple valides, et packs invalides dont on vérifie le **message d'erreur exact** (fichier, ligne, suggestion). |
+| `view` | Arbre de vue attendu pour un layout et un état donnés. |
+| `protocol`, `server` | Intégration : plusieurs clients dans une room, ordre des révisions, reconnexion. |
+| Renderer | Quelques tests de bout en bout dans un navigateur (Should). |
+| Packs officiels | Tous chargés et validés en CI. |
+
+---
+
+## 12. Questions ouvertes
+
+1. **Persistance des rooms** : en mémoire seulement (perdues au redémarrage du serveur, comme le PoC), ou sauvegardées sur disque ?
+2. **Durée de vie** d'une room inactive : 24 h ? Une semaine ?
+3. **Hébergement du serveur** : même infrastructure que le PoC (préprod, Docker) ?
+4. **Signature des exécutables** : sans signature, Windows (SmartScreen) et macOS (Gatekeeper) affichent des avertissements à l'installation. La signature a un coût (certificat Windows, compte Apple Developer ≈ 99 $/an). On signe dès la v1, ou plus tard ?
+5. **Macros de `tsify` et `schemars`** (§10) : autorisées dans les adaptateurs ?

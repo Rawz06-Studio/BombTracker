@@ -2,7 +2,7 @@
 
 > Étape 2 : définir le besoin à partir des manques de l'existant.
 > Document de travail, à compléter au fil des discussions.
-> Légende : **[A]** = besoin exprimé par Alexandre, **[P]** = proposition à valider, **[?]** = question ouverte.
+> Légende : **[A]** = besoin exprimé par RawZ06, **[P]** = proposition à valider, **[?]** = question ouverte.
 
 Rappel de l'existant : le tracker en ligne est en **VueJS**, le tracker hors ligne en **Python** (LinSoTracker). La version Rust analysée dans [01-analyse-existant.md](01-analyse-existant.md) était un PoC.
 
@@ -123,14 +123,14 @@ Aujourd'hui, pour avoir A et B ensemble, il faut écrire un layout AB.
 - **B-S2** [P] Fiche d'un pack : nom, auteur, captures, description, jeu, version, nombre de téléchargements.
 - **B-S3** [P] **Versions et mises à jour** : on est prévenu quand un pack installé a une nouvelle version (c'était déjà le badge « mise à jour » de l'ancien menu).
 - **B-S4** [P] **Dépendances** : un layout dépend d'un pack de données de jeu (« oot-items ≥ 2.0 ») et d'une version minimale du tracker.
-- **B-S5** [A] Le store vit **sur GitHub**. Alexandre **modère** et peut donner l'accès à des personnes de confiance.
+- **B-S5** [A] Le store vit **sur GitHub**. RawZ06 **modère** et peut donner l'accès à des personnes de confiance.
 - **B-S6** [P] Fonctionnement proposé :
   - un dépôt GitHub « registre » contient les packs (ou leurs références) ;
   - publier = ouvrir une **pull request** ; la CI valide le pack (schéma, images, références) ;
   - modérer = relire et fusionner la PR ; les modérateurs sont les personnes ayant les droits sur le dépôt ;
   - la CI génère un **index** (liste des packs, versions, captures) que l'application télécharge ;
   - pas de comptes ni de base de données à gérer de notre côté.
-- **B-S7** [P] Badge **officiel** pour les packs maintenus par Alexandre ou les modérateurs.
+- **B-S7** [P] Badge **officiel** pour les packs maintenus par RawZ06 ou les modérateurs.
 - **B-S8** [P] Fonctionne **hors ligne** : les packs installés restent utilisables sans réseau.
 
 ### 2.4 Redimensionnement [A]
@@ -221,7 +221,7 @@ Alternative écartée pour l'instant : une UI 100 % Rust (Leptos, Dioxus). Zéro
 1. ~~Techno~~ : Tauri 2 + engine Rust en WASM, rendu TypeScript minimal (§3).
 1. ~~Reprise de l'existant~~ : départ à zéro, l'ancien n'influence rien (B-F10).
 1. ~~Composition~~ : fenêtre flexible paramétrable, items séparés par jeu, fusion optionnelle (§2.2).
-1. ~~Store~~ : sur GitHub, modéré par Alexandre et des personnes de confiance (§2.3).
+1. ~~Store~~ : sur GitHub, modéré par RawZ06 et des personnes de confiance (§2.3).
 1. ~~Mobile / tablette~~ : hors périmètre (T3).
 1. ~~Périmètre de la v1~~ : validé (§5).
 

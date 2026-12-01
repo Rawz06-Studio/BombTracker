@@ -1,7 +1,7 @@
 # RawZTracker — 03. Règles de développement
 
 > Les pratiques communes du projet, pour que tout le monde (humains et IA) écrive le code de la même façon.
-> Légende : **[A]** = règle posée par Alexandre, **[P]** = proposition à valider.
+> Légende : **[A]** = règle posée par RawZ06, **[P]** = proposition à valider.
 
 ---
 
@@ -71,14 +71,14 @@ La **règle de dépendance** : les dépendances pointent **toujours vers l'inté
 
 [P] Chaque couche est une **crate** séparée : le compilateur refuse alors toute dépendance dans le mauvais sens.
 
-| Crate | Couche | Dépend de |
-| --- | --- | --- |
-| `tracker-domain` | 1. Entités et règles métier pures | rien (bibliothèque standard uniquement) |
-| `tracker-application` | 2. Cas d'usage, traits des ports (`PackSource`, `SaveStore`, `SyncClient`) | `domain` |
-| `tracker-adapters` | 3. YAML → domaine, domaine → arbre de vue, protocole de sync | `application`, `domain` |
-| `tracker-wasm` | 4. Point d'entrée WASM exposé au rendu | toutes les précédentes |
-| `tracker-desktop` | 4. Application Tauri | `wasm` côté web, `adapters` côté natif |
-| `tracker-server` | 4. Serveur axum (rooms) | `adapters` (protocole), `domain` |
+| Couche | Crates |
+| --- | --- |
+| 1. Domaine | `tracker-domain` (bibliothèque standard uniquement) |
+| 2. Cas d'usage | `tracker-application` (cas d'usage et ports) |
+| 3. Adaptateurs | `tracker-pack` (YAML), `tracker-view` (arbre de vue), `tracker-protocol` (synchro) |
+| 4. Frameworks | `tracker-wasm`, `tracker-desktop`, `tracker-server`, `tracker-cli` |
+
+Le détail des crates, de leurs rôles et de leurs dépendances est dans [06-architecture.md](06-architecture.md) §2.
 
 Règles associées :
 

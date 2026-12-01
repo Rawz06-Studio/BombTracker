@@ -2,7 +2,7 @@
 
 > Comment on écrit un pack : dossiers, fichiers YAML, images, règles de validation.
 > S'appuie sur le modèle du domaine (04). Le public visé est un **joueur qui n'est pas développeur** (02 §1).
-> Légende : **[A]** = décidé par Alexandre, **[P]** = proposition à valider, **[?]** = question ouverte.
+> Légende : **[A]** = décidé par RawZ06, **[P]** = proposition à valider, **[?]** = question ouverte.
 
 ---
 
