@@ -22,3 +22,9 @@ restreams.
 ## Documentation
 
 See [`docs/README.md`](docs/README.md).
+
+## Contributing
+
+Work is tracked in GitHub issues and on the
+[project board](https://github.com/orgs/Rawz06-Studio/projects/3).
+AI agents and new contributors start with [`AGENTS.md`](AGENTS.md).

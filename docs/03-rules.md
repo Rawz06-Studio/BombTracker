@@ -157,6 +157,28 @@ Le code doit pouvoir être lu par quelqu'un qui débute en Rust. Quand une écri
 - [A] Fusion par **merge commit**, pas de squash. Réglage GitHub : le message du merge commit est **le titre de la PR** (*Settings → General → Pull Requests → Allow merge commits → Default message: Pull request title and description*). Squash et rebase merge sont désactivés.
 - [P] Pas de secrets dans le dépôt.
 
+### 6.1 bis Suivi des tickets : kanban GitHub [A]
+
+Les tickets sont des **issues GitHub**, une par ticket du plan (08), rangées par milestone, et suivies sur le projet [RawZTracker](https://github.com/orgs/Rawz06-Studio/projects/3).
+
+| Colonne | Sens | Qui y déplace la carte |
+| --- | --- | --- |
+| **Todo** | Prêt à être pris | Création |
+| **In Progress** | Une branche existe, le travail a commencé | Celui qui prend le ticket (humain ou agent) |
+| **To Test** | PR ouverte, CI verte, en attente de RawZ06 | Celui qui ouvre la PR |
+| **Done** | Fusionné dans `main` | GitHub, automatiquement à la fusion |
+
+- Branche nommée d'après l'issue : `<numéro>-<titre-court>` (ex. `8-read-pack-manifest`).
+- Titre de la PR = **titre de l'issue**, à l'identique ; description qui commence par `Closes #<numéro>`, et checklist du modèle de PR remplie.
+- **RawZ06 teste et fusionne.** Un agent ne fusionne jamais lui-même.
+
+### 6.1 ter Travail par des agents [A]
+
+Le projet est conçu pour être réalisé en partie par des agents IA (Claude ou autre). Le fichier [`AGENTS.md`](../AGENTS.md) à la racine (en anglais) résume tout ce qu'un agent doit savoir sans autre contexte : le projet, les documents à lire, les règles, le workflow des tickets. `CLAUDE.md` ne fait que l'importer.
+
+- Toute décision prise en discussion est **écrite dans le document concerné** : rien ne doit vivre seulement dans une conversation.
+- `AGENTS.md` est mis à jour dans la même PR qu'un changement de règle ou de workflow.
+
 ### 6.2 Messages de commit : Conventional Commits [A]
 
 Format : `<type>(<portée optionnelle>): <description>`, en anglais, à l'impératif.
