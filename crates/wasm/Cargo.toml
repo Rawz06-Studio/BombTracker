@@ -1,0 +1,17 @@
+[package]
+name = "tracker-wasm"
+description = "WebAssembly entry point exposed to the TypeScript renderer."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+tracker-application = { path = "../application" }
+tracker-domain = { path = "../domain" }
+tracker-pack = { path = "../pack" }
+tracker-view = { path = "../view" }
+tracker-protocol = { path = "../protocol" }

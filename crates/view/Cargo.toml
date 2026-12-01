@@ -1,0 +1,14 @@
+[package]
+name = "tracker-view"
+description = "Builds the view tree the renderer draws, from the state and the layouts."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+tracker-application = { path = "../application" }
+tracker-domain = { path = "../domain" }

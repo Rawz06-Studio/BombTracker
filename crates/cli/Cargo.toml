@@ -1,0 +1,18 @@
+[package]
+name = "tracker-cli"
+description = "Command line tool: validate packs, generate the schema."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[[bin]]
+name = "tracker"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+tracker-pack = { path = "../pack" }
+tracker-domain = { path = "../domain" }

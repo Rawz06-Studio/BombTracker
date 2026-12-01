@@ -1,0 +1,13 @@
+[package]
+name = "tracker-protocol"
+description = "Messages exchanged with the room server."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+tracker-domain = { path = "../domain" }

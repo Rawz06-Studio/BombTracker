@@ -1,0 +1,14 @@
+[package]
+name = "tracker-pack"
+description = "Reads YAML packs into domain types, with validation and positions."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+tracker-application = { path = "../application" }
+tracker-domain = { path = "../domain" }

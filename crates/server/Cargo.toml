@@ -1,0 +1,14 @@
+[package]
+name = "tracker-server"
+description = "Room server and host of the web version."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+tracker-protocol = { path = "../protocol" }
+tracker-domain = { path = "../domain" }
