@@ -106,6 +106,7 @@ fn read_everything(
             theme: theme_name.as_ref(),
             styles: &styles,
             files,
+            pack: &manifest.id,
         };
         let id: LayoutId = LayoutId::new(manifest.id.clone(), name.clone());
         let mut state: ReadState<'_> = ReadState::new(diagnostics, read_files);
@@ -148,7 +149,7 @@ mod tests {
     use super::*;
     use crate::diagnostic::{Location, Position, Severity};
     use tracker_domain::item::Progression;
-    use tracker_domain::layout::LayoutNode;
+    use tracker_domain::layout::{Action, LayoutNode};
 
     fn pack_files(extra: &[(&str, &str)]) -> PackFiles {
         let mut files = PackFiles::new();
@@ -536,6 +537,58 @@ mod tests {
             messages(&report),
             vec!["the item `oot/hookshot` has no mark `mode`"]
         );
+    }
+
+    #[test]
+    fn images_links_notes_and_popups_are_read() {
+        let mut files = pack_files(&[(
+            "layouts/compact.yaml",
+            "name: Compact\ngame: oot\ncontent:\n  - image: separator\n    size: 8\n  - link: https://ootrandomizer.com\n    text: OoTR\n  - note: notes\n    lines: 2\n  - popup:\n      trigger: bomb-bag\n      content: [hookshot]\n",
+        )]);
+        files.add_path("images/separator.png".to_string());
+
+        let report = read_pack(&files);
+
+        assert_eq!(messages(&report), Vec::<String>::new());
+        let content = &report.pack.unwrap().layouts[0].content;
+        assert!(matches!(&content[0], LayoutNode::Image(image) if image.size == Some(8)));
+        assert!(matches!(&content[1], LayoutNode::Link(_)));
+        assert!(matches!(&content[2], LayoutNode::Note(note) if note.lines == 2));
+        let LayoutNode::Popup(popup) = &content[3] else {
+            panic!("the last node is a popup");
+        };
+        assert_eq!(popup.trigger.actions.left_click, Action::TogglePopup);
+        assert_eq!(popup.content.len(), 1);
+    }
+
+    #[test]
+    fn items_can_change_what_each_input_does() {
+        let files = pack_files(&[(
+            "layouts/compact.yaml",
+            "name: Compact\ngame: oot\ncontent:\n  - item: bomb-bag\n    on: { left_click: retreat, right_click: advance, middle_click: nothing }\n",
+        )]);
+
+        let report = read_pack(&files);
+
+        let LayoutNode::Item(item) = &report.pack.unwrap().layouts[0].content[0] else {
+            panic!("the node is an item");
+        };
+        assert_eq!(item.actions.left_click, Action::Retreat);
+        assert_eq!(item.actions.right_click, Action::Advance);
+        assert_eq!(item.actions.middle_click, Action::Nothing);
+        assert_eq!(item.actions.wheel_up, Action::Advance);
+    }
+
+    #[test]
+    fn links_must_be_web_addresses() {
+        let files = pack_files(&[(
+            "layouts/compact.yaml",
+            "name: Compact\ngame: oot\ncontent:\n  - link: file:///etc/passwd\n    text: Bad\n",
+        )]);
+
+        let report = read_pack(&files);
+
+        assert_eq!(messages(&report), vec!["a link starts with https:// or http://"]);
     }
 
     #[test]

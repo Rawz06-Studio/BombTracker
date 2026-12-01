@@ -1,29 +1,44 @@
-// Turns mouse events on items into raw inputs for the engine
-// (docs/06-architecture.md §4.3). It does not decide what a click does.
-import type { InputEvent } from "../engine/tracker_wasm.js";
+// Sends the inputs of the player to the engine (docs/06-architecture.md §4.3).
+// The view already says which action each input triggers on each item: this
+// file only reads it back from the element, it decides nothing.
+import type { ActionName, InputEvent } from "../engine/tracker_wasm.js";
 
-function itemOf(target: EventTarget | null): string | null {
+type ActionSlot = "leftClick" | "rightClick" | "middleClick" | "wheelUp" | "wheelDown";
+
+function itemInput(target: EventTarget | null, slot: ActionSlot): InputEvent | null {
   if (!(target instanceof Element)) {
     return null;
   }
   const element = target.closest<HTMLElement>("[data-item]");
-  return element?.dataset.item ?? null;
+  const item = element?.dataset.item;
+  const action = element?.dataset[slot] as ActionName | undefined;
+  if (item === undefined || action === undefined || action === "nothing") {
+    return null;
+  }
+  return { type: "item", item, action };
 }
 
-/** Listens to `container` and sends every input on an item to `send`. */
+/** Listens to `container` and sends every input to `send`. */
 export function listenToInputs(container: HTMLElement, send: (input: InputEvent) => void): void {
-  container.addEventListener("click", (event) => {
-    const item = itemOf(event.target);
-    if (item !== null) {
-      send({ type: "pointer", item, button: "left" });
+  const sendIfAny = (input: InputEvent | null): void => {
+    if (input !== null) {
+      send(input);
     }
+  };
+
+  container.addEventListener("click", (event) => {
+    const input = itemInput(event.target, "leftClick");
+    const insidePopup =
+      event.target instanceof Element && event.target.closest(".node-popup") !== null;
+    if (input === null && !insidePopup && container.querySelector('[data-open="true"]')) {
+      send({ type: "closePopup" });
+      return;
+    }
+    sendIfAny(input);
   });
   container.addEventListener("contextmenu", (event) => {
     event.preventDefault();
-    const item = itemOf(event.target);
-    if (item !== null) {
-      send({ type: "pointer", item, button: "right" });
-    }
+    sendIfAny(itemInput(event.target, "rightClick"));
   });
   container.addEventListener("mousedown", (event) => {
     // The middle button would start the browser's autoscroll.
@@ -32,21 +47,25 @@ export function listenToInputs(container: HTMLElement, send: (input: InputEvent)
     }
   });
   container.addEventListener("auxclick", (event) => {
-    const item = itemOf(event.target);
-    if (event.button === 1 && item !== null) {
-      send({ type: "pointer", item, button: "middle" });
+    if (event.button === 1) {
+      sendIfAny(itemInput(event.target, "middleClick"));
     }
   });
   container.addEventListener(
     "wheel",
     (event) => {
-      const item = itemOf(event.target);
-      if (item === null) {
-        return;
+      const input = itemInput(event.target, event.deltaY < 0 ? "wheelUp" : "wheelDown");
+      if (input !== null) {
+        event.preventDefault();
+        send(input);
       }
-      event.preventDefault();
-      send({ type: "wheel", item, direction: event.deltaY < 0 ? "up" : "down" });
     },
     { passive: false },
   );
+  container.addEventListener("input", (event) => {
+    const target = event.target;
+    if (target instanceof HTMLTextAreaElement && target.dataset.note !== undefined) {
+      send({ type: "note", note: target.dataset.note, text: target.value });
+    }
+  });
 }

@@ -56,7 +56,8 @@ impl Sheets {
 /// Where a game finds its images.
 pub struct ImageSource<'a> {
     pub pack: &'a PackId,
-    pub game: &'a GameId,
+    /// The game whose `images/` folder is searched first, if any.
+    pub game: Option<&'a GameId>,
     pub files: &'a PackFiles,
     pub sheets: &'a Sheets,
 }
@@ -68,10 +69,11 @@ pub fn find_image(name: &str, source: &ImageSource<'_>) -> Result<Image, ImageLo
     for cell in source.sheets.cells.get(name).into_iter().flatten() {
         found.push((format!("the sheet `{}`", cell.sheet), cell.image.clone()));
     }
-    let folders: [String; 2] = [
-        format!("games/{}/images", source.game),
-        "images".to_string(),
-    ];
+    let mut folders: Vec<String> = Vec::new();
+    if let Some(game) = source.game {
+        folders.push(format!("games/{game}/images"));
+    }
+    folders.push("images".to_string());
     let mut searched: Vec<String> = Vec::new();
     for folder in &folders {
         for extension in IMAGE_EXTENSIONS {
@@ -239,7 +241,7 @@ mod tests {
             name,
             &ImageSource {
                 pack: &pack,
-                game: &game,
+                game: Some(&game),
                 files,
                 sheets,
             },

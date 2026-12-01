@@ -2,6 +2,7 @@
 //! (docs/04-modele-domaine.md §6). A layout holds no state: it reads the
 //! tracker state and the renderer turns its clicks into commands.
 
+use crate::asset::Image;
 use crate::id::{Identifier, ItemId, LayoutId};
 use crate::item::{ItemDefinition, ItemState};
 use crate::tracker::Tracker;
@@ -31,6 +32,14 @@ pub enum LayoutNode {
     Text(TextNode),
     /// An empty space of this size, in logical units.
     Spacer(u32),
+    /// A decorative image.
+    Image(ImageNode),
+    /// A text or an image that opens a web page.
+    Link(LinkNode),
+    /// A free text the player writes, kept with the state.
+    Note(NoteNode),
+    /// Items that open under a trigger item (the old sub-menus).
+    Popup(PopupNode),
     /// A node shown only while the condition holds (`visible_if`).
     When(Box<Condition>, Box<LayoutNode>),
 }
@@ -89,11 +98,84 @@ fn is_obtained(definition: &ItemDefinition, state: &ItemState) -> bool {
     definition.is_obtained(state)
 }
 
-/// An item, and the theme style it uses.
+/// An item, the theme style it uses and what each input does on it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ItemNode {
     pub item: ItemId,
     pub style: Option<Identifier>,
+    pub actions: ItemActions,
+}
+
+/// What an input does on an item (docs/04-modele-domaine.md §3.4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Action {
+    Advance,
+    Retreat,
+    /// The next value of the item's first mark.
+    CycleMark,
+    /// Opens or closes the popup of this item.
+    TogglePopup,
+    Nothing,
+}
+
+/// The action of each input on one item.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ItemActions {
+    pub left_click: Action,
+    pub right_click: Action,
+    pub middle_click: Action,
+    pub wheel_up: Action,
+    pub wheel_down: Action,
+}
+
+impl ItemActions {
+    /// Left and wheel up advance, right and wheel down go back, middle
+    /// cycles the first mark.
+    pub fn standard() -> ItemActions {
+        ItemActions {
+            left_click: Action::Advance,
+            right_click: Action::Retreat,
+            middle_click: Action::CycleMark,
+            wheel_up: Action::Advance,
+            wheel_down: Action::Retreat,
+        }
+    }
+}
+
+/// A decorative image, at its size in logical units or the theme item size.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ImageNode {
+    pub image: Image,
+    pub size: Option<u32>,
+}
+
+/// What a link shows.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LinkLabel {
+    Text(String),
+    Image(Image),
+}
+
+/// A link to a web page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LinkNode {
+    pub label: LinkLabel,
+    /// Always `http://` or `https://`.
+    pub url: String,
+}
+
+/// A free text zone; `note` names it in the state, `lines` sets its height.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NoteNode {
+    pub note: Identifier,
+    pub lines: u32,
+}
+
+/// Items shown under `trigger` while its popup is open.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PopupNode {
+    pub trigger: ItemNode,
+    pub content: Vec<LayoutNode>,
 }
 
 /// A fixed text, and the theme style it uses.

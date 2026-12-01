@@ -145,7 +145,17 @@ Input =
   | Text    { key, value }                             // note, champ libre d'un hint
 ```
 
-C'est l'engine qui traduit `Pointer { key: "compact/…/hookshot", button: Left }` en commande `Advance(oot/hookshot)`, selon le layout (04 §3.4). Les raccourcis clavier (annuler, rétablir, reset) sont aussi décidés par l'engine.
+C'est l'engine qui décide de l'effet de chaque entrée, selon le layout (04 §3.4 et `on:` en 05 §6.2). En pratique, l'arbre de vue donne pour chaque item l'action de chaque entrée (clic gauche = `advance`, clic milieu = `cycleMark`, déclencheur de popup = `togglePopup`…). Le renderer renvoie cette action telle quelle avec l'identifiant de l'item, sans l'interpréter :
+
+```
+Input =
+    Item { item, action }       // l'action lue dans l'arbre de vue pour cette entrée
+  | Note { note, text }
+  | ClosePopup                  // clic en dehors d'un popup ouvert
+  | Reset
+```
+
+Les raccourcis clavier (annuler, rétablir, reset) sont aussi décidés par l'engine.
 
 ### 4.4 Taille du renderer
 

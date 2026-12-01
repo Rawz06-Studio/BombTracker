@@ -75,7 +75,7 @@ pub fn read_game(
     }
     let source: ImageSource<'_> = ImageSource {
         pack: context.pack,
-        game: &game_id,
+        game: Some(&game_id),
         files: context.files,
         sheets: &sheets,
     };
@@ -483,7 +483,7 @@ fn apply_default(
     }
 }
 
-fn find_item_image(
+pub fn find_item_image(
     name: &str,
     position: &Position,
     source: &ImageSource<'_>,

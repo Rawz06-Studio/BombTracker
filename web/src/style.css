@@ -98,6 +98,46 @@ body {
   pointer-events: none;
 }
 
+.node-image {
+  position: relative;
+}
+
+.node-link {
+  display: inline-block;
+}
+
+.link-anchor {
+  display: block;
+  position: relative;
+  text-decoration: underline;
+}
+
+.note-input {
+  min-width: 160px;
+  padding: 4px;
+  border: 1px solid rgb(255 255 255 / 20%);
+  border-radius: 4px;
+  background: rgb(0 0 0 / 25%);
+  resize: vertical;
+}
+
+.node-popup {
+  position: relative;
+}
+
+/* The content opens under its trigger, above the rest of the layout. */
+.node-popup > .node-column {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 10;
+  padding: 6px;
+  border: 1px solid rgb(255 255 255 / 25%);
+  border-radius: 6px;
+  background: var(--tracker-background, #1c2e31);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 50%);
+}
+
 #diagnostics {
   margin-top: 12px;
   padding: 8px;

@@ -2,5 +2,4 @@
 //!
 //! Layer 2 of the Clean Architecture (docs/03-rules.md §2.3).
 
-pub mod input;
 pub mod session;

@@ -6,11 +6,17 @@
 
 pub mod tree;
 
-use crate::tree::{AssetRef, FontFace, ItemView, Region, TextLook, ViewKind, ViewNode, ViewTree};
+use crate::tree::{
+    ActionName, ActionsView, AssetRef, FontFace, ItemView, Region, TextLook, ViewKind, ViewNode,
+    ViewTree,
+};
 use tracker_domain::asset::{AssetPath, Image};
-use tracker_domain::id::Identifier;
+use tracker_domain::id::{Identifier, ItemId};
 use tracker_domain::item::{ItemDefinition, ItemState, Progression};
-use tracker_domain::layout::{ItemNode, Layout, LayoutNode, TextNode};
+use tracker_domain::layout::{
+    Action, ImageNode, ItemActions, ItemNode, Layout, LayoutNode, LinkLabel, LinkNode, NoteNode,
+    PopupNode, TextNode,
+};
 use tracker_domain::theme::{Rendering, Style, Theme};
 use tracker_domain::tracker::Tracker;
 
@@ -27,9 +33,50 @@ fn asset_ref(asset: &AssetPath) -> AssetRef {
     }
 }
 
+fn image_ref(image: &Image) -> AssetRef {
+    let mut reference: AssetRef = asset_ref(&image.asset);
+    reference.region = image.region.map(|region| Region {
+        x: region.x,
+        y: region.y,
+        width: region.width,
+        height: region.height,
+    });
+    reference
+}
+
+fn action_name(action: Action) -> ActionName {
+    match action {
+        Action::Advance => ActionName::Advance,
+        Action::Retreat => ActionName::Retreat,
+        Action::CycleMark => ActionName::CycleMark,
+        Action::TogglePopup => ActionName::TogglePopup,
+        Action::Nothing => ActionName::Nothing,
+    }
+}
+
+fn actions_view(actions: &ItemActions) -> ActionsView {
+    ActionsView {
+        left_click: action_name(actions.left_click),
+        right_click: action_name(actions.right_click),
+        middle_click: action_name(actions.middle_click),
+        wheel_up: action_name(actions.wheel_up),
+        wheel_down: action_name(actions.wheel_down),
+    }
+}
+
 /// The view of `layout` for the current state of `tracker`.
-pub fn build_view(tracker: &Tracker, layout: &Layout, theme: &Theme) -> ViewTree {
-    let builder: Builder<'_> = Builder { tracker, theme };
+/// `open_popup` is the trigger item of the popup open now, if any.
+pub fn build_view(
+    tracker: &Tracker,
+    layout: &Layout,
+    theme: &Theme,
+    open_popup: Option<&ItemId>,
+) -> ViewTree {
+    let builder: Builder<'_> = Builder {
+        tracker,
+        theme,
+        open_popup,
+    };
     let children: Vec<ViewNode> = builder.children(&layout.content, "layout");
     let fonts: Vec<FontFace> = theme
         .font
@@ -55,6 +102,7 @@ pub fn build_view(tracker: &Tracker, layout: &Layout, theme: &Theme) -> ViewTree
 struct Builder<'a> {
     tracker: &'a Tracker,
     theme: &'a Theme,
+    open_popup: Option<&'a ItemId>,
 }
 
 impl Builder<'_> {
@@ -90,6 +138,10 @@ impl Builder<'_> {
             LayoutNode::Item(item) => (ViewKind::Item(Box::new(self.item(item)?)), Vec::new()),
             LayoutNode::Text(text) => (self.text(text), Vec::new()),
             LayoutNode::Spacer(size) => (ViewKind::Spacer { size: *size }, Vec::new()),
+            LayoutNode::Image(image) => (self.image(image), Vec::new()),
+            LayoutNode::Link(link) => (self.link(link), Vec::new()),
+            LayoutNode::Note(note) => (self.note(note), Vec::new()),
+            LayoutNode::Popup(popup) => return self.popup(popup, key),
             // A hidden node is left out; a shown one keeps its own key.
             LayoutNode::When(condition, inner) => {
                 return if condition.holds(self.tracker) {
@@ -125,6 +177,61 @@ impl Builder<'_> {
                 })
                 .unwrap_or_else(|| self.theme.font.color.as_str().to_string()),
         }
+    }
+
+    fn image(&self, node: &ImageNode) -> ViewKind {
+        ViewKind::Image {
+            image: image_ref(&node.image),
+            size: node.size.unwrap_or(self.theme.item_size),
+        }
+    }
+
+    fn link(&self, node: &LinkNode) -> ViewKind {
+        let (text, image): (Option<String>, Option<AssetRef>) = match &node.label {
+            LinkLabel::Text(text) => (Some(text.clone()), None),
+            LinkLabel::Image(image) => (None, Some(image_ref(image))),
+        };
+        ViewKind::Link {
+            url: node.url.clone(),
+            text,
+            image,
+            size: self.theme.item_size,
+            look: self.text_look(None, None),
+        }
+    }
+
+    fn note(&self, node: &NoteNode) -> ViewKind {
+        ViewKind::Note {
+            note: node.note.as_str().to_string(),
+            text: self.tracker.note(&node.note).to_string(),
+            lines: node.lines,
+            look: self.text_look(None, None),
+        }
+    }
+
+    /// The trigger first, then the content while the popup is open.
+    fn popup(&self, node: &PopupNode, key: &str) -> Option<ViewNode> {
+        let open: bool = self.open_popup == Some(&node.trigger.item);
+        let trigger: ViewNode = ViewNode {
+            key: format!("{key}.trigger"),
+            kind: ViewKind::Item(Box::new(self.item(&node.trigger)?)),
+            children: Vec::new(),
+        };
+        let mut children: Vec<ViewNode> = vec![trigger];
+        if open {
+            children.push(ViewNode {
+                key: format!("{key}.content"),
+                kind: ViewKind::Column {
+                    gap: self.theme.gap,
+                },
+                children: self.children(&node.content, key),
+            });
+        }
+        Some(ViewNode {
+            key: key.to_string(),
+            kind: ViewKind::Popup { open },
+            children,
+        })
     }
 
     fn text(&self, node: &TextNode) -> ViewKind {
@@ -166,21 +273,15 @@ impl Builder<'_> {
             .filter(|value| **value > 0)
             .and_then(|_| definition.mark_value(&state, 0))
             .map(|value| value.label.clone());
-        let mut image_ref: AssetRef = asset_ref(&image.asset);
-        image_ref.region = image.region.map(|region| Region {
-            x: region.x,
-            y: region.y,
-            width: region.width,
-            height: region.height,
-        });
         Some(ItemView {
             item: id.to_string(),
             name,
-            image: image_ref,
+            image: image_ref(image),
             text,
             text_look: self.text_look(style, max_color),
             mark,
             mark_look: self.text_look(style, Some(self.theme.mark_color.as_str().to_string())),
+            actions: actions_view(&node.actions),
             size: style
                 .and_then(|found| found.size)
                 .unwrap_or(self.theme.item_size),
@@ -266,6 +367,7 @@ mod tests {
         LayoutNode::Item(ItemNode {
             item: item_id(name),
             style: None,
+            actions: ItemActions::standard(),
         })
     }
 
@@ -295,14 +397,18 @@ mod tests {
                 | ViewKind::Column { .. }
                 | ViewKind::Grid { .. }
                 | ViewKind::Text { .. }
-                | ViewKind::Spacer { .. } => None,
+                | ViewKind::Spacer { .. }
+                | ViewKind::Image { .. }
+                | ViewKind::Link { .. }
+                | ViewKind::Note { .. }
+                | ViewKind::Popup { .. } => None,
             })
             .collect()
     }
 
     #[test]
     fn missing_items_are_dimmed_and_gray() {
-        let tree = build_view(&tracker(), &layout(), &Theme::standard());
+        let tree = build_view(&tracker(), &layout(), &Theme::standard(), None);
 
         let bow = &items(&tree)[0];
 
@@ -315,7 +421,7 @@ mod tests {
         let mut tracker = tracker();
         tracker.apply(Command::Advance(item_id("bow"))).unwrap();
 
-        let tree = build_view(&tracker, &layout(), &Theme::standard());
+        let tree = build_view(&tracker, &layout(), &Theme::standard(), None);
 
         let bow = &items(&tree)[0];
         assert_eq!(bow.opacity, 1.0);
@@ -329,7 +435,7 @@ mod tests {
             .apply(Command::Retreat(item_id("bomb-bag")))
             .unwrap();
 
-        let tree = build_view(&tracker, &layout(), &Theme::standard());
+        let tree = build_view(&tracker, &layout(), &Theme::standard(), None);
 
         let bomb_bag = &items(&tree)[1];
         assert_eq!(bomb_bag.text.as_deref(), Some("40"));
@@ -341,7 +447,7 @@ mod tests {
 
     #[test]
     fn a_missing_steps_item_shows_its_first_step_without_text() {
-        let tree = build_view(&tracker(), &layout(), &Theme::standard());
+        let tree = build_view(&tracker(), &layout(), &Theme::standard(), None);
 
         let bomb_bag = &items(&tree)[1];
 
@@ -355,7 +461,7 @@ mod tests {
             .apply(Command::Advance(item_id("gold-skulltula")))
             .unwrap();
 
-        let tree = build_view(&tracker, &layout(), &Theme::standard());
+        let tree = build_view(&tracker, &layout(), &Theme::standard(), None);
 
         assert_eq!(items(&tree)[2].text.as_deref(), Some("1"));
     }
@@ -376,9 +482,10 @@ mod tests {
         layout.content = vec![LayoutNode::Item(ItemNode {
             item: item_id("bow"),
             style: Some(big),
+            actions: ItemActions::standard(),
         })];
 
-        let tree = build_view(&tracker(), &layout, &theme);
+        let tree = build_view(&tracker(), &layout, &theme, None);
 
         let ViewKind::Item(bow) = &tree.root.children[0].kind else {
             panic!("expected an item");
@@ -398,9 +505,9 @@ mod tests {
             Box::new(item_node("bomb-bag")),
         )];
 
-        let hidden = build_view(&tracker, &layout, &Theme::standard());
+        let hidden = build_view(&tracker, &layout, &Theme::standard(), None);
         tracker.apply(Command::Advance(item_id("bow"))).unwrap();
-        let shown = build_view(&tracker, &layout, &Theme::standard());
+        let shown = build_view(&tracker, &layout, &Theme::standard(), None);
 
         assert!(hidden.root.children.is_empty());
         assert_eq!(shown.root.children.len(), 1);
@@ -408,7 +515,7 @@ mod tests {
 
     #[test]
     fn keys_follow_the_position_in_the_layout() {
-        let tree = build_view(&tracker(), &layout(), &Theme::standard());
+        let tree = build_view(&tracker(), &layout(), &Theme::standard(), None);
 
         let row = &tree.root.children[0];
 
@@ -419,7 +526,7 @@ mod tests {
 
     #[test]
     fn item_views_carry_the_item_id_for_inputs() {
-        let tree = build_view(&tracker(), &layout(), &Theme::standard());
+        let tree = build_view(&tracker(), &layout(), &Theme::standard(), None);
 
         assert_eq!(items(&tree)[0].item, "oot/bow");
     }

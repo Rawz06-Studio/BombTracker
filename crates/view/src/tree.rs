@@ -48,12 +48,70 @@ pub struct ViewNode {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Tsify)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum ViewKind {
-    Row { gap: u32 },
-    Column { gap: u32 },
-    Grid { columns: u32, gap: u32 },
+    Row {
+        gap: u32,
+    },
+    Column {
+        gap: u32,
+    },
+    Grid {
+        columns: u32,
+        gap: u32,
+    },
     Item(Box<ItemView>),
-    Text { text: String, look: TextLook },
-    Spacer { size: u32 },
+    Text {
+        text: String,
+        look: TextLook,
+    },
+    Spacer {
+        size: u32,
+    },
+    Image {
+        image: AssetRef,
+        size: u32,
+    },
+    /// A web link; `text` or `image` is set.
+    Link {
+        url: String,
+        text: Option<String>,
+        image: Option<AssetRef>,
+        size: u32,
+        look: TextLook,
+    },
+    /// A free text zone; the renderer sends its text back with `note`.
+    Note {
+        note: String,
+        text: String,
+        lines: u32,
+        look: TextLook,
+    },
+    /// Its first child is the trigger item; while open, a second child is
+    /// a column with the content.
+    Popup {
+        open: bool,
+    },
+}
+
+/// What an input does on an item, decided by the engine.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub enum ActionName {
+    Advance,
+    Retreat,
+    CycleMark,
+    TogglePopup,
+    Nothing,
+}
+
+/// The action of each input on one item.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct ActionsView {
+    pub left_click: ActionName,
+    pub right_click: ActionName,
+    pub middle_click: ActionName,
+    pub wheel_up: ActionName,
+    pub wheel_down: ActionName,
 }
 
 /// An item, as it looks now.
@@ -70,6 +128,8 @@ pub struct ItemView {
     /// ("nothing yet"), such as "FOR" under a medallion.
     pub mark: Option<String>,
     pub mark_look: TextLook,
+    /// What each input does; the renderer sends it back as is.
+    pub actions: ActionsView,
     pub size: u32,
     pub opacity: f32,
     pub grayscale: bool,

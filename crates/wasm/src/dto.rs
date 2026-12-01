@@ -2,7 +2,7 @@
 //! live in the other crates.
 
 use serde::{Deserialize, Serialize};
-use tracker_view::tree::ViewTree;
+use tracker_view::tree::{ActionName, ViewTree};
 use tsify::Tsify;
 
 /// The files of a pack, as the host read them.
@@ -63,24 +63,16 @@ pub struct ViewResult {
 #[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum InputEvent {
-    Pointer { item: String, button: PointerButton },
-    Wheel { item: String, direction: WheelTurn },
+    /// An input on an item, with the action the view gave for that input.
+    Item {
+        item: String,
+        action: ActionName,
+    },
+    /// The new text of a note.
+    Note {
+        note: String,
+        text: String,
+    },
+    ClosePopup,
     Reset,
-}
-
-/// A mouse button.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, Tsify)]
-#[serde(rename_all = "camelCase")]
-pub enum PointerButton {
-    Left,
-    Right,
-    Middle,
-}
-
-/// A turn of the mouse wheel.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, Tsify)]
-#[serde(rename_all = "camelCase")]
-pub enum WheelTurn {
-    Up,
-    Down,
 }

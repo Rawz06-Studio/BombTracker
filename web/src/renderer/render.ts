@@ -1,6 +1,6 @@
 // Draws the view tree computed by the engine (docs/06-architecture.md §4).
-// It decides nothing: every size, color and image comes from the tree.
-// Elements are matched by key, so a click only updates what changed.
+// It decides nothing: every size, color, image and action comes from the
+// tree. Elements are matched by key, so a click only updates what changed.
 import type {
   AssetRef,
   ItemView,
@@ -20,6 +20,7 @@ export interface RenderContext {
 export function render(container: HTMLElement, tree: ViewTree, context: RenderContext): void {
   loadFonts(tree.fonts, context);
   container.classList.toggle("pixelated", tree.pixelated);
+  container.style.setProperty("--tracker-background", tree.background);
   const previous = container.firstElementChild;
   const element = renderNode(tree.root, previous instanceof HTMLElement ? previous : null, context);
   if (element !== previous) {
@@ -44,12 +45,6 @@ function loadFonts(fonts: PackFont[], context: RenderContext): void {
   }
 }
 
-function applyLook(element: HTMLElement, look: TextLook): void {
-  element.style.color = look.color;
-  element.style.fontSize = `${look.size}px`;
-  element.style.fontFamily = look.family ? `"${look.family}", system-ui, sans-serif` : "";
-}
-
 function renderNode(
   node: ViewNode,
   previous: HTMLElement | null,
@@ -60,10 +55,28 @@ function renderNode(
   element.dataset.key = node.key;
   element.dataset.type = node.kind.type;
   applyKind(element, node.kind, context);
-  if (node.kind.type !== "item") {
+  if (hasChildren(node.kind)) {
     renderChildren(element, node.children, context);
   }
   return element;
+}
+
+/** Leaf nodes manage their own inner elements. */
+function hasChildren(kind: ViewKind): boolean {
+  switch (kind.type) {
+    case "row":
+    case "column":
+    case "grid":
+    case "popup":
+      return true;
+    case "item":
+    case "text":
+    case "spacer":
+    case "image":
+    case "link":
+    case "note":
+      return false;
+  }
 }
 
 function renderChildren(element: HTMLElement, children: ViewNode[], context: RenderContext): void {
@@ -110,15 +123,66 @@ function applyKind(element: HTMLElement, kind: ViewKind, context: RenderContext)
       style.width = `${kind.size}px`;
       style.height = `${kind.size}px`;
       return;
+    case "image":
+      element.className = "node-image";
+      style.width = `${kind.size}px`;
+      style.height = `${kind.size}px`;
+      applyImage(childOfClass(element, "div", "item-frame"), kind.image, kind.size, "", context);
+      return;
+    case "link": {
+      element.className = "node-link";
+      const anchor = childOfClass(element, "a", "link-anchor");
+      anchor.href = kind.url;
+      anchor.target = "_blank";
+      anchor.rel = "noopener noreferrer";
+      applyLook(anchor, kind.look);
+      if (kind.image !== undefined && kind.image !== null) {
+        anchor.textContent = "";
+        anchor.style.width = `${kind.size}px`;
+        anchor.style.height = `${kind.size}px`;
+        applyImage(childOfClass(anchor, "div", "item-frame"), kind.image, kind.size, "", context);
+      } else {
+        anchor.textContent = kind.text ?? kind.url;
+      }
+      return;
+    }
+    case "note": {
+      element.className = "node-note";
+      const input = childOfClass(element, "textarea", "note-input");
+      input.dataset.note = kind.note;
+      input.rows = kind.lines;
+      input.spellcheck = false;
+      applyLook(input, kind.look);
+      // Never overwrite what the player is typing.
+      if (document.activeElement !== input && input.value !== kind.text) {
+        input.value = kind.text;
+      }
+      return;
+    }
+    case "popup":
+      element.className = "node-popup";
+      element.dataset.open = String(kind.open);
+      return;
     case "item":
       applyItem(element, kind, context);
       return;
   }
 }
 
+function applyLook(element: HTMLElement, look: TextLook): void {
+  element.style.color = look.color;
+  element.style.fontSize = `${look.size}px`;
+  element.style.fontFamily = look.family ? `"${look.family}", system-ui, sans-serif` : "";
+}
+
 function applyItem(element: HTMLElement, item: ItemView, context: RenderContext): void {
   element.className = "node-item";
   element.dataset.item = item.item;
+  element.dataset.leftClick = item.actions.leftClick;
+  element.dataset.rightClick = item.actions.rightClick;
+  element.dataset.middleClick = item.actions.middleClick;
+  element.dataset.wheelUp = item.actions.wheelUp;
+  element.dataset.wheelDown = item.actions.wheelDown;
   element.title = item.name;
   element.style.width = `${item.size}px`;
   element.style.height = `${item.size}px`;
@@ -126,14 +190,7 @@ function applyItem(element: HTMLElement, item: ItemView, context: RenderContext)
   const frame = childOfClass(element, "div", "item-frame");
   frame.style.opacity = String(item.opacity);
   frame.style.filter = item.grayscale ? "grayscale(1)" : "";
-  const image = childOfClass(frame, "img", "item-image");
-  const source = context.assetUrl(item.image);
-  if (image.getAttribute("src") !== source) {
-    image.setAttribute("src", source);
-  }
-  image.alt = item.name;
-  image.draggable = false;
-  applyRegion(image, item);
+  applyImage(frame, item.image, item.size, item.name, context);
 
   const mark = childOfClass(element, "span", "item-mark");
   mark.textContent = item.mark ?? "";
@@ -146,18 +203,29 @@ function applyItem(element: HTMLElement, item: ItemView, context: RenderContext)
   applyLook(text, item.textLook);
 }
 
-/** Shows only the sheet cell of a sprite sheet image, scaled to the item. */
-function applyRegion(image: HTMLImageElement, item: ItemView): void {
-  const region = item.image.region;
+/** Shows an image, or only one cell of a sprite sheet, at `size`. */
+function applyImage(
+  frame: HTMLElement,
+  asset: AssetRef,
+  size: number,
+  name: string,
+  context: RenderContext,
+): void {
+  const image = childOfClass(frame, "img", "item-image");
+  const source = context.assetUrl(asset);
+  if (image.getAttribute("src") !== source) {
+    image.setAttribute("src", source);
+  }
+  image.alt = name;
+  image.draggable = false;
+  const region = asset.region;
   if (region === undefined || region === null) {
     image.classList.remove("item-image-cell");
     image.style.transform = "";
     return;
   }
-  const scaleX = item.size / region.width;
-  const scaleY = item.size / region.height;
   image.classList.add("item-image-cell");
-  image.style.transform = `scale(${scaleX}, ${scaleY}) translate(${-region.x}px, ${-region.y}px)`;
+  image.style.transform = `scale(${size / region.width}, ${size / region.height}) translate(${-region.x}px, ${-region.y}px)`;
 }
 
 /** The child of `parent` with `className`, created once and kept. */

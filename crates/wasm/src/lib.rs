@@ -8,15 +8,16 @@
 pub mod dto;
 
 use crate::dto::{DiagnosticView, InputEvent, LoadResult, PackFilesInput, ViewResult};
-use tracker_application::input::{Button, ItemInput, WheelDirection};
 use tracker_application::session::Session;
-use tracker_domain::id::ItemId;
+use tracker_domain::id::{Identifier, ItemId};
+use tracker_domain::layout::Action;
 use tracker_domain::layout::Layout;
 use tracker_domain::theme::Theme;
 use tracker_pack::diagnostic::{Diagnostic, Location, Severity};
 use tracker_pack::files::PackFiles;
 use tracker_pack::pack::{LoadedPack, PackReport, read_pack};
 use tracker_view::build_view;
+use tracker_view::tree::ActionName;
 use tsify::{Ts, Tsify};
 use wasm_bindgen::JsError;
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -66,10 +67,14 @@ impl Engine {
 
     /// The current view, or nothing while no pack is open.
     pub fn view(&self) -> Result<Ts<ViewResult>, JsError> {
-        let tree = self
-            .session
-            .as_ref()
-            .map(|session| build_view(session.tracker(), session.layout(), session.theme()));
+        let tree = self.session.as_ref().map(|session| {
+            build_view(
+                session.tracker(),
+                session.layout(),
+                session.theme(),
+                session.open_popup(),
+            )
+        });
         ViewResult { tree }
             .into_ts()
             .map_err(|error| JsError::new(&error.to_string()))
@@ -84,20 +89,23 @@ impl Engine {
             return Err(JsError::new("no pack is open"));
         };
         match event {
-            InputEvent::Pointer { item, button } => {
-                let button: Button = match button {
-                    dto::PointerButton::Left => Button::Left,
-                    dto::PointerButton::Right => Button::Right,
-                    dto::PointerButton::Middle => Button::Middle,
-                };
-                apply_item_input(session, &item, ItemInput::Press(button))
+            InputEvent::Item { item, action } => {
+                let id: ItemId =
+                    ItemId::parse(&item).map_err(|error| JsError::new(&error.to_string()))?;
+                session
+                    .act(id, domain_action(action))
+                    .map_err(|error| JsError::new(&error.to_string()))
             }
-            InputEvent::Wheel { item, direction } => {
-                let direction: WheelDirection = match direction {
-                    dto::WheelTurn::Up => WheelDirection::Up,
-                    dto::WheelTurn::Down => WheelDirection::Down,
-                };
-                apply_item_input(session, &item, ItemInput::Wheel(direction))
+            InputEvent::Note { note, text } => {
+                let note: Identifier =
+                    Identifier::parse(&note).map_err(|error| JsError::new(&error.to_string()))?;
+                session
+                    .write_note(note, text)
+                    .map_err(|error| JsError::new(&error.to_string()))
+            }
+            InputEvent::ClosePopup => {
+                session.close_popup();
+                Ok(())
             }
             InputEvent::Reset => session
                 .reset()
@@ -162,11 +170,14 @@ fn open_session(pack: LoadedPack, layout: Layout) -> Result<Session, String> {
     Session::open(pack.games, layout, theme).map_err(|error| error.to_string())
 }
 
-fn apply_item_input(session: &mut Session, item: &str, input: ItemInput) -> Result<(), JsError> {
-    let id: ItemId = ItemId::parse(item).map_err(|error| JsError::new(&error.to_string()))?;
-    session
-        .item_input(id, input)
-        .map_err(|error| JsError::new(&error.to_string()))
+fn domain_action(action: ActionName) -> Action {
+    match action {
+        ActionName::Advance => Action::Advance,
+        ActionName::Retreat => Action::Retreat,
+        ActionName::CycleMark => Action::CycleMark,
+        ActionName::TogglePopup => Action::TogglePopup,
+        ActionName::Nothing => Action::Nothing,
+    }
 }
 
 fn pack_files(input: PackFilesInput) -> PackFiles {

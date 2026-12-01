@@ -2,13 +2,18 @@
 
 use crate::diagnostic::{Diagnostics, Position};
 use crate::files::PackFiles;
-use crate::game::load;
+use crate::game::{find_item_image, load};
+use crate::images::{ImageSource, Sheets};
 use crate::read::{self, MapReader};
 use crate::yaml::{Key, Node, Value};
 use std::collections::{BTreeMap, BTreeSet};
-use tracker_domain::id::{GameId, Identifier, ItemId, LayoutId};
+use tracker_domain::asset::Image;
+use tracker_domain::id::{GameId, Identifier, ItemId, LayoutId, PackId};
 use tracker_domain::item::ItemDefinition;
-use tracker_domain::layout::{Condition, Container, Grid, ItemNode, Layout, LayoutNode, TextNode};
+use tracker_domain::layout::{
+    Action, Condition, Container, Grid, ImageNode, ItemActions, ItemNode, Layout, LayoutNode,
+    LinkLabel, LinkNode, NoteNode, PopupNode, TextNode,
+};
 
 /// What reading a layout needs to know: the items, styles and files it may use.
 pub struct LayoutContext<'a> {
@@ -16,9 +21,13 @@ pub struct LayoutContext<'a> {
     /// The theme of the layout, already read, and its style names.
     pub theme: Option<&'a Identifier>,
     pub styles: &'a BTreeSet<Identifier>,
-    /// To read the fragments the layout includes.
+    /// To read the fragments the layout includes and find its images.
     pub files: &'a PackFiles,
+    pub pack: &'a PackId,
 }
+
+/// The number of lines of a note that does not say.
+const DEFAULT_NOTE_LINES: u32 = 3;
 
 /// What reading changes: the problems found and the files read.
 pub struct ReadState<'a> {
@@ -148,7 +157,13 @@ impl NodeReader<'_> {
         match &node.value {
             Value::Text(reference) => self
                 .item(reference, &node.position, state.diagnostics)
-                .map(|item| LayoutNode::Item(ItemNode { item, style: None }))
+                .map(|item| {
+                    LayoutNode::Item(ItemNode {
+                        item,
+                        style: None,
+                        actions: ItemActions::standard(),
+                    })
+                })
                 .into_iter()
                 .collect(),
             Value::Map(entries) => {
@@ -201,12 +216,28 @@ impl NodeReader<'_> {
             "row" => self.container(value, state).map(LayoutNode::Row),
             "column" => self.container(value, state).map(LayoutNode::Column),
             "grid" => self.grid(value, state).map(LayoutNode::Grid),
-            "item" => {
-                let style: Option<Identifier> = self.style(options, state.diagnostics);
-                read::text(value, state.diagnostics)
-                    .and_then(|reference| self.item(&reference, &value.position, state.diagnostics))
-                    .map(|item| LayoutNode::Item(ItemNode { item, style }))
+            "item" => self
+                .item_node(value, options, ItemActions::standard(), state.diagnostics)
+                .map(LayoutNode::Item),
+            "image" => {
+                let size: Option<u32> = options
+                    .take("size")
+                    .and_then(|size_node| read::unsigned(size_node, state.diagnostics));
+                self.image(value, state.diagnostics)
+                    .map(|image| LayoutNode::Image(ImageNode { image, size }))
             }
+            "link" => self
+                .link(value, options, state.diagnostics)
+                .map(LayoutNode::Link),
+            "note" => {
+                let lines: u32 = options
+                    .take("lines")
+                    .and_then(|lines_node| read::unsigned(lines_node, state.diagnostics))
+                    .unwrap_or(DEFAULT_NOTE_LINES);
+                read::identifier(value, state.diagnostics)
+                    .map(|note| LayoutNode::Note(NoteNode { note, lines }))
+            }
+            "popup" => self.popup(value, state).map(LayoutNode::Popup),
             "text" => {
                 let style: Option<Identifier> = self.style(options, state.diagnostics);
                 read::text(value, state.diagnostics)
@@ -218,13 +249,135 @@ impl NodeReader<'_> {
                 state.diagnostics.error(
                     &kind.position,
                     format!(
-                        "unknown node `{unknown}`: expected row, column, grid, item, text, spacer or include"
+                        "unknown node `{unknown}`: expected row, column, grid, item, text, spacer, image, link, note, popup or include"
                     ),
                 );
                 None
             }
         };
         node.into_iter().collect()
+    }
+
+    /// `item: hookshot`, with the options `style:` and `on:`.
+    fn item_node(
+        &self,
+        value: &Node,
+        options: &mut NodeOptions<'_>,
+        actions: ItemActions,
+        diagnostics: &mut Diagnostics,
+    ) -> Option<ItemNode> {
+        let style: Option<Identifier> = self.style(options, diagnostics);
+        let actions: ItemActions = match options.take("on") {
+            Some(on) => read_actions(on, actions, diagnostics),
+            None => actions,
+        };
+        let reference: String = read::text(value, diagnostics)?;
+        let item: ItemId = self.item(&reference, &value.position, diagnostics)?;
+        Some(ItemNode {
+            item,
+            style,
+            actions,
+        })
+    }
+
+    /// A decorative image of the pack, found by name.
+    fn image(&self, value: &Node, diagnostics: &mut Diagnostics) -> Option<Image> {
+        let name: String = read::text(value, diagnostics)?;
+        let sheets: Sheets = Sheets::new();
+        let source: ImageSource<'_> = ImageSource {
+            pack: self.context.pack,
+            game: self.default_game,
+            files: self.context.files,
+            sheets: &sheets,
+        };
+        find_item_image(&name, &value.position, &source, diagnostics)
+    }
+
+    /// `link: https://...` with `text:` or `image:`.
+    fn link(
+        &self,
+        value: &Node,
+        options: &mut NodeOptions<'_>,
+        diagnostics: &mut Diagnostics,
+    ) -> Option<LinkNode> {
+        // Options first, so they are not reported as unknown on an early return.
+        let text: Option<&Node> = options.take("text");
+        let image: Option<&Node> = options.take("image");
+        let url: String = read::text(value, diagnostics)?;
+        if !(url.starts_with("https://") || url.starts_with("http://")) {
+            diagnostics.error(
+                &value.position,
+                "a link starts with https:// or http://".to_string(),
+            );
+            return None;
+        }
+        let label: LinkLabel = match (text, image) {
+            (Some(text_node), None) => LinkLabel::Text(read::text(text_node, diagnostics)?),
+            (None, Some(image_node)) => LinkLabel::Image(self.image(image_node, diagnostics)?),
+            (Some(text_node), Some(_)) => {
+                diagnostics.error(
+                    &text_node.position,
+                    "a link shows a `text` or an `image`, not both".to_string(),
+                );
+                return None;
+            }
+            (None, None) => {
+                diagnostics.error(
+                    &value.position,
+                    "a link needs a `text` or an `image` next to it".to_string(),
+                );
+                return None;
+            }
+        };
+        Some(LinkNode { url, label })
+    }
+
+    /// `popup: { trigger: bottle, content: [...] }`. A left click on the
+    /// trigger opens the popup, unless its `on:` says otherwise.
+    fn popup(&self, node: &Node, state: &mut ReadState<'_>) -> Option<PopupNode> {
+        let mut map: MapReader<'_> = MapReader::of(node, "a popup", state.diagnostics)?;
+        let trigger_node: Option<&Node> = map.required("trigger", state.diagnostics);
+        let content: Option<&Node> = map.required("content", state.diagnostics);
+        map.finish(state.diagnostics);
+        let mut actions: ItemActions = ItemActions::standard();
+        actions.left_click = Action::TogglePopup;
+        let trigger_node: &Node = trigger_node?;
+        let trigger: ItemNode = match &trigger_node.value {
+            Value::Map(entries) => {
+                let Some((kind, value)) = entries.first() else {
+                    state
+                        .diagnostics
+                        .error(&trigger_node.position, "the trigger is empty".to_string());
+                    return None;
+                };
+                if kind.text != "item" {
+                    state.diagnostics.error(
+                        &kind.position,
+                        "the trigger of a popup is an item: write `item: name`".to_string(),
+                    );
+                    return None;
+                }
+                let mut options: NodeOptions<'_> =
+                    NodeOptions::new(entries.get(1..).unwrap_or_default());
+                let trigger: Option<ItemNode> =
+                    self.item_node(value, &mut options, actions, state.diagnostics);
+                options.finish(state.diagnostics);
+                trigger?
+            }
+            Value::Null
+            | Value::Boolean(_)
+            | Value::Integer(_)
+            | Value::Float(_)
+            | Value::Text(_)
+            | Value::List(_) => {
+                let mut no_options: NodeOptions<'_> = NodeOptions::new(&[]);
+                self.item_node(trigger_node, &mut no_options, actions, state.diagnostics)?
+            }
+        };
+        Some(PopupNode {
+            trigger,
+            content: self.children(content?, state),
+        })
     }
 
     /// `row: [a, b]` or `row: { gap: 8, content: [...] }`.
@@ -530,5 +683,52 @@ impl NodeReader<'_> {
             return None;
         }
         Some(id)
+    }
+}
+
+/// `on: { left_click: retreat, right_click: advance }` (docs/05-format-packs.md §6.2).
+fn read_actions(
+    node: &Node,
+    mut actions: ItemActions,
+    diagnostics: &mut Diagnostics,
+) -> ItemActions {
+    let Some(mut map) = MapReader::of(node, "`on`", diagnostics) else {
+        return actions;
+    };
+    let inputs: [(&str, &mut Action); 5] = [
+        ("left_click", &mut actions.left_click),
+        ("right_click", &mut actions.right_click),
+        ("middle_click", &mut actions.middle_click),
+        ("wheel_up", &mut actions.wheel_up),
+        ("wheel_down", &mut actions.wheel_down),
+    ];
+    for (input, action) in inputs {
+        if let Some(value) = map.optional(input)
+            && let Some(chosen) = read_action(value, diagnostics)
+        {
+            *action = chosen;
+        }
+    }
+    map.finish(diagnostics);
+    actions
+}
+
+fn read_action(node: &Node, diagnostics: &mut Diagnostics) -> Option<Action> {
+    let written: String = read::text(node, diagnostics)?;
+    match written.as_str() {
+        "advance" => Some(Action::Advance),
+        "retreat" => Some(Action::Retreat),
+        "cycle_mark" => Some(Action::CycleMark),
+        "toggle_popup" => Some(Action::TogglePopup),
+        "nothing" => Some(Action::Nothing),
+        other => {
+            diagnostics.error(
+                &node.position,
+                format!(
+                    "unknown action `{other}`: expected advance, retreat, cycle_mark, toggle_popup or nothing"
+                ),
+            );
+            None
+        }
     }
 }

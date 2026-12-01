@@ -2,7 +2,7 @@
 //! through commands (docs/04-modele-domaine.md §4).
 
 use crate::game::Game;
-use crate::id::{GameId, ItemId};
+use crate::id::{GameId, Identifier, ItemId};
 use crate::item::{ItemDefinition, ItemState};
 use std::collections::BTreeMap;
 use std::fmt;
@@ -18,7 +18,9 @@ pub enum Command {
     CycleMark { item: ItemId, mark: usize },
     /// A full state, from a room or a save.
     SetItem(ItemId, ItemState),
-    /// Every item back to its start state.
+    /// The text of a note of the layout.
+    SetNote { note: Identifier, text: String },
+    /// Every item back to its start state, every note emptied.
     Reset,
 }
 
@@ -67,6 +69,8 @@ pub struct Tracker {
     definitions: BTreeMap<ItemId, ItemDefinition>,
     /// Only the items that left their start state (docs/04-modele-domaine.md §4.1).
     states: BTreeMap<ItemId, ItemState>,
+    /// The notes that are not empty.
+    notes: BTreeMap<Identifier, String>,
 }
 
 impl Tracker {
@@ -90,11 +94,17 @@ impl Tracker {
             games: game_ids,
             definitions,
             states: BTreeMap::new(),
+            notes: BTreeMap::new(),
         })
     }
 
     pub fn games(&self) -> &[GameId] {
         &self.games
+    }
+
+    /// The text of a note, empty if nobody wrote in it.
+    pub fn note(&self, note: &Identifier) -> &str {
+        self.notes.get(note).map_or("", String::as_str)
     }
 
     pub fn definition(&self, item: &ItemId) -> Option<&ItemDefinition> {
@@ -143,8 +153,17 @@ impl Tracker {
                 self.store(item, state);
                 Ok(())
             }
+            Command::SetNote { note, text } => {
+                if text.is_empty() {
+                    self.notes.remove(&note);
+                } else {
+                    self.notes.insert(note, text);
+                }
+                Ok(())
+            }
             Command::Reset => {
                 self.states.clear();
+                self.notes.clear();
                 Ok(())
             }
         }
@@ -288,6 +307,24 @@ mod tests {
         tracker.apply(Command::Reset).unwrap();
 
         assert_eq!(tracker.state(&item_id("bow")), Some(ItemState::at(0)));
+    }
+
+    #[test]
+    fn notes_keep_their_text_until_a_reset() {
+        let mut tracker = tracker();
+        let note = Identifier::parse("notes").unwrap();
+
+        tracker
+            .apply(Command::SetNote {
+                note: note.clone(),
+                text: "WotH: Deku Tree".to_string(),
+            })
+            .unwrap();
+        let written = tracker.note(&note).to_string();
+        tracker.apply(Command::Reset).unwrap();
+
+        assert_eq!(written, "WotH: Deku Tree");
+        assert_eq!(tracker.note(&note), "");
     }
 
     #[test]
