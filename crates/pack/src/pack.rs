@@ -1,0 +1,298 @@
+//! Reads a whole pack, following the loading tree from `pack.yaml`
+//! (docs/05-format-packs.md §2).
+
+use crate::diagnostic::{Diagnostic, Diagnostics};
+use crate::files::PackFiles;
+use crate::game::{GameContext, load, read_game};
+use crate::layout::{LayoutContext, read_layout};
+use crate::manifest::{MANIFEST_FILE, Manifest, read_manifest};
+use crate::yaml::Node;
+use std::collections::BTreeSet;
+use tracker_domain::game::Game;
+use tracker_domain::id::{ItemId, LayoutId, PackId};
+use tracker_domain::layout::Layout;
+
+/// A pack read without errors.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LoadedPack {
+    pub id: PackId,
+    pub name: String,
+    pub version: String,
+    pub tracker: String,
+    pub authors: Vec<String>,
+    pub description: Option<String>,
+    pub games: Vec<Game>,
+    /// The layouts offered to the player, in the order of `pack.yaml`.
+    pub layouts: Vec<Layout>,
+}
+
+/// The result of reading a pack: the pack if it has no error, and every
+/// error and warning found.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PackReport {
+    pub pack: Option<LoadedPack>,
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+/// Reads the pack made of `files`.
+pub fn read_pack(files: &PackFiles) -> PackReport {
+    let mut diagnostics: Diagnostics = Diagnostics::new();
+    let mut read_files: BTreeSet<String> = BTreeSet::new();
+    let pack: Option<LoadedPack> = read_everything(files, &mut read_files, &mut diagnostics);
+    warn_about_unused_files(files, &read_files, &mut diagnostics);
+    let pack: Option<LoadedPack> = if diagnostics.has_errors() { None } else { pack };
+    PackReport {
+        pack,
+        diagnostics: diagnostics.into_vec(),
+    }
+}
+
+fn read_everything(
+    files: &PackFiles,
+    read_files: &mut BTreeSet<String>,
+    diagnostics: &mut Diagnostics,
+) -> Option<LoadedPack> {
+    let manifest_node: Node = load(MANIFEST_FILE, files, read_files, diagnostics)?;
+    let manifest: Manifest = read_manifest(&manifest_node, diagnostics)?;
+
+    let game_context: GameContext<'_> = GameContext {
+        pack: &manifest.id,
+        files,
+    };
+    let games: Vec<Game> = manifest
+        .games
+        .iter()
+        .filter_map(|game| read_game(game, &game_context, read_files, diagnostics))
+        .collect();
+
+    let known_items: BTreeSet<ItemId> = games
+        .iter()
+        .flat_map(|game| game.items.iter().map(|item| item.id().clone()))
+        .collect();
+    let layout_context: LayoutContext<'_> = LayoutContext {
+        known_items: &known_items,
+    };
+    let mut layouts: Vec<Layout> = Vec::new();
+    for name in &manifest.layouts {
+        let path: String = format!("layouts/{name}.yaml");
+        let Some(node) = load(&path, files, read_files, diagnostics) else {
+            continue;
+        };
+        let id: LayoutId = LayoutId::new(manifest.id.clone(), name.clone());
+        if let Some(layout) = read_layout(id, &node, &layout_context, diagnostics) {
+            layouts.push(layout);
+        }
+    }
+
+    Some(LoadedPack {
+        id: manifest.id,
+        name: manifest.name,
+        version: manifest.version,
+        tracker: manifest.tracker,
+        authors: manifest.authors,
+        description: manifest.description,
+        games,
+        layouts,
+    })
+}
+
+/// YAML files that nothing references are not read (docs/05-format-packs.md §2).
+fn warn_about_unused_files(
+    files: &PackFiles,
+    read_files: &BTreeSet<String>,
+    diagnostics: &mut Diagnostics,
+) {
+    for path in files.text_paths() {
+        if !read_files.contains(path) {
+            diagnostics.push(Diagnostic::file_warning(
+                path.to_string(),
+                "this file is not used: nothing references it".to_string(),
+            ));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::diagnostic::{Location, Position, Severity};
+    use tracker_domain::item::Progression;
+    use tracker_domain::layout::LayoutNode;
+
+    fn pack_files(extra: &[(&str, &str)]) -> PackFiles {
+        let mut files = PackFiles::new();
+        let base: [(&str, &str); 4] = [
+            (
+                "pack.yaml",
+                "id: oot-test\nname: OoT Test\nversion: 1.0.0\ntracker: \"0.1\"\ngames: [oot]\nlayouts: [compact]\n",
+            ),
+            (
+                "games/oot/game.yaml",
+                "name: Ocarina of Time\nfiles: [items]\n",
+            ),
+            (
+                "games/oot/items.yaml",
+                "items:\n  fire-arrow: Fire Arrow\n  hookshot:\n    name: Hookshot\n    steps:\n      - { name: Hookshot }\n      - { name: Longshot, image: longshot }\n  bomb-bag:\n    name: Bomb Bag\n    steps:\n      - { text: \"20\" }\n      - { text: 30 }\n  gold-skulltula:\n    name: Gold Skulltula Token\n    counter: { max: 100 }\n  kokiri-sword:\n    name: Kokiri Sword\n    default: true\n",
+            ),
+            (
+                "layouts/compact.yaml",
+                "name: Compact\ngame: oot\ncontent:\n  - row: [fire-arrow, hookshot]\n  - grid:\n      columns: 2\n      gap: 4\n      items: [bomb-bag, gold-skulltula, kokiri-sword]\n",
+            ),
+        ];
+        for (path, content) in base.iter().chain(extra.iter()) {
+            files.add_text(path.to_string(), content.to_string());
+        }
+        for image in [
+            "fire-arrow",
+            "hookshot",
+            "longshot",
+            "bomb-bag",
+            "gold-skulltula",
+            "kokiri-sword",
+        ] {
+            files.add_path(format!("games/oot/images/{image}.png"));
+        }
+        files
+    }
+
+    fn messages(report: &PackReport) -> Vec<String> {
+        report
+            .diagnostics
+            .iter()
+            .map(|diagnostic| diagnostic.message.clone())
+            .collect()
+    }
+
+    #[test]
+    fn a_valid_pack_is_read_with_its_games_and_layouts() {
+        let report = read_pack(&pack_files(&[]));
+
+        assert_eq!(messages(&report), Vec::<String>::new());
+        let pack = report.pack.unwrap();
+        assert_eq!(pack.id.as_str(), "oot-test");
+        assert_eq!(pack.games[0].items.len(), 5);
+        assert_eq!(pack.layouts[0].content.len(), 2);
+    }
+
+    #[test]
+    fn items_get_their_progression_and_image() {
+        let pack = read_pack(&pack_files(&[])).pack.unwrap();
+
+        let items = &pack.games[0].items;
+        let hookshot = items.iter().find(|item| item.name() == "Hookshot").unwrap();
+        let Progression::Steps(steps) = hookshot.progression() else {
+            panic!("the hookshot has steps");
+        };
+        assert_eq!(
+            steps.as_slice()[0].image.path(),
+            "games/oot/images/hookshot.png"
+        );
+        assert_eq!(
+            steps.as_slice()[1].image.path(),
+            "games/oot/images/longshot.png"
+        );
+        let bomb_bag = items.iter().find(|item| item.name() == "Bomb Bag").unwrap();
+        let Progression::Steps(bag_steps) = bomb_bag.progression() else {
+            panic!("the bomb bag has steps");
+        };
+        assert_eq!(bag_steps.as_slice()[1].text.as_deref(), Some("30"));
+        let sword = items
+            .iter()
+            .find(|item| item.name() == "Kokiri Sword")
+            .unwrap();
+        assert_eq!(sword.initial_state().progress, 1);
+    }
+
+    #[test]
+    fn an_unknown_item_in_a_layout_points_to_its_line() {
+        let files = pack_files(&[(
+            "layouts/compact.yaml",
+            "name: Compact\ngame: oot\ncontent:\n  - row: [fire-arrow, hookshoot]\n",
+        )]);
+
+        let report = read_pack(&files);
+
+        assert_eq!(report.pack, None);
+        assert_eq!(messages(&report), vec!["unknown item `oot/hookshoot`"]);
+        assert_eq!(
+            report.diagnostics[0].location,
+            Location::At(Position {
+                file: "layouts/compact.yaml".to_string(),
+                line: 4,
+                column: 23,
+            })
+        );
+    }
+
+    #[test]
+    fn a_missing_image_is_an_error() {
+        let files = pack_files(&[("games/oot/items.yaml", "items:\n  din-fire: Din's Fire\n")]);
+
+        let report = read_pack(&files);
+
+        assert!(messages(&report)[0].starts_with("no image called `din-fire`"));
+    }
+
+    #[test]
+    fn steps_and_counter_together_are_refused() {
+        let files = pack_files(&[(
+            "games/oot/items.yaml",
+            "items:\n  bow:\n    name: Bow\n    steps: [{ text: \"30\" }]\n    counter: { max: 3 }\n",
+        )]);
+
+        let report = read_pack(&files);
+
+        assert!(
+            messages(&report).contains(&"an item has `steps` or `counter`, not both".to_string())
+        );
+    }
+
+    #[test]
+    fn a_referenced_file_that_does_not_exist_is_an_error() {
+        let files = pack_files(&[(
+            "games/oot/game.yaml",
+            "name: Ocarina of Time\nfiles: [items, songs]\n",
+        )]);
+
+        let report = read_pack(&files);
+
+        assert!(report.diagnostics.iter().any(|diagnostic| {
+            diagnostic.location == Location::File("games/oot/songs.yaml".to_string())
+        }));
+    }
+
+    #[test]
+    fn a_file_nobody_references_gives_a_warning_only() {
+        let files = pack_files(&[("games/oot/items-old.yaml", "items: {}\n")]);
+
+        let report = read_pack(&files);
+
+        assert!(report.pack.is_some());
+        assert_eq!(report.diagnostics.len(), 1);
+        assert_eq!(report.diagnostics[0].severity, Severity::Warning);
+    }
+
+    #[test]
+    fn items_of_another_game_need_their_prefix() {
+        let files = pack_files(&[(
+            "layouts/compact.yaml",
+            "name: Compact\ncontent:\n  - oot/hookshot\n  - hookshot\n",
+        )]);
+
+        let report = read_pack(&files);
+
+        let pack_layout_error = messages(&report);
+        assert_eq!(pack_layout_error.len(), 1);
+        assert!(pack_layout_error[0].contains("has no game"));
+    }
+
+    #[test]
+    fn layout_rows_hold_items() {
+        let pack = read_pack(&pack_files(&[])).pack.unwrap();
+
+        let LayoutNode::Row(row) = &pack.layouts[0].content[0] else {
+            panic!("the first node is a row");
+        };
+        assert_eq!(row.children.len(), 2);
+    }
+}

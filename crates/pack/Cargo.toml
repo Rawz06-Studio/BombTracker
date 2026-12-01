@@ -10,5 +10,7 @@ publish = false
 workspace = true
 
 [dependencies]
+saphyr = "0.4.1"
+saphyr-parser = "0.4.1"
 tracker-application = { path = "../application" }
 tracker-domain = { path = "../domain" }

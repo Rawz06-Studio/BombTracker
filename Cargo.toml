@@ -27,3 +27,5 @@ expect_used = "deny"
 wildcard_imports = "deny"
 wildcard_enum_match_arm = "deny"
 shadow_unrelated = "deny"
+# Named constructors are preferred to a derived `Default` (docs/03-rules.md §3).
+new_without_default = "allow"
