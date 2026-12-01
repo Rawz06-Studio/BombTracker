@@ -157,7 +157,7 @@ Tickets techniques (`chore`, `ci`, `build`) : ils ne changent que le build.
 | 7.2 | `feat(packs): add the OoT keys layout` | Démontre la composition « keysanity ». |
 | 7.3 | `feat(packs): add the OoT standard and keysanity presets` | Presets prêts à l'emploi, avec leur disposition (05 §8). |
 | 7.4 | `docs: write the pack author guide` | Guide en anglais pour écrire un pack (format, exemples, erreurs fréquentes). |
-| 7.5 | `feat!: release 1.0` | Passage à la majeure `1` (03 §7.1). |
+| 7.5 | `feat!: release 1.0` | Passage à la majeure `1` : lancement manuel du workflow *Release* avec l'option *major* (03 §7.1). |
 
 ---
 

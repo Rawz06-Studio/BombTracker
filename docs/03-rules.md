@@ -212,7 +212,7 @@ Une seule version pour tout le workspace (client desktop, version web, serveur).
 
 | Partie | Quand elle change |
 | --- | --- |
-| `x` majeure | `0` pendant toute l'alpha / beta. `1` à la sortie officielle. `2`, `3`… à chaque **migration** (changement cassant pour les packs ou les sauvegardes). |
+| `x` majeure | `0` pendant toute l'alpha / beta. `1` à la sortie officielle. `2`, `3`… à chaque **migration** (changement cassant pour les packs ou les sauvegardes). Le passage de `0` à `1` se fait **à la main** (lancement manuel du workflow *Release* avec l'option *major*) ; pendant la `0.x`, un changement cassant `!` ne fait qu'ajouter 1 à `y`. |
 | `y` mineure | `+ 1` à chaque **ticket livré** (PR `feat` fusionnée). Revient à `0` quand `x` change. |
 | `build` | `+ 1` à **chaque build** de la CI. **Ne revient jamais à zéro** : c'est le numéro d'exécution de la CI. |
 
@@ -264,12 +264,13 @@ Un numéro entier, envoyé à la connexion à une room. Il ne change que lorsque
 ## 8. Changelog et releases [A]
 
 - `CHANGELOG.md` à la racine, en anglais, au format [Keep a Changelog](https://keepachangelog.com/).
-- Généré par **git-cliff**, configuré pour ne lire que les **merge commits de `main`** (`--first-parent`). Une PR = une entrée.
+- Généré par **git-cliff** ([`cliff.toml`](../cliff.toml)), qui ne liste que les **merge commits** : une PR = une entrée. Les commits internes aux branches n'apparaissent pas.
 - Les entrées sont groupées par type : *Features* (`feat`), *Fixes* (`fix`), *Breaking changes* (`!`). Les types `docs`, `chore`, `ci`… n'apparaissent pas.
-- La CI, à chaque fusion sur `main` :
-  1. calcule la version (`x` et `y` d'après le merge commit, `build` = numéro d'exécution) ;
-  2. met à jour `CHANGELOG.md` et la version du workspace ;
-  3. tague `vX.Y.BUILD`, construit les exécutables et publie la release GitHub avec les notes de version.
+- Le workflow *Release* ([`release.yml`](../.github/workflows/release.yml)), à chaque fusion sur `main` dont la CI est verte :
+  1. calcule la version ([`next-version.sh`](../.github/scripts/next-version.sh) : `x` et `y` d'après les merge commits depuis le dernier tag, `build` = numéro d'exécution du workflow) ;
+  2. met à jour `CHANGELOG.md` et la version dans `Cargo.toml`, `Cargo.lock` et `package.json`, dans un commit `chore(release): vX.Y.BUILD [skip ci]` ;
+  3. tague `vX.Y.BUILD`, publie la release GitHub avec les notes de version, puis construit et y attache les installeurs (macOS Apple Silicon et Intel, Windows, Linux).
+- [P] Tant que le dépôt est **privé**, la release ne part **pas automatiquement** (les minutes de CI sont payantes, dix fois plus sur macOS) : on la lance à la main depuis l'onglet *Actions*. Elle devient automatique dès que le dépôt est public.
 
 ---
 
