@@ -35,6 +35,9 @@ const CONTENT_TYPES: Record<string, string> = {
   svg: "image/svg+xml",
   webp: "image/webp",
   yaml: "text/yaml; charset=utf-8",
+  ttf: "font/ttf",
+  otf: "font/otf",
+  woff2: "font/woff2",
 };
 
 export function packs(packsFolder: string): Plugin {

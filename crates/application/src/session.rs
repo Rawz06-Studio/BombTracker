@@ -4,20 +4,27 @@ use crate::input::{Button, ItemInput, WheelDirection};
 use tracker_domain::game::Game;
 use tracker_domain::id::ItemId;
 use tracker_domain::layout::Layout;
+use tracker_domain::theme::Theme;
 use tracker_domain::tracker::{Command, CommandError, Tracker, TrackerError};
 
 /// The games being tracked and the layout that shows them.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Session {
     tracker: Tracker,
     layout: Layout,
+    theme: Theme,
 }
 
 impl Session {
-    /// Opens `games`, shown by `layout`, every item at its start state.
-    pub fn open(games: Vec<Game>, layout: Layout) -> Result<Session, TrackerError> {
+    /// Opens `games`, shown by `layout` with `theme`, every item at its
+    /// start state.
+    pub fn open(games: Vec<Game>, layout: Layout, theme: Theme) -> Result<Session, TrackerError> {
         let tracker: Tracker = Tracker::new(games)?;
-        Ok(Session { tracker, layout })
+        Ok(Session {
+            tracker,
+            layout,
+            theme,
+        })
     }
 
     pub fn tracker(&self) -> &Tracker {
@@ -26,6 +33,10 @@ impl Session {
 
     pub fn layout(&self) -> &Layout {
         &self.layout
+    }
+
+    pub fn theme(&self) -> &Theme {
+        &self.theme
     }
 
     /// Applies what the player did on `item`, with the default actions of
@@ -65,7 +76,7 @@ mod tests {
     use tracker_domain::asset::{AssetPath, Image};
     use tracker_domain::id::{GameId, Identifier, LayoutId, PackId};
     use tracker_domain::item::{ItemDefinition, ItemState, Progression};
-    use tracker_domain::layout::LayoutNode;
+    use tracker_domain::layout::{ItemNode, LayoutNode};
 
     fn identifier(text: &str) -> Identifier {
         Identifier::parse(text).unwrap()
@@ -90,9 +101,13 @@ mod tests {
         let layout = Layout {
             id: LayoutId::new(pack, identifier("compact")),
             name: "Compact".to_string(),
-            content: vec![LayoutNode::Item(bow())],
+            theme: None,
+            content: vec![LayoutNode::Item(ItemNode {
+                item: bow(),
+                style: None,
+            })],
         };
-        Session::open(vec![game], layout).unwrap()
+        Session::open(vec![game], layout, Theme::standard()).unwrap()
     }
 
     #[test]

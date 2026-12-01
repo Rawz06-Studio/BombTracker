@@ -4,28 +4,51 @@
 //! resolved: the renderer decides nothing, it only turns nodes into elements
 //! (docs/06-architecture.md §4.2).
 
-pub mod theme;
 pub mod tree;
 
-use crate::theme::Theme;
-use crate::tree::{AssetRef, ItemView, Region, ViewKind, ViewNode, ViewTree};
-use tracker_domain::asset::Image;
-use tracker_domain::id::ItemId;
+use crate::tree::{AssetRef, FontFace, ItemView, Region, TextLook, ViewKind, ViewNode, ViewTree};
+use tracker_domain::asset::{AssetPath, Image};
+use tracker_domain::id::Identifier;
 use tracker_domain::item::{ItemDefinition, ItemState, Progression};
-use tracker_domain::layout::{Layout, LayoutNode};
+use tracker_domain::layout::{ItemNode, Layout, LayoutNode, TextNode};
+use tracker_domain::theme::{Rendering, Style, Theme};
 use tracker_domain::tracker::Tracker;
+
+/// The font family name given to a pack font, unique per file.
+fn font_family(file: &AssetPath) -> String {
+    format!("pack-font:{file}")
+}
+
+fn asset_ref(asset: &AssetPath) -> AssetRef {
+    AssetRef {
+        pack: asset.pack().as_str().to_string(),
+        path: asset.path().to_string(),
+        region: None,
+    }
+}
 
 /// The view of `layout` for the current state of `tracker`.
 pub fn build_view(tracker: &Tracker, layout: &Layout, theme: &Theme) -> ViewTree {
     let builder: Builder<'_> = Builder { tracker, theme };
     let children: Vec<ViewNode> = builder.children(&layout.content, "layout");
+    let fonts: Vec<FontFace> = theme
+        .font
+        .file
+        .iter()
+        .map(|file| FontFace {
+            family: font_family(file),
+            file: asset_ref(file),
+        })
+        .collect();
     ViewTree {
         root: ViewNode {
             key: "layout".to_string(),
             kind: ViewKind::Column { gap: theme.gap },
             children,
         },
-        background: theme.background.clone(),
+        background: theme.background.as_str().to_string(),
+        pixelated: theme.rendering == Rendering::Pixelated,
+        fonts,
     }
 }
 
@@ -64,14 +87,8 @@ impl Builder<'_> {
                 },
                 self.children(&grid.children, key),
             ),
-            LayoutNode::Item(item) => (ViewKind::Item(self.item(item)?), Vec::new()),
-            LayoutNode::Text(text) => (
-                ViewKind::Text {
-                    text: text.clone(),
-                    color: self.theme.text_color.clone(),
-                },
-                Vec::new(),
-            ),
+            LayoutNode::Item(item) => (ViewKind::Item(Box::new(self.item(item)?)), Vec::new()),
+            LayoutNode::Text(text) => (self.text(text), Vec::new()),
             LayoutNode::Spacer(size) => (ViewKind::Spacer { size: *size }, Vec::new()),
         };
         Some(ViewNode {
@@ -81,8 +98,39 @@ impl Builder<'_> {
         })
     }
 
+    fn style(&self, name: Option<&Identifier>) -> Option<&Style> {
+        name.and_then(|style| self.theme.style(style))
+    }
+
+    /// The theme font, with the size and color of `style` if it sets them.
+    fn text_look(&self, style: Option<&Style>, color: Option<String>) -> TextLook {
+        TextLook {
+            family: self.theme.font.file.as_ref().map(font_family),
+            size: style
+                .and_then(|found| found.font_size)
+                .unwrap_or(self.theme.font.size),
+            color: color
+                .or_else(|| {
+                    style
+                        .and_then(|found| found.color.as_ref())
+                        .map(|found| found.as_str().to_string())
+                })
+                .unwrap_or_else(|| self.theme.font.color.as_str().to_string()),
+        }
+    }
+
+    fn text(&self, node: &TextNode) -> ViewKind {
+        let style: Option<&Style> = self.style(node.style.as_ref());
+        ViewKind::Text {
+            text: node.text.clone(),
+            look: self.text_look(style, None),
+        }
+    }
+
     /// How an item looks: its current image, its text, dimmed if missing.
-    fn item(&self, id: &ItemId) -> Option<ItemView> {
+    fn item(&self, node: &ItemNode) -> Option<ItemView> {
+        let id = &node.item;
+        let style: Option<&Style> = self.style(node.style.as_ref());
         let definition: &ItemDefinition = self.tracker.definition(id)?;
         let state: ItemState = self.tracker.state(id)?;
         let obtained: bool = definition.is_obtained(&state);
@@ -102,35 +150,32 @@ impl Builder<'_> {
                 (definition.name().to_string(), definition.image(), text)
             }
         };
-        let text_color: String = if at_max && obtained {
-            self.theme.max_color.clone()
-        } else {
-            self.theme.text_color.clone()
-        };
+        let max_color: Option<String> =
+            (at_max && obtained).then(|| self.theme.max_color.as_str().to_string());
         let mark: Option<String> = state
             .marks
             .first()
             .filter(|value| **value > 0)
             .and_then(|_| definition.mark_value(&state, 0))
             .map(|value| value.label.clone());
+        let mut image_ref: AssetRef = asset_ref(&image.asset);
+        image_ref.region = image.region.map(|region| Region {
+            x: region.x,
+            y: region.y,
+            width: region.width,
+            height: region.height,
+        });
         Some(ItemView {
             item: id.to_string(),
             name,
-            image: AssetRef {
-                pack: image.asset.pack().as_str().to_string(),
-                path: image.asset.path().to_string(),
-                region: image.region.map(|region| Region {
-                    x: region.x,
-                    y: region.y,
-                    width: region.width,
-                    height: region.height,
-                }),
-            },
+            image: image_ref,
             text,
-            text_color,
+            text_look: self.text_look(style, max_color),
             mark,
-            mark_color: self.theme.mark_color.clone(),
-            size: self.theme.item_size,
+            mark_look: self.text_look(style, Some(self.theme.mark_color.as_str().to_string())),
+            size: style
+                .and_then(|found| found.size)
+                .unwrap_or(self.theme.item_size),
             opacity: if obtained {
                 1.0
             } else {
@@ -146,7 +191,7 @@ mod tests {
     use super::*;
     use tracker_domain::asset::AssetPath;
     use tracker_domain::game::Game;
-    use tracker_domain::id::{GameId, Identifier, LayoutId, PackId};
+    use tracker_domain::id::{GameId, ItemId, LayoutId, PackId};
     use tracker_domain::item::{Counter, Step, Steps};
     use tracker_domain::layout::Container;
     use tracker_domain::tracker::Command;
@@ -209,16 +254,24 @@ mod tests {
         .unwrap()
     }
 
+    fn item_node(name: &str) -> LayoutNode {
+        LayoutNode::Item(ItemNode {
+            item: item_id(name),
+            style: None,
+        })
+    }
+
     fn layout() -> Layout {
         Layout {
             id: LayoutId::new(pack(), identifier("compact")),
             name: "Compact".to_string(),
+            theme: None,
             content: vec![LayoutNode::Row(Container {
                 gap: Some(8),
                 children: vec![
-                    LayoutNode::Item(item_id("bow")),
-                    LayoutNode::Item(item_id("bomb-bag")),
-                    LayoutNode::Item(item_id("gold-skulltula")),
+                    item_node("bow"),
+                    item_node("bomb-bag"),
+                    item_node("gold-skulltula"),
                 ],
             })],
         }
@@ -229,7 +282,7 @@ mod tests {
             .children
             .iter()
             .filter_map(|node| match &node.kind {
-                ViewKind::Item(item) => Some(item.clone()),
+                ViewKind::Item(item) => Some(item.as_ref().clone()),
                 ViewKind::Row { .. }
                 | ViewKind::Column { .. }
                 | ViewKind::Grid { .. }
@@ -272,7 +325,10 @@ mod tests {
 
         let bomb_bag = &items(&tree)[1];
         assert_eq!(bomb_bag.text.as_deref(), Some("40"));
-        assert_eq!(bomb_bag.text_color, Theme::standard().max_color);
+        assert_eq!(
+            bomb_bag.text_look.color,
+            Theme::standard().max_color.as_str()
+        );
     }
 
     #[test]
@@ -294,6 +350,32 @@ mod tests {
         let tree = build_view(&tracker, &layout(), &Theme::standard());
 
         assert_eq!(items(&tree)[2].text.as_deref(), Some("1"));
+    }
+
+    #[test]
+    fn a_style_changes_the_size_of_one_item() {
+        let mut theme = Theme::standard();
+        let big = identifier("big");
+        theme.styles.insert(
+            big.clone(),
+            Style {
+                size: Some(48),
+                color: None,
+                font_size: None,
+            },
+        );
+        let mut layout = layout();
+        layout.content = vec![LayoutNode::Item(ItemNode {
+            item: item_id("bow"),
+            style: Some(big),
+        })];
+
+        let tree = build_view(&tracker(), &layout, &theme);
+
+        let ViewKind::Item(bow) = &tree.root.children[0].kind else {
+            panic!("expected an item");
+        };
+        assert_eq!(bow.size, 48);
     }
 
     #[test]

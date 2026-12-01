@@ -10,6 +10,28 @@ use tsify::Tsify;
 pub struct ViewTree {
     pub root: ViewNode,
     pub background: String,
+    /// Sharp pixels for every image, for pixel art.
+    pub pixelated: bool,
+    /// The pack fonts the tree uses, to load before drawing.
+    pub fonts: Vec<FontFace>,
+}
+
+/// A font file of a pack and the family name the tree refers to it by.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct FontFace {
+    pub family: String,
+    pub file: AssetRef,
+}
+
+/// How a text is drawn.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct TextLook {
+    /// A family of `fonts`, or the system font when absent.
+    pub family: Option<String>,
+    pub size: u32,
+    pub color: String,
 }
 
 /// One node. `key` stays the same from one render to the next, so the
@@ -29,8 +51,8 @@ pub enum ViewKind {
     Row { gap: u32 },
     Column { gap: u32 },
     Grid { columns: u32, gap: u32 },
-    Item(ItemView),
-    Text { text: String, color: String },
+    Item(Box<ItemView>),
+    Text { text: String, look: TextLook },
     Spacer { size: u32 },
 }
 
@@ -43,11 +65,11 @@ pub struct ItemView {
     pub name: String,
     pub image: AssetRef,
     pub text: Option<String>,
-    pub text_color: String,
+    pub text_look: TextLook,
     /// The label of the item's first mark, unless it is on its first value
     /// ("nothing yet"), such as "FOR" under a medallion.
     pub mark: Option<String>,
-    pub mark_color: String,
+    pub mark_look: TextLook,
     pub size: u32,
     pub opacity: f32,
     pub grayscale: bool,

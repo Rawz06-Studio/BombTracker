@@ -1,20 +1,53 @@
 // Draws the view tree computed by the engine (docs/06-architecture.md §4).
 // It decides nothing: every size, color and image comes from the tree.
 // Elements are matched by key, so a click only updates what changed.
-import type { AssetRef, ItemView, ViewKind, ViewNode } from "../engine/tracker_wasm.js";
+import type {
+  AssetRef,
+  ItemView,
+  FontFace as PackFont,
+  TextLook,
+  ViewKind,
+  ViewNode,
+  ViewTree,
+} from "../engine/tracker_wasm.js";
 
 /** What the renderer needs from the outside. */
 export interface RenderContext {
   assetUrl(asset: AssetRef): string;
 }
 
-/** Draws `root` inside `container`, reusing the elements already there. */
-export function render(container: HTMLElement, root: ViewNode, context: RenderContext): void {
+/** Draws `tree` inside `container`, reusing the elements already there. */
+export function render(container: HTMLElement, tree: ViewTree, context: RenderContext): void {
+  loadFonts(tree.fonts, context);
+  container.classList.toggle("pixelated", tree.pixelated);
   const previous = container.firstElementChild;
-  const element = renderNode(root, previous instanceof HTMLElement ? previous : null, context);
+  const element = renderNode(tree.root, previous instanceof HTMLElement ? previous : null, context);
   if (element !== previous) {
     container.replaceChildren(element);
   }
+}
+
+const loadedFonts = new Set<string>();
+
+/** Registers each pack font once; texts using it redraw when it arrives. */
+function loadFonts(fonts: PackFont[], context: RenderContext): void {
+  for (const font of fonts) {
+    if (loadedFonts.has(font.family)) {
+      continue;
+    }
+    loadedFonts.add(font.family);
+    const face = new FontFace(font.family, `url("${context.assetUrl(font.file)}")`);
+    document.fonts.add(face);
+    face.load().catch((error: unknown) => {
+      console.error(`Cannot load the font ${font.file.path}`, error);
+    });
+  }
+}
+
+function applyLook(element: HTMLElement, look: TextLook): void {
+  element.style.color = look.color;
+  element.style.fontSize = `${look.size}px`;
+  element.style.fontFamily = look.family ? `"${look.family}", system-ui, sans-serif` : "";
 }
 
 function renderNode(
@@ -70,7 +103,7 @@ function applyKind(element: HTMLElement, kind: ViewKind, context: RenderContext)
     case "text":
       element.className = "node-text";
       element.textContent = kind.text;
-      style.color = kind.color;
+      applyLook(element, kind.look);
       return;
     case "spacer":
       element.className = "node-spacer";
@@ -105,12 +138,12 @@ function applyItem(element: HTMLElement, item: ItemView, context: RenderContext)
   const mark = childOfClass(element, "span", "item-mark");
   mark.textContent = item.mark ?? "";
   mark.hidden = item.mark === undefined || item.mark === null;
-  mark.style.color = item.markColor;
+  applyLook(mark, item.markLook);
 
   const text = childOfClass(element, "span", "item-text");
   text.textContent = item.text ?? "";
   text.hidden = item.text === undefined || item.text === null;
-  text.style.color = item.textColor;
+  applyLook(text, item.textLook);
 }
 
 /** Shows only the sheet cell of a sprite sheet image, scaled to the item. */

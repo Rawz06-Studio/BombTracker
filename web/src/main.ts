@@ -37,7 +37,7 @@ async function start(): Promise<void> {
     const tree = engine.view().tree;
     if (tree !== undefined && tree !== null) {
       document.documentElement.style.background = tree.background;
-      render(tracker, tree.root, { assetUrl });
+      render(tracker, tree, { assetUrl });
     }
   };
 

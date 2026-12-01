@@ -8,4 +8,5 @@ pub mod game;
 pub mod id;
 pub mod item;
 pub mod layout;
+pub mod theme;
 pub mod tracker;

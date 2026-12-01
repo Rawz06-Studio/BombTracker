@@ -12,11 +12,11 @@ use tracker_application::input::{Button, ItemInput, WheelDirection};
 use tracker_application::session::Session;
 use tracker_domain::id::ItemId;
 use tracker_domain::layout::Layout;
+use tracker_domain::theme::Theme;
 use tracker_pack::diagnostic::{Diagnostic, Location, Severity};
 use tracker_pack::files::PackFiles;
 use tracker_pack::pack::{LoadedPack, PackReport, read_pack};
 use tracker_view::build_view;
-use tracker_view::theme::Theme;
 use tsify::{Ts, Tsify};
 use wasm_bindgen::JsError;
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -31,17 +31,13 @@ pub fn engine_version() -> String {
 #[wasm_bindgen]
 pub struct Engine {
     session: Option<Session>,
-    theme: Theme,
 }
 
 #[wasm_bindgen]
 impl Engine {
     #[wasm_bindgen(constructor)]
     pub fn new() -> Engine {
-        Engine {
-            session: None,
-            theme: Theme::standard(),
-        }
+        Engine { session: None }
     }
 
     /// Reads a pack and opens its first layout. On errors, the session that
@@ -73,7 +69,7 @@ impl Engine {
         let tree = self
             .session
             .as_ref()
-            .map(|session| build_view(session.tracker(), session.layout(), &self.theme));
+            .map(|session| build_view(session.tracker(), session.layout(), session.theme()));
         ViewResult { tree }
             .into_ts()
             .map_err(|error| JsError::new(&error.to_string()))
@@ -155,7 +151,15 @@ impl Engine {
 }
 
 fn open_session(pack: LoadedPack, layout: Layout) -> Result<Session, String> {
-    Session::open(pack.games, layout).map_err(|error| error.to_string())
+    let theme: Theme = match &layout.theme {
+        Some(name) => pack
+            .themes
+            .get(name)
+            .cloned()
+            .ok_or_else(|| format!("the theme `{name}` is not loaded"))?,
+        None => Theme::standard(),
+    };
+    Session::open(pack.games, layout, theme).map_err(|error| error.to_string())
 }
 
 fn apply_item_input(session: &mut Session, item: &str, input: ItemInput) -> Result<(), JsError> {

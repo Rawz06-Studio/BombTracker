@@ -4,16 +4,18 @@
 use crate::diagnostic::{Diagnostic, Diagnostics};
 use crate::files::PackFiles;
 use crate::game::{GameContext, load, read_game};
-use crate::layout::{LayoutContext, read_layout};
+use crate::layout::{LayoutContext, read_layout, theme_of};
 use crate::manifest::{MANIFEST_FILE, Manifest, read_manifest};
+use crate::theme::read_theme;
 use crate::yaml::Node;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use tracker_domain::game::Game;
-use tracker_domain::id::{ItemId, LayoutId, PackId};
+use tracker_domain::id::{Identifier, ItemId, LayoutId, PackId};
 use tracker_domain::layout::Layout;
+use tracker_domain::theme::Theme;
 
 /// A pack read without errors.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct LoadedPack {
     pub id: PackId,
     pub name: String,
@@ -24,11 +26,13 @@ pub struct LoadedPack {
     pub games: Vec<Game>,
     /// The layouts offered to the player, in the order of `pack.yaml`.
     pub layouts: Vec<Layout>,
+    /// The themes the layouts use, by name.
+    pub themes: BTreeMap<Identifier, Theme>,
 }
 
 /// The result of reading a pack: the pack if it has no error, and every
 /// error and warning found.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct PackReport {
     pub pack: Option<LoadedPack>,
     pub diagnostics: Vec<Diagnostic>,
@@ -69,14 +73,33 @@ fn read_everything(
         .iter()
         .flat_map(|game| game.items.iter().map(|item| item.id().clone()))
         .collect();
-    let layout_context: LayoutContext<'_> = LayoutContext {
-        known_items: &known_items,
-    };
+    let mut themes: BTreeMap<Identifier, Theme> = BTreeMap::new();
     let mut layouts: Vec<Layout> = Vec::new();
     for name in &manifest.layouts {
         let path: String = format!("layouts/{name}.yaml");
         let Some(node) = load(&path, files, read_files, diagnostics) else {
             continue;
+        };
+        let theme_name: Option<Identifier> = theme_of(&node, diagnostics);
+        if let Some(theme_name) = &theme_name
+            && !themes.contains_key(theme_name)
+        {
+            let theme_path: String = format!("themes/{theme_name}.yaml");
+            if let Some(theme) = load(&theme_path, files, read_files, diagnostics)
+                .and_then(|theme_node| read_theme(&theme_node, &manifest.id, files, diagnostics))
+            {
+                themes.insert(theme_name.clone(), theme);
+            }
+        }
+        let styles: BTreeSet<Identifier> = theme_name
+            .as_ref()
+            .and_then(|theme_name| themes.get(theme_name))
+            .map(|theme| theme.styles.keys().cloned().collect())
+            .unwrap_or_default();
+        let layout_context: LayoutContext<'_> = LayoutContext {
+            known_items: &known_items,
+            theme: theme_name.as_ref(),
+            styles: &styles,
         };
         let id: LayoutId = LayoutId::new(manifest.id.clone(), name.clone());
         if let Some(layout) = read_layout(id, &node, &layout_context, diagnostics) {
@@ -93,6 +116,7 @@ fn read_everything(
         description: manifest.description,
         games,
         layouts,
+        themes,
     })
 }
 
@@ -340,6 +364,70 @@ mod tests {
             messages(&report).contains(
                 &"a maximum per value needs a mark with exactly these values".to_string()
             )
+        );
+    }
+
+    #[test]
+    fn a_layout_reads_its_theme_and_styles() {
+        let files = pack_files(&[
+            (
+                "layouts/compact.yaml",
+                "name: Compact\ngame: oot\ntheme: dark\ncontent:\n  - text: Items\n    style: title\n  - item: hookshot\n    style: big\n",
+            ),
+            (
+                "themes/dark.yaml",
+                "background: \"#101010\"\nitem:\n  size: 40\n  missing: { opacity: 0.3, grayscale: false }\n  rendering: pixelated\nstyles:\n  big: { size: 48 }\n  title: { color: \"#FFD200\", font: { size: 14 } }\n",
+            ),
+        ]);
+
+        let report = read_pack(&files);
+
+        assert_eq!(messages(&report), Vec::<String>::new());
+        let pack = report.pack.unwrap();
+        let theme = pack.themes.values().next().unwrap();
+        assert_eq!(theme.background.as_str(), "#101010");
+        assert_eq!(theme.item_size, 40);
+        assert_eq!(theme.missing_opacity, 0.3);
+        assert_eq!(theme.styles.len(), 2);
+        assert_eq!(pack.layouts[0].theme.as_ref().unwrap().as_str(), "dark");
+    }
+
+    #[test]
+    fn an_unknown_style_points_to_the_theme() {
+        let files = pack_files(&[
+            (
+                "layouts/compact.yaml",
+                "name: Compact\ngame: oot\ntheme: dark\ncontent:\n  - item: hookshot\n    style: huge\n",
+            ),
+            ("themes/dark.yaml", "styles:\n  big: { size: 48 }\n"),
+        ]);
+
+        let report = read_pack(&files);
+
+        assert_eq!(
+            messages(&report),
+            vec!["unknown style `huge`: define it under `styles:` in themes/dark.yaml"]
+        );
+    }
+
+    #[test]
+    fn a_bad_color_and_an_unknown_node_option_are_reported() {
+        let files = pack_files(&[
+            (
+                "layouts/compact.yaml",
+                "name: Compact\ngame: oot\ntheme: dark\ncontent:\n  - item: hookshot\n    colour: red\n",
+            ),
+            ("themes/dark.yaml", "background: red\n"),
+        ]);
+
+        let report = read_pack(&files);
+
+        assert_eq!(
+            messages(&report),
+            vec![
+                "`red` is not a color: write it like \"#1C2E31\"",
+                "unknown key `colour`"
+            ]
         );
     }
 

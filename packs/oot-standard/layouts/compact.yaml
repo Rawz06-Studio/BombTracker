@@ -1,5 +1,6 @@
 name: Compact
 game: oot
+theme: dark
 
 content:
   - grid:
