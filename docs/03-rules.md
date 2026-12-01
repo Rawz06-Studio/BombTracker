@@ -95,7 +95,7 @@ Le code doit pouvoir être lu par quelqu'un qui débute en Rust. Quand une écri
 ### Préférer
 
 - **Types explicites** sur toutes les signatures publiques, et sur les variables quand le type n'est pas évident à la lecture.
-- **Erreurs explicites** : un `enum` d'erreur par module, avec des variantes nommées. Les conversions d'erreur se font avec `map_err(...)` visible, plutôt qu'avec un `From` implicite déclenché par `?`.
+- **Erreurs explicites** : un `enum` d'erreur par module, avec des variantes nommées. Les conversions d'erreur se font avec `map_err(...)` visible, plutôt qu'avec un `From` implicite déclenché par `?`. [A] Validé, même si c'est plus verbeux.
 - **`match` exhaustif** sur nos propres enums, sans `_ =>` : ajouter une variante doit faire échouer la compilation aux endroits concernés.
 - **Boucles `for` claires** quand une chaîne d'itérateurs dépasse deux ou trois étapes ou devient difficile à lire.
 - **Imports nommés** : `use crate::domain::item::Item;`.
