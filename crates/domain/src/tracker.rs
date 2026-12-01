@@ -1,0 +1,297 @@
+//! The tracker: the items of the open games and their state, changed only
+//! through commands (docs/04-modele-domaine.md §4).
+
+use crate::game::Game;
+use crate::id::{GameId, ItemId};
+use crate::item::{ItemDefinition, ItemState};
+use std::collections::BTreeMap;
+use std::fmt;
+
+/// A change asked by the player, a room or a save.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Command {
+    /// One step further, cyclic.
+    Advance(ItemId),
+    /// One step back, cyclic.
+    Retreat(ItemId),
+    /// A full state, from a room or a save.
+    SetItem(ItemId, ItemState),
+    /// Every item back to its start state.
+    Reset,
+}
+
+/// Why a command was refused. The state is left unchanged.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CommandError {
+    UnknownItem(ItemId),
+    InvalidState { item: ItemId, state: ItemState },
+}
+
+impl fmt::Display for CommandError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            CommandError::UnknownItem(item) => write!(formatter, "unknown item {item}"),
+            CommandError::InvalidState { item, state } => write!(
+                formatter,
+                "progress {} does not fit item {item}",
+                state.progress
+            ),
+        }
+    }
+}
+
+/// Why games cannot be opened together.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TrackerError {
+    DuplicateGame(GameId),
+    DuplicateItem(ItemId),
+}
+
+impl fmt::Display for TrackerError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            TrackerError::DuplicateGame(game) => write!(formatter, "the game {game} is open twice"),
+            TrackerError::DuplicateItem(item) => {
+                write!(formatter, "the item {item} is defined twice")
+            }
+        }
+    }
+}
+
+/// The open games and the state of their items.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Tracker {
+    games: Vec<GameId>,
+    definitions: BTreeMap<ItemId, ItemDefinition>,
+    /// Only the items that left their start state (docs/04-modele-domaine.md §4.1).
+    states: BTreeMap<ItemId, ItemState>,
+}
+
+impl Tracker {
+    /// A tracker with every item at its start state.
+    pub fn new(games: Vec<Game>) -> Result<Tracker, TrackerError> {
+        let mut game_ids: Vec<GameId> = Vec::new();
+        let mut definitions: BTreeMap<ItemId, ItemDefinition> = BTreeMap::new();
+        for game in games {
+            if game_ids.contains(&game.id) {
+                return Err(TrackerError::DuplicateGame(game.id));
+            }
+            game_ids.push(game.id);
+            for definition in game.items {
+                let id: ItemId = definition.id().clone();
+                if definitions.insert(id.clone(), definition).is_some() {
+                    return Err(TrackerError::DuplicateItem(id));
+                }
+            }
+        }
+        Ok(Tracker {
+            games: game_ids,
+            definitions,
+            states: BTreeMap::new(),
+        })
+    }
+
+    pub fn games(&self) -> &[GameId] {
+        &self.games
+    }
+
+    pub fn definition(&self, item: &ItemId) -> Option<&ItemDefinition> {
+        self.definitions.get(item)
+    }
+
+    /// The current state of `item`, or `None` if no open game defines it.
+    pub fn state(&self, item: &ItemId) -> Option<ItemState> {
+        let definition: &ItemDefinition = self.definitions.get(item)?;
+        let state: ItemState = match self.states.get(item) {
+            Some(stored) => stored.clone(),
+            None => definition.initial_state(),
+        };
+        Some(state)
+    }
+
+    /// Applies `command`, or refuses it and changes nothing.
+    pub fn apply(&mut self, command: Command) -> Result<(), CommandError> {
+        match command {
+            Command::Advance(item) => {
+                let (definition, state) = self.definition_and_state(&item)?;
+                let next: ItemState = definition.advance(&state);
+                self.store(item, next);
+                Ok(())
+            }
+            Command::Retreat(item) => {
+                let (definition, state) = self.definition_and_state(&item)?;
+                let previous: ItemState = definition.retreat(&state);
+                self.store(item, previous);
+                Ok(())
+            }
+            Command::SetItem(item, state) => {
+                let definition: &ItemDefinition = self
+                    .definitions
+                    .get(&item)
+                    .ok_or_else(|| CommandError::UnknownItem(item.clone()))?;
+                if !definition.accepts(&state) {
+                    return Err(CommandError::InvalidState { item, state });
+                }
+                self.store(item, state);
+                Ok(())
+            }
+            Command::Reset => {
+                self.states.clear();
+                Ok(())
+            }
+        }
+    }
+
+    fn definition_and_state(
+        &self,
+        item: &ItemId,
+    ) -> Result<(&ItemDefinition, ItemState), CommandError> {
+        let definition: &ItemDefinition = self
+            .definitions
+            .get(item)
+            .ok_or_else(|| CommandError::UnknownItem(item.clone()))?;
+        let state: ItemState = match self.states.get(item) {
+            Some(stored) => stored.clone(),
+            None => definition.initial_state(),
+        };
+        Ok((definition, state))
+    }
+
+    /// Keeps only the states that differ from the start state.
+    fn store(&mut self, item: ItemId, state: ItemState) {
+        let is_initial: bool = self
+            .definitions
+            .get(&item)
+            .is_some_and(|definition| definition.initial_state() == state);
+        if is_initial {
+            self.states.remove(&item);
+        } else {
+            self.states.insert(item, state);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::asset::AssetPath;
+    use crate::id::{Identifier, PackId};
+    use crate::item::Progression;
+
+    fn oot() -> GameId {
+        GameId::new(Identifier::parse("oot").unwrap())
+    }
+
+    fn item_id(name: &str) -> ItemId {
+        ItemId::new(oot(), Identifier::parse(name).unwrap())
+    }
+
+    fn toggle(name: &str) -> ItemDefinition {
+        ItemDefinition::new(
+            item_id(name),
+            name.to_string(),
+            AssetPath::new(
+                PackId::new(Identifier::parse("oot-standard").unwrap()),
+                format!("{name}.png"),
+            ),
+            Progression::Toggle,
+        )
+    }
+
+    fn tracker() -> Tracker {
+        Tracker::new(vec![Game {
+            id: oot(),
+            name: "Ocarina of Time".to_string(),
+            items: vec![toggle("bow"), toggle("fire-arrow")],
+        }])
+        .unwrap()
+    }
+
+    #[test]
+    fn items_start_at_their_start_state() {
+        let tracker = tracker();
+
+        assert_eq!(tracker.state(&item_id("bow")), Some(ItemState::at(0)));
+    }
+
+    #[test]
+    fn advancing_an_item_changes_only_that_item() {
+        let mut tracker = tracker();
+
+        tracker.apply(Command::Advance(item_id("bow"))).unwrap();
+
+        assert_eq!(tracker.state(&item_id("bow")), Some(ItemState::at(1)));
+        assert_eq!(
+            tracker.state(&item_id("fire-arrow")),
+            Some(ItemState::at(0))
+        );
+    }
+
+    #[test]
+    fn retreating_cycles_backwards() {
+        let mut tracker = tracker();
+
+        tracker.apply(Command::Retreat(item_id("bow"))).unwrap();
+
+        assert_eq!(tracker.state(&item_id("bow")), Some(ItemState::at(1)));
+    }
+
+    #[test]
+    fn setting_a_state_twice_changes_nothing_more() {
+        let mut tracker = tracker();
+        let command = Command::SetItem(item_id("bow"), ItemState::at(1));
+
+        tracker.apply(command.clone()).unwrap();
+        tracker.apply(command).unwrap();
+
+        assert_eq!(tracker.state(&item_id("bow")), Some(ItemState::at(1)));
+    }
+
+    #[test]
+    fn an_invalid_state_is_refused_and_changes_nothing() {
+        let mut tracker = tracker();
+
+        let result = tracker.apply(Command::SetItem(item_id("bow"), ItemState::at(5)));
+
+        assert_eq!(
+            result,
+            Err(CommandError::InvalidState {
+                item: item_id("bow"),
+                state: ItemState::at(5)
+            })
+        );
+        assert_eq!(tracker.state(&item_id("bow")), Some(ItemState::at(0)));
+    }
+
+    #[test]
+    fn commands_on_unknown_items_are_refused() {
+        let mut tracker = tracker();
+
+        let result = tracker.apply(Command::Advance(item_id("hookshot")));
+
+        assert_eq!(result, Err(CommandError::UnknownItem(item_id("hookshot"))));
+    }
+
+    #[test]
+    fn reset_puts_every_item_back_to_its_start_state() {
+        let mut tracker = tracker();
+        tracker.apply(Command::Advance(item_id("bow"))).unwrap();
+
+        tracker.apply(Command::Reset).unwrap();
+
+        assert_eq!(tracker.state(&item_id("bow")), Some(ItemState::at(0)));
+    }
+
+    #[test]
+    fn the_same_game_cannot_be_opened_twice() {
+        let game = Game {
+            id: oot(),
+            name: "Ocarina of Time".to_string(),
+            items: Vec::new(),
+        };
+
+        let result = Tracker::new(vec![game.clone(), game]);
+
+        assert_eq!(result, Err(TrackerError::DuplicateGame(oot())));
+    }
+}
