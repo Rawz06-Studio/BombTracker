@@ -32,8 +32,8 @@ items:
   hookshot:
     name: Hookshot
     steps:
-      - { name: Hookshot }
-      - { name: Longshot, image: longshot }
+      - { name: Hookshot, text: H }
+      - { name: Longshot, image: longshot, text: L }
   megaton-hammer: Megaton Hammer
   iron-boots: Iron Boots
   hover-boots: Hover Boots
