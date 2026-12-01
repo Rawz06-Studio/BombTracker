@@ -13,3 +13,4 @@
 | [05-format-packs.md](05-format-packs.md) | Pack format: folders, YAML syntax for games, layouts, themes and presets, validation |
 | [06-architecture.md](06-architecture.md) | Technical architecture: crates, ports, engine and renderer, sync protocol, CI |
 | [07-interface.md](07-interface.md) | User interface: screens, flows, hint entry, rooms, OBS display, shortcuts |
+| [08-plan.md](08-plan.md) | Delivery plan: milestones and tickets for the v1 |
