@@ -277,7 +277,8 @@ Un **guide d'installation** en anglais, avec captures d'écran, explique ces ét
 - Si une mise à jour existe, elle affiche la version et les notes de version (tirées du changelog), puis la télécharge et l'installe sur confirmation de l'utilisateur.
 - Source : un manifeste `latest.json` publié avec chaque release GitHub (plugin updater de Tauri).
 - Le manifeste et les paquets sont **signés avec une clé de mise à jour** gratuite et anonyme, indépendante des certificats ci-dessus : personne ne peut diffuser une fausse mise à jour.
-- [?] À vérifier à l'implémentation : qu'une mise à jour d'une application macOS non signée ne redemande pas l'autorisation de Gatekeeper.
+- [A] macOS : une mise à jour installée par l'application elle-même **ne redemande pas** l'autorisation de Gatekeeper. Seul un nouveau téléchargement manuel depuis le navigateur la redemande.
+- [?] Windows : à vérifier à l'implémentation. SmartScreen ne contrôle normalement que les fichiers marqués comme venant d'Internet par le navigateur ; un fichier téléchargé par l'updater ne devrait pas l'être.
 
 ---
 
