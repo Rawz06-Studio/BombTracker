@@ -275,6 +275,8 @@ Règle : **YAML pour ce qu'un humain écrit, JSON pour ce que la machine écrit.
 | Windows | Aucune. | SmartScreen : *Informations complémentaires → Exécuter quand même*. |
 | Linux | Aucune (pas nécessaire). | Rien. |
 
+Portée de l'avertissement Windows : SmartScreen ne contrôle que les fichiers **marqués comme téléchargés depuis Internet** par le navigateur (marque *Mark of the Web*). En pratique, il ne s'affiche **qu'une fois, sur l'installeur** téléchargé depuis GitHub. L'application installée et les mises à jour faites par l'updater ne portent pas cette marque et se lancent sans avertissement. Les applications non signées très téléchargées (EmoTracker, par exemple) finissent aussi par acquérir une réputation qui supprime l'avertissement, mais elle est liée à chaque fichier et repart de zéro à chaque version.
+
 Un **guide d'installation** en anglais, avec captures d'écran, explique ces étapes pour chaque système (lien depuis le `README.md` et la page de release).
 
 ### Mises à jour automatiques [A]
