@@ -177,6 +177,6 @@ Ordre proposé, à revoir après la 1.0 :
 
 ## 5. Questions ouvertes
 
-1. ~~Point de départ open source~~ : [A] **à la fin de M0**. L'historique est réduit à un commit de départ ; le workflow PR, le versioning et le changelog s'appliquent dès le premier ticket `feat`.
+1. ~~Point de départ open source~~ : [A] **au MVP viable** (et non plus à la fin de M0). D'ici là : phase pré-alpha, commits directs sur `main`. RawZ06 réduit l'historique à la main, puis le workflow PR, le versioning et le changelog s'appliquent (03 §6.0).
 2. ~~Suivi des tickets~~ : [A] **issues GitHub**, un milestone par jalon. Ce document reste la vue d'ensemble ; les issues portent le suivi.
 3. ~~Ordre des jalons~~ : [A] validé.

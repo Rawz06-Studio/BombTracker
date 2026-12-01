@@ -99,7 +99,7 @@ Steps:
    - fill in the pull request template checklist.
 7. Move the card to **To Test**. Do **not** merge: RawZ06 tests and merges.
 
-Until the end of milestone M0, the history is temporary and commits go straight to `main` (docs/03 §6.0). At the end of M0 the history is squashed into one starting commit, then the pull request workflow above applies.
+**Current phase: pre-alpha** (docs/03 §6.0). Until a viable MVP, commit straight to `main`: no branch, no pull request, no review, no release. Still move the board cards (In Progress, then To Test), keep the CI green, and reference the issue in the commit (`Refs #<number>`). Come back to RawZ06 only with a version worth testing. At the MVP, RawZ06 squashes the history by hand, then the pull request workflow above applies.
 
 ### Commits and versions (docs/03 §6-8)
 
