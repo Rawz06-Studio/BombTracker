@@ -1,0 +1,11 @@
+# Documentation
+
+> **This documentation is written in French.** This folder is the only part of
+> the project that is not in English: code, comments and the main README are in
+> English.
+
+| File | Content |
+| --- | --- |
+| [01-analyse-existant.md](01-analyse-existant.md) | Analysis of the previous tracker and of the existing OoTR trackers |
+| [02-besoins.md](02-besoins.md) | Requirements, technical choices and the v1 scope |
+| [03-rules.md](03-rules.md) | Development rules: languages, Clean Code, Clean Architecture, explicit Rust |
