@@ -5,6 +5,7 @@ use crate::files::PackFiles;
 use crate::game::{find_item_image, load};
 use crate::images::{ImageSource, Sheets};
 use crate::read::{self, MapReader};
+use crate::suggest::with_suggestion;
 use crate::yaml::{Key, Node, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use tracker_domain::asset::Image;
@@ -25,6 +26,11 @@ pub struct LayoutContext<'a> {
     pub files: &'a PackFiles,
     pub pack: &'a PackId,
 }
+
+/// Every node key, for suggestions.
+const NODE_KINDS: [&str; 11] = [
+    "row", "column", "grid", "item", "text", "spacer", "image", "link", "note", "popup", "include",
+];
 
 /// The number of lines of a note that does not say.
 const DEFAULT_NOTE_LINES: u32 = 3;
@@ -109,6 +115,7 @@ struct NodeReader<'a> {
 struct NodeOptions<'a> {
     entries: &'a [(Key, Node)],
     used: Vec<bool>,
+    known_keys: Vec<String>,
 }
 
 impl<'a> NodeOptions<'a> {
@@ -116,10 +123,12 @@ impl<'a> NodeOptions<'a> {
         NodeOptions {
             entries,
             used: vec![false; entries.len()],
+            known_keys: vec!["visible_if".to_string()],
         }
     }
 
     fn take(&mut self, key: &str) -> Option<&'a Node> {
+        self.known_keys.push(key.to_string());
         let index: usize = self
             .entries
             .iter()
@@ -133,7 +142,12 @@ impl<'a> NodeOptions<'a> {
     fn finish(self, diagnostics: &mut Diagnostics) {
         for ((key, _), used) in self.entries.iter().zip(self.used) {
             if !used {
-                diagnostics.error(&key.position, format!("unknown key `{}`", key.text));
+                let message: String = with_suggestion(
+                    format!("unknown key `{}`", key.text),
+                    &key.text,
+                    self.known_keys.iter().map(String::as_str),
+                );
+                diagnostics.error(&key.position, message);
             }
         }
     }
@@ -246,12 +260,14 @@ impl NodeReader<'_> {
             "spacer" => read::unsigned(value, state.diagnostics).map(LayoutNode::Spacer),
             "include" => return self.include(value, state),
             unknown => {
-                state.diagnostics.error(
-                    &kind.position,
+                let message: String = with_suggestion(
                     format!(
                         "unknown node `{unknown}`: expected row, column, grid, item, text, spacer, image, link, note, popup or include"
                     ),
+                    unknown,
+                    NODE_KINDS,
                 );
+                state.diagnostics.error(&kind.position, message);
                 None
             }
         };
@@ -640,9 +656,13 @@ impl NodeReader<'_> {
             return Some(style);
         }
         let message: String = match self.context.theme {
-            Some(theme) => {
-                format!("unknown style `{style}`: define it under `styles:` in themes/{theme}.yaml")
-            }
+            Some(theme) => with_suggestion(
+                format!(
+                    "unknown style `{style}`: define it under `styles:` in themes/{theme}.yaml"
+                ),
+                style.as_str(),
+                self.context.styles.iter().map(Identifier::as_str),
+            ),
             None => format!("unknown style `{style}`: the layout has no `theme:`"),
         };
         diagnostics.error(&node.position, message);
@@ -679,7 +699,18 @@ impl NodeReader<'_> {
         };
         let id: ItemId = ItemId::new(game, name);
         if !self.context.items.contains_key(&id) {
-            diagnostics.error(position, format!("unknown item `{id}`"));
+            let same_game = self
+                .context
+                .items
+                .keys()
+                .filter(|known| known.game() == id.game())
+                .map(|known| known.name().as_str());
+            let message: String = with_suggestion(
+                format!("unknown item `{id}`"),
+                id.name().as_str(),
+                same_game,
+            );
+            diagnostics.error(position, message);
             return None;
         }
         Some(id)

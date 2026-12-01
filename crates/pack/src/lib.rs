@@ -11,5 +11,6 @@ pub mod layout;
 pub mod manifest;
 pub mod pack;
 pub mod read;
+pub mod suggest;
 pub mod theme;
 pub mod yaml;

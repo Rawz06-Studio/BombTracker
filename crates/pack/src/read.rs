@@ -4,6 +4,7 @@
 //! fit, so that reading goes on and the author sees every problem at once.
 
 use crate::diagnostic::{Diagnostics, Position};
+use crate::suggest::with_suggestion;
 use crate::yaml::{Key, Node, Value};
 use tracker_domain::id::Identifier;
 
@@ -12,6 +13,8 @@ pub struct MapReader<'a> {
     entries: &'a [(Key, Node)],
     used: Vec<bool>,
     position: &'a Position,
+    /// Every key asked for, to suggest one for a misspelled key.
+    known_keys: Vec<String>,
 }
 
 impl<'a> MapReader<'a> {
@@ -22,6 +25,7 @@ impl<'a> MapReader<'a> {
                 entries,
                 used: vec![false; entries.len()],
                 position: &node.position,
+                known_keys: Vec::new(),
             }),
             Value::Null
             | Value::Boolean(_)
@@ -40,6 +44,7 @@ impl<'a> MapReader<'a> {
 
     /// The value of `key`, if it is written.
     pub fn optional(&mut self, key: &str) -> Option<&'a Node> {
+        self.known_keys.push(key.to_string());
         for (index, (entry_key, value)) in self.entries.iter().enumerate() {
             if entry_key.text == key {
                 if let Some(used) = self.used.get_mut(index) {
@@ -64,7 +69,12 @@ impl<'a> MapReader<'a> {
     pub fn finish(self, diagnostics: &mut Diagnostics) {
         for ((key, _), used) in self.entries.iter().zip(self.used) {
             if !used {
-                diagnostics.error(&key.position, format!("unknown key `{}`", key.text));
+                let message: String = with_suggestion(
+                    format!("unknown key `{}`", key.text),
+                    &key.text,
+                    self.known_keys.iter().map(String::as_str),
+                );
+                diagnostics.error(&key.position, message);
             }
         }
     }

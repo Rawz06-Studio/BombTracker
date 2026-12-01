@@ -132,7 +132,10 @@ mod tests {
         assert_eq!(manifest, None);
         assert_eq!(
             messages,
-            vec!["the key `tracker` is missing", "unknown key `layout`"]
+            vec![
+                "the key `tracker` is missing",
+                "unknown key `layout`: did you mean `layouts`?"
+            ]
         );
     }
 

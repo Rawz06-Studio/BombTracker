@@ -12,7 +12,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use tracker_domain::game::Game;
 use tracker_domain::id::{Identifier, ItemId, LayoutId, PackId};
 use tracker_domain::item::ItemDefinition;
-use tracker_domain::layout::Layout;
+use tracker_domain::item::Progression;
+use tracker_domain::layout::{Layout, LayoutNode, LinkLabel};
 use tracker_domain::theme::Theme;
 
 /// A pack read without errors.
@@ -45,6 +46,9 @@ pub fn read_pack(files: &PackFiles) -> PackReport {
     let mut read_files: BTreeSet<String> = BTreeSet::new();
     let pack: Option<LoadedPack> = read_everything(files, &mut read_files, &mut diagnostics);
     warn_about_unused_files(files, &read_files, &mut diagnostics);
+    if let Some(loaded) = &pack {
+        warn_about_unused_assets(files, loaded, &mut diagnostics);
+    }
     let pack: Option<LoadedPack> = if diagnostics.has_errors() { None } else { pack };
     PackReport {
         pack,
@@ -128,6 +132,68 @@ fn read_everything(
     })
 }
 
+/// The extensions of the files a pack displays: images and fonts.
+const ASSET_EXTENSIONS: [&str; 6] = ["png", "svg", "webp", "ttf", "otf", "woff2"];
+
+/// Images and fonts that no item, layout or theme uses (docs/05-format-packs.md §9).
+fn warn_about_unused_assets(files: &PackFiles, pack: &LoadedPack, diagnostics: &mut Diagnostics) {
+    let mut used: BTreeSet<String> = BTreeSet::new();
+    for item in pack.games.iter().flat_map(|game| &game.items) {
+        used.insert(item.image().asset.path().to_string());
+        if let Progression::Steps(steps) = item.progression() {
+            for step in steps.as_slice() {
+                used.insert(step.image.asset.path().to_string());
+            }
+        }
+    }
+    for layout in &pack.layouts {
+        collect_layout_assets(&layout.content, &mut used);
+    }
+    for theme in pack.themes.values() {
+        if let Some(font) = &theme.font.file {
+            used.insert(font.path().to_string());
+        }
+    }
+    for path in files.paths() {
+        let is_asset: bool = path
+            .rsplit_once('.')
+            .is_some_and(|(_, extension)| ASSET_EXTENSIONS.contains(&extension));
+        if is_asset && !used.contains(path) {
+            diagnostics.push(Diagnostic::file_warning(
+                path.to_string(),
+                "this file is not used by any item, layout or theme".to_string(),
+            ));
+        }
+    }
+}
+
+fn collect_layout_assets(nodes: &[LayoutNode], used: &mut BTreeSet<String>) {
+    for node in nodes {
+        match node {
+            LayoutNode::Row(container) | LayoutNode::Column(container) => {
+                collect_layout_assets(&container.children, used);
+            }
+            LayoutNode::Grid(grid) => collect_layout_assets(&grid.children, used),
+            LayoutNode::Image(image) => {
+                used.insert(image.image.asset.path().to_string());
+            }
+            LayoutNode::Link(link) => {
+                if let LinkLabel::Image(image) = &link.label {
+                    used.insert(image.asset.path().to_string());
+                }
+            }
+            LayoutNode::Popup(popup) => collect_layout_assets(&popup.content, used),
+            LayoutNode::When(_, inner) => {
+                collect_layout_assets(std::slice::from_ref(inner.as_ref()), used)
+            }
+            LayoutNode::Item(_)
+            | LayoutNode::Text(_)
+            | LayoutNode::Spacer(_)
+            | LayoutNode::Note(_) => {}
+        }
+    }
+}
+
 /// YAML files that nothing references are not read (docs/05-format-packs.md §2).
 fn warn_about_unused_files(
     files: &PackFiles,
@@ -148,8 +214,7 @@ fn warn_about_unused_files(
 mod tests {
     use super::*;
     use crate::diagnostic::{Location, Position, Severity};
-    use tracker_domain::item::Progression;
-    use tracker_domain::layout::{Action, LayoutNode};
+    use tracker_domain::layout::Action;
 
     fn pack_files(extra: &[(&str, &str)]) -> PackFiles {
         let mut files = PackFiles::new();
@@ -245,7 +310,10 @@ mod tests {
         let report = read_pack(&files);
 
         assert_eq!(report.pack, None);
-        assert_eq!(messages(&report), vec!["unknown item `oot/hookshoot`"]);
+        assert_eq!(
+            messages(&report),
+            vec!["unknown item `oot/hookshoot`: did you mean `hookshot`?"]
+        );
         assert_eq!(
             report.diagnostics[0].location,
             Location::At(Position {
@@ -337,7 +405,13 @@ mod tests {
 
         let report = read_pack(&files);
 
-        assert_eq!(messages(&report), Vec::<String>::new());
+        // Images of the base files are now unused: only warnings.
+        assert!(
+            report
+                .diagnostics
+                .iter()
+                .all(|diagnostic| diagnostic.severity == Severity::Warning)
+        );
         let pack = report.pack.unwrap();
         let medallion = &pack.games[0].items[0];
         assert_eq!(medallion.marks()[0].values()[1].label, "FOR");
@@ -588,7 +662,24 @@ mod tests {
 
         let report = read_pack(&files);
 
-        assert_eq!(messages(&report), vec!["a link starts with https:// or http://"]);
+        assert_eq!(
+            messages(&report),
+            vec!["a link starts with https:// or http://"]
+        );
+    }
+
+    #[test]
+    fn an_image_nobody_uses_gives_a_warning() {
+        let mut files = pack_files(&[]);
+        files.add_path("games/oot/images/old-bow.png".to_string());
+
+        let report = read_pack(&files);
+
+        assert!(report.pack.is_some());
+        assert_eq!(
+            messages(&report),
+            vec!["this file is not used by any item, layout or theme"]
+        );
     }
 
     #[test]
