@@ -170,6 +170,7 @@ Rechargement à chaud (desktop) :
 
 ### 6.1 Principes
 
+- [A] **Les rooms sont facultatives** : le tracker fonctionne entièrement sans room ni connexion. La synchro ne s'active que lorsqu'on rejoint une room.
 - WebSocket, messages JSON (lisibles au débogage).
 - Le serveur garde **l'état de référence** de chaque room et lui attribue un numéro de **révision**.
 - Les clients appliquent leurs changements tout de suite (mise à jour optimiste) et se recalent sur ce que le serveur renvoie, comme dans le PoC (01 §2.6).
@@ -197,7 +198,8 @@ Rechargement à chaud (desktop) :
 - Créées au premier `Join`, nom insensible à la casse.
 - Tous les participants doivent avoir les **packs de la composition** (mêmes identifiants, versions compatibles). Il manque un pack : le client l'affiche (« install oot-standard 1.2 ») ; avec le store (Should), il propose de le télécharger.
 - Pas de limite de participants (04 §8). Limites techniques anti-abus : taille des messages, nombre de rooms, débit par connexion.
-- Supprimées après une période d'inactivité.
+- [A] **Gardées en mémoire uniquement** (perdues si le serveur redémarre).
+- [A] **Supprimées après une période sans activité**, réglable par variable d'environnement : `ROOM_IDLE_TIMEOUT`, **12 h par défaut**. Toute modification de l'état remet le compteur à zéro.
 - Reconnexion automatique : le client renvoie `Join`, reçoit un `Snapshot` et réapplique ses changements non confirmés.
 
 ### 6.4 Fenêtres détachées (Should)
@@ -246,6 +248,27 @@ Règle : **YAML pour ce qu'un humain écrit, JSON pour ce que la machine écrit.
 4. Release GitHub avec les exécutables et les notes de version ; manifeste de mise à jour signé pour l'updater de Tauri.
 5. Déploiement du serveur.
 
+### Déploiement du serveur [A]
+
+- Image **Docker**, déployée avec **Dokploy**, derrière **Traefik** (HTTPS, nom de domaine).
+- Configuration par variables d'environnement uniquement :
+
+| Variable | Défaut | Rôle |
+| --- | --- | --- |
+| `BIND` | `0.0.0.0:3000` | Adresse d'écoute |
+| `ROOM_IDLE_TIMEOUT` | `12h` | Délai sans activité avant suppression d'une room |
+| `MAX_ROOMS` | à définir | Limite anti-abus |
+
+### Signature des exécutables [A]
+
+| Plateforme | Avant la 1.0 | À partir de la 1.0 |
+| --- | --- | --- |
+| macOS | Signature locale (*ad hoc*) : l'utilisateur autorise l'application une fois dans *Réglages → Confidentialité et sécurité*. | Signature et notarisation Apple (compte Apple Developer). |
+| Windows | Pas de signature : SmartScreen affiche un avertissement au premier lancement. | Idem, sauf solution abordable (§12). |
+| Linux | Pas nécessaire. | Pas nécessaire. |
+
+Le manifeste de l'updater Tauri est signé dans tous les cas (clé gratuite, indépendante des certificats ci-dessus) : une mise à jour ne peut pas être falsifiée.
+
 ---
 
 ## 10. Dépendances principales [P]
@@ -263,7 +286,7 @@ Chaque dépendance est justifiée (03 §5). À confirmer au moment de l'impléme
 | Serveur | `axum`, `tokio` | Repris du PoC, éprouvés. |
 | Bundler web | Vite | Rapide, configuration minimale. |
 
-`tsify` et `schemars` apportent des macros `derive` hors de la liste autorisée (03 §3) : elles ne seraient utilisées que dans les adaptateurs (`pack`, `wasm`). [?] À valider.
+[A] `tsify` et `schemars` apportent des macros `derive` hors de la liste de 03 §3. Elles sont **autorisées dans les adaptateurs** (`pack`, `wasm`), à condition de respecter les règles du projet : jamais dans le domaine ni les cas d'usage, et uniquement sur des structures de données simples (DTO).
 
 ---
 
@@ -282,8 +305,9 @@ Chaque dépendance est justifiée (03 §5). À confirmer au moment de l'impléme
 
 ## 12. Questions ouvertes
 
-1. **Persistance des rooms** : en mémoire seulement (perdues au redémarrage du serveur, comme le PoC), ou sauvegardées sur disque ?
-2. **Durée de vie** d'une room inactive : 24 h ? Une semaine ?
-3. **Hébergement du serveur** : même infrastructure que le PoC (préprod, Docker) ?
-4. **Signature des exécutables** : sans signature, Windows (SmartScreen) et macOS (Gatekeeper) affichent des avertissements à l'installation. La signature a un coût (certificat Windows, compte Apple Developer ≈ 99 $/an). On signe dès la v1, ou plus tard ?
-5. **Macros de `tsify` et `schemars`** (§10) : autorisées dans les adaptateurs ?
+1. ~~Persistance des rooms~~ : en mémoire (§6.3).
+2. ~~Durée de vie~~ : `ROOM_IDLE_TIMEOUT`, 12 h par défaut (§6.3).
+3. ~~Hébergement~~ : Docker, Dokploy, Traefik (§9).
+4. ~~Signature~~ : Apple à la 1.0, ad hoc avant ; Windows sans signature (§9).
+5. ~~Macros `tsify` / `schemars`~~ : autorisées dans les adaptateurs (§10).
+6. Signature Windows abordable : à étudier si le dépôt est open source (SignPath Foundation, Certum Open Source).
