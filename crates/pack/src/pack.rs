@@ -4,13 +4,14 @@
 use crate::diagnostic::{Diagnostic, Diagnostics};
 use crate::files::PackFiles;
 use crate::game::{GameContext, load, read_game};
-use crate::layout::{LayoutContext, read_layout, theme_of};
+use crate::layout::{LayoutContext, ReadState, read_layout, theme_of};
 use crate::manifest::{MANIFEST_FILE, Manifest, read_manifest};
 use crate::theme::read_theme;
 use crate::yaml::Node;
 use std::collections::{BTreeMap, BTreeSet};
 use tracker_domain::game::Game;
 use tracker_domain::id::{Identifier, ItemId, LayoutId, PackId};
+use tracker_domain::item::ItemDefinition;
 use tracker_domain::layout::Layout;
 use tracker_domain::theme::Theme;
 
@@ -69,9 +70,13 @@ fn read_everything(
         .filter_map(|game| read_game(game, &game_context, read_files, diagnostics))
         .collect();
 
-    let known_items: BTreeSet<ItemId> = games
+    let items: BTreeMap<ItemId, ItemDefinition> = games
         .iter()
-        .flat_map(|game| game.items.iter().map(|item| item.id().clone()))
+        .flat_map(|game| {
+            game.items
+                .iter()
+                .map(|item| (item.id().clone(), item.clone()))
+        })
         .collect();
     let mut themes: BTreeMap<Identifier, Theme> = BTreeMap::new();
     let mut layouts: Vec<Layout> = Vec::new();
@@ -97,12 +102,14 @@ fn read_everything(
             .map(|theme| theme.styles.keys().cloned().collect())
             .unwrap_or_default();
         let layout_context: LayoutContext<'_> = LayoutContext {
-            known_items: &known_items,
+            items: &items,
             theme: theme_name.as_ref(),
             styles: &styles,
+            files,
         };
         let id: LayoutId = LayoutId::new(manifest.id.clone(), name.clone());
-        if let Some(layout) = read_layout(id, &node, &layout_context, diagnostics) {
+        let mut state: ReadState<'_> = ReadState::new(diagnostics, read_files);
+        if let Some(layout) = read_layout(id, &node, &layout_context, &mut state) {
             layouts.push(layout);
         }
     }
@@ -428,6 +435,106 @@ mod tests {
                 "`red` is not a color: write it like \"#1C2E31\"",
                 "unknown key `colour`"
             ]
+        );
+    }
+
+    #[test]
+    fn a_fragment_adds_its_nodes_where_it_is_included() {
+        let files = pack_files(&[
+            (
+                "layouts/compact.yaml",
+                "name: Compact\ngame: oot\ncontent:\n  - row:\n      - fire-arrow\n      - include: arrows\n",
+            ),
+            (
+                "layouts/arrows.yaml",
+                "fragment: true\ncontent: [hookshot, bomb-bag]\n",
+            ),
+        ]);
+
+        let report = read_pack(&files);
+
+        assert_eq!(messages(&report), Vec::<String>::new());
+        let LayoutNode::Row(row) = &report.pack.unwrap().layouts[0].content[0] else {
+            panic!("the first node is a row");
+        };
+        assert_eq!(row.children.len(), 3);
+    }
+
+    #[test]
+    fn fragments_that_include_each_other_are_refused() {
+        let files = pack_files(&[
+            (
+                "layouts/compact.yaml",
+                "name: Compact\ngame: oot\ncontent:\n  - include: a\n",
+            ),
+            (
+                "layouts/a.yaml",
+                "fragment: true\ncontent:\n  - include: b\n",
+            ),
+            (
+                "layouts/b.yaml",
+                "fragment: true\ncontent:\n  - include: a\n",
+            ),
+        ]);
+
+        let report = read_pack(&files);
+
+        assert_eq!(
+            messages(&report),
+            vec!["these fragments include each other: a → b → a"]
+        );
+    }
+
+    #[test]
+    fn a_layout_file_without_fragment_cannot_be_included() {
+        let files = pack_files(&[
+            (
+                "layouts/compact.yaml",
+                "name: Compact\ngame: oot\ncontent:\n  - include: other\n",
+            ),
+            ("layouts/other.yaml", "name: Other\ncontent: []\n"),
+        ]);
+
+        let report = read_pack(&files);
+
+        assert!(
+            messages(&report)
+                .iter()
+                .any(|message| message.contains("is not a fragment"))
+        );
+    }
+
+    #[test]
+    fn visible_if_wraps_the_node_in_a_condition() {
+        let files = pack_files(&[(
+            "layouts/compact.yaml",
+            "name: Compact\ngame: oot\ncontent:\n  - item: bomb-bag\n    visible_if: { all: [ { item: hookshot, at_least: 2 }, { not: { item: fire-arrow } } ] }\n",
+        )]);
+
+        let report = read_pack(&files);
+
+        assert_eq!(messages(&report), Vec::<String>::new());
+        let LayoutNode::When(condition, _) = &report.pack.unwrap().layouts[0].content[0] else {
+            panic!("the node is conditional");
+        };
+        assert!(matches!(
+            **condition,
+            tracker_domain::layout::Condition::All(_)
+        ));
+    }
+
+    #[test]
+    fn conditions_on_unknown_marks_are_reported() {
+        let files = pack_files(&[(
+            "layouts/compact.yaml",
+            "name: Compact\ngame: oot\ncontent:\n  - item: bomb-bag\n    visible_if: { item: hookshot, mark: { mode: mq } }\n",
+        )]);
+
+        let report = read_pack(&files);
+
+        assert_eq!(
+            messages(&report),
+            vec!["the item `oot/hookshot` has no mark `mode`"]
         );
     }
 

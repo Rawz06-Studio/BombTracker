@@ -1,0 +1,18 @@
+# A fragment: reused by any layout with `- include: dungeon-rewards`.
+fragment: true
+game: oot
+
+content:
+  - row:
+      gap: 4
+      content:
+        - kokiri-emerald
+        - goron-ruby
+        - zora-sapphire
+        - spacer: 6
+        - forest-medallion
+        - fire-medallion
+        - water-medallion
+        - shadow-medallion
+        - spirit-medallion
+        - light-medallion

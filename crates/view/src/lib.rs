@@ -90,6 +90,14 @@ impl Builder<'_> {
             LayoutNode::Item(item) => (ViewKind::Item(Box::new(self.item(item)?)), Vec::new()),
             LayoutNode::Text(text) => (self.text(text), Vec::new()),
             LayoutNode::Spacer(size) => (ViewKind::Spacer { size: *size }, Vec::new()),
+            // A hidden node is left out; a shown one keeps its own key.
+            LayoutNode::When(condition, inner) => {
+                return if condition.holds(self.tracker) {
+                    self.node(inner, key)
+                } else {
+                    None
+                };
+            }
         };
         Some(ViewNode {
             key: key.to_string(),
@@ -193,7 +201,7 @@ mod tests {
     use tracker_domain::game::Game;
     use tracker_domain::id::{GameId, ItemId, LayoutId, PackId};
     use tracker_domain::item::{Counter, Step, Steps};
-    use tracker_domain::layout::Container;
+    use tracker_domain::layout::{Condition, Container};
     use tracker_domain::tracker::Command;
 
     fn identifier(text: &str) -> Identifier {
@@ -376,6 +384,26 @@ mod tests {
             panic!("expected an item");
         };
         assert_eq!(bow.size, 48);
+    }
+
+    #[test]
+    fn a_node_is_shown_only_while_its_condition_holds() {
+        let mut tracker = tracker();
+        let mut layout = layout();
+        layout.content = vec![LayoutNode::When(
+            Box::new(Condition::Item {
+                item: item_id("bow"),
+                at_least: None,
+            }),
+            Box::new(item_node("bomb-bag")),
+        )];
+
+        let hidden = build_view(&tracker, &layout, &Theme::standard());
+        tracker.apply(Command::Advance(item_id("bow"))).unwrap();
+        let shown = build_view(&tracker, &layout, &Theme::standard());
+
+        assert!(hidden.root.children.is_empty());
+        assert_eq!(shown.root.children.len(), 1);
     }
 
     #[test]
