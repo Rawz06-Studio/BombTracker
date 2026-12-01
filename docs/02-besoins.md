@@ -235,7 +235,7 @@ Principe : la **v1 remplace les deux trackers actuels** (Vue en ligne, Python ho
 
 | Domaine | Contenu |
 | --- | --- |
-| Socle | Engine Rust en WASM ; application Tauri Windows / macOS / Linux ; version web. |
+| Socle | Engine Rust en WASM ; application Tauri Windows / macOS / Linux ; version web ; mises à jour automatiques ; guide d'installation. |
 | Format | YAML ; fichiers séparés (données du jeu, layouts, thème) ; placement en flux ; une image par item ou planche ; références par nom ; validation avec fichier et ligne ; schéma VS Code ; rechargement à chaud. |
 | Items | Primitives couvrant les comportements existants : on/off, étapes, paliers, compteur, label cyclique, sous-panneau, enfants selon l'état, go mode, lien. |
 | Composition | Combiner des layouts ; masquer / afficher ; disposition paramétrable (zones, tailles) ; items rangés par jeu ; presets enregistrés. |

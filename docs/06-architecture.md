@@ -261,13 +261,23 @@ Règle : **YAML pour ce qu'un humain écrit, JSON pour ce que la machine écrit.
 
 ### Signature des exécutables [A]
 
-| Plateforme | Avant la 1.0 | À partir de la 1.0 |
-| --- | --- | --- |
-| macOS | Signature locale (*ad hoc*) : l'utilisateur autorise l'application une fois dans *Réglages → Confidentialité et sécurité*. | Signature et notarisation Apple (compte Apple Developer). |
-| Windows | Pas de signature : SmartScreen affiche un avertissement au premier lancement. | Idem (§12). |
-| Linux | Pas nécessaire. | Pas nécessaire. |
+**Aucune signature payante, ni avant ni après la 1.0.** Une vraie signature affiche l'identité légale du signataire (nom et prénom pour un particulier), et une auto-signature n'affiche aucun nom : on ne signe donc pas.
 
-Le manifeste de l'updater Tauri est signé dans tous les cas (clé gratuite, indépendante des certificats ci-dessus) : une mise à jour ne peut pas être falsifiée.
+| Plateforme | Signature | Ce que voit l'utilisateur au premier lancement |
+| --- | --- | --- |
+| macOS | Signature locale (*ad hoc*), faite automatiquement par Tauri ; obligatoire pour se lancer sur Apple Silicon. | « Apple n'a pas pu vérifier… » : il autorise l'application une fois dans *Réglages → Confidentialité et sécurité*. |
+| Windows | Aucune. | SmartScreen : *Informations complémentaires → Exécuter quand même*. |
+| Linux | Aucune (pas nécessaire). | Rien. |
+
+Un **guide d'installation** en anglais, avec captures d'écran, explique ces étapes pour chaque système (lien depuis le `README.md` et la page de release).
+
+### Mises à jour automatiques [A]
+
+- L'application **vérifie au démarrage** si une nouvelle version existe, et propose un menu **« Check for updates »**.
+- Si une mise à jour existe, elle affiche la version et les notes de version (tirées du changelog), puis la télécharge et l'installe sur confirmation de l'utilisateur.
+- Source : un manifeste `latest.json` publié avec chaque release GitHub (plugin updater de Tauri).
+- Le manifeste et les paquets sont **signés avec une clé de mise à jour** gratuite et anonyme, indépendante des certificats ci-dessus : personne ne peut diffuser une fausse mise à jour.
+- [?] À vérifier à l'implémentation : qu'une mise à jour d'une application macOS non signée ne redemande pas l'autorisation de Gatekeeper.
 
 ---
 
@@ -308,6 +318,6 @@ Chaque dépendance est justifiée (03 §5). À confirmer au moment de l'impléme
 1. ~~Persistance des rooms~~ : en mémoire (§6.3).
 2. ~~Durée de vie~~ : `ROOM_IDLE_TIMEOUT`, 12 h par défaut (§6.3).
 3. ~~Hébergement~~ : Docker, Dokploy, Traefik (§9).
-4. ~~Signature~~ : Apple à la 1.0, ad hoc avant ; Windows sans signature (§9).
+4. ~~Signature~~ : aucune signature payante, signature locale sur macOS, guide d'installation (§9).
 5. ~~Macros `tsify` / `schemars`~~ : autorisées dans les adaptateurs (§10).
-6. ~~Signature Windows~~ : abandonnée. Sans réputation SmartScreen, une application signée affiche le même avertissement (« Informations complémentaires → Exécuter quand même ») ; seul le nom de l'éditeur remplace « Éditeur inconnu ». Le gain ne justifie pas le coût ni la mise en place.
+6. ~~Signature Windows~~ : abandonnée. Sans réputation SmartScreen, une application signée affiche le même avertissement ; seul le nom légal de l'éditeur remplace « Éditeur inconnu ».
