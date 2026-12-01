@@ -277,7 +277,7 @@ Règle : **YAML pour ce qu'un humain écrit, JSON pour ce que la machine écrit.
 
 Portée de l'avertissement Windows : SmartScreen ne contrôle que les fichiers **marqués comme téléchargés depuis Internet** par le navigateur (marque *Mark of the Web*). En pratique, il ne s'affiche **qu'une fois, sur l'installeur** téléchargé depuis GitHub. L'application installée et les mises à jour faites par l'updater ne portent pas cette marque et se lancent sans avertissement. Les applications non signées très téléchargées (EmoTracker, par exemple) finissent aussi par acquérir une réputation qui supprime l'avertissement, mais elle est liée à chaque fichier et repart de zéro à chaque version.
 
-[?] À mesurer avec la première release : l'installeur non signé d'OoTR 9.0.0, téléchargé avec la marque *Mark of the Web* et peu diffusé, s'est lancé sans avertissement sur la machine de RawZ06. On vérifiera sur une installation Windows avec les réglages par défaut si notre installeur déclenche SmartScreen ou non.
+[?] À mesurer avec la première release : l'installeur non signé d'OoTR 9.0.0, téléchargé avec la marque *Mark of the Web* et peu diffusé, s'est lancé sans avertissement sur la machine de RawZ06, alors que la vérification SmartScreen des applications et fichiers y est **activée** (réglages par défaut). La réputation ne dépend donc pas seulement de la signature ni du nombre de téléchargements. On vérifiera sur une installation Windows avec les réglages par défaut si notre installeur déclenche SmartScreen ou non.
 
 Un **guide d'installation** en anglais, avec captures d'écran, explique ces étapes pour chaque système (lien depuis le `README.md` et la page de release).
 
