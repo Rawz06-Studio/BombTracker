@@ -6,6 +6,10 @@ edition.workspace = true
 rust-version.workspace = true
 publish = false
 
+[lib]
+# cdylib for the .wasm file, rlib so the workspace tests can use the crate.
+crate-type = ["cdylib", "rlib"]
+
 [lints]
 workspace = true
 
@@ -15,3 +19,6 @@ tracker-domain = { path = "../domain" }
 tracker-pack = { path = "../pack" }
 tracker-view = { path = "../view" }
 tracker-protocol = { path = "../protocol" }
+# Bridge between Rust and JavaScript, the standard of the ecosystem (docs/06 §10).
+# Its version must match the wasm-bindgen CLI used by `pnpm build:wasm`.
+wasm-bindgen = "=0.2.130"

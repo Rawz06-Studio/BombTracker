@@ -1,0 +1,16 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  background: #12191b;
+  color: #e7e6d1;
+}
+
+body {
+  margin: 0;
+}
+
+#app {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+}
