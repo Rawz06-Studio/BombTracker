@@ -113,10 +113,12 @@ Les entrées brutes (clic gauche, clic droit, molette, clic milieu) sont traduit
 
 | Entrée | Action par défaut |
 | --- | --- |
-| Clic gauche | `advance` : progression + 1 (s'arrête au max, ou repasse à 0 : [?]) |
-| Clic droit | `retreat` : progression - 1 |
+| Clic gauche | `advance` : progression + 1 ; au max, revient à 0 |
+| Clic droit | `retreat` : progression - 1 ; à 0, passe au max |
 | Molette | `advance` / `retreat` (utile pour les compteurs) |
 | Clic milieu | `cycle_mark` : marque suivante |
+
+[A] La progression et les marques sont **cycliques** dans les deux sens : après le max on revient à 0, et avant 0 on passe au max. Pour un `counter`, le cycle se fait entre `min` et `max`.
 
 Un layout peut remplacer ces correspondances item par item.
 
@@ -145,6 +147,7 @@ Toute modification est une commande :
 | `SetItem(item, state)` | Fixe un état complet (utilisé par la synchro et le chargement). |
 | `AddHint(hint)` / `EditHint(id, hint)` / `RemoveHint(id)` | Gère les hints. |
 | `Reset` | Remet tout à l'état initial. |
+| `ChangeComposition(...)` | Ajoute, retire, masque un layout, modifie la disposition ou un setting. Partagée dans une room (§8). |
 
 Conséquences :
 
@@ -238,22 +241,22 @@ Le jeu déclare ses settings (`oot/keysanity: bool`, `oot/mq-dungeons: 0..12`…
 
 ---
 
-## 8. Room [P]
+## 8. Room
 
-Le domaine ne connaît d'une room que ce qui touche à l'état :
-
-- l'état partagé est un `TrackerState` complet, sur lequel tous les clients convergent ;
-- une room est liée à **une composition de jeux** (les mêmes jeux et les mêmes liens chez tous les participants), mais chacun peut afficher ses propres layouts et sa propre disposition ;
-- le reste (connexion, révisions, reprise après coupure) est dans l'adaptateur de synchro (06).
+- [A] **Tout est partagé, tout le monde voit la même chose** : l'état des items, les **hints**, et la **composition entière** (layouts, layouts masqués, disposition, liens, settings). Un changement de composition fait par un participant s'applique chez tous.
+- [P] Seule la **taille de la fenêtre** reste propre à chacun : la disposition est partagée en proportions, et chaque écran la met à son échelle.
+- [A] **Pas de limite de participants** : n'importe qui ayant le nom de la room peut la rejoindre et modifier l'état.
+- [P] Le reste (connexion, révisions, reprise après coupure, version du protocole) est dans l'adaptateur de synchro (06).
 
 ---
 
 ## 9. Questions ouvertes
 
-1. Clic gauche au maximum d'une progression : on reste au max, ou on revient à 0 ?
-2. Les hints sont-ils partagés dans une room comme les items ?
-3. Dans une room, chacun peut-il avoir ses propres layouts (proposé §8), ou tout le monde voit-il la même chose ?
-4. Faut-il gérer plusieurs **joueurs** dans une même room (restream à 2-4 coureurs) dès maintenant dans le modèle, même si l'interface vient plus tard ?
+1. ~~Clic au maximum~~ : cyclique dans les deux sens (§3.4).
+2. ~~Hints dans une room~~ : partagés (§8).
+3. ~~Layouts dans une room~~ : tout le monde voit la même chose, composition comprise (§8).
+4. ~~Participants~~ : aucune limite (§8).
+5. Plusieurs **coureurs** suivis dans une même room (restream à 2-4 coureurs, un état par coureur), ou une room = un seul état, et donc une room par coureur ?
 
 ---
 
