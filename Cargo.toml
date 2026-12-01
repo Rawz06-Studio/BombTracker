@@ -9,6 +9,7 @@ members = [
     "crates/wasm",
     "crates/server",
     "crates/cli",
+    "crates/desktop",
 ]
 
 [workspace.package]

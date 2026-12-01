@@ -17,7 +17,7 @@ Core ideas:
 - **Online rooms**: everyone in a room shares the same state, hints and layouts.
 - **One Rust engine compiled to WebAssembly**, running everywhere: in a Tauri desktop app (Windows, macOS, Linux), in the browser and in OBS. TypeScript only draws what the engine computes.
 
-**Status**: specification done, implementation not started. Next step: milestone M0.
+**Status**: specification done, milestone M0 (foundations) in progress. The commands to build, run and test are in [README.md](README.md#development); run the same checks as the CI before pushing.
 
 ## 2. Where everything is
 

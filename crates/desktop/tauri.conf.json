@@ -1,0 +1,45 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "RawZTracker",
+  "mainBinaryName": "rawztracker",
+  "identifier": "fr.rawz06.rawztracker",
+  "build": {
+    "beforeDevCommand": { "script": "pnpm dev", "cwd": "../.." },
+    "beforeBuildCommand": { "script": "pnpm build", "cwd": "../.." },
+    "devUrl": "http://localhost:5173",
+    "frontendDist": "../../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "RawZTracker",
+        "width": 900,
+        "height": 600,
+        "minWidth": 200,
+        "minHeight": 150
+      }
+    ]
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["app", "dmg", "nsis", "appimage", "deb"],
+    "publisher": "RawZ06-Studio",
+    "copyright": "© RawZ06-Studio",
+    "homepage": "https://rawz06.fr",
+    "category": "Utility",
+    "shortDescription": "Item tracker for randomizers",
+    "longDescription": "Item tracker for randomizers, starting with the Ocarina of Time Randomizer, built for players and restreams.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
+  }
+}

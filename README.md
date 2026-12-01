@@ -4,8 +4,8 @@ An item tracker for randomizers, starting with the
 [Ocarina of Time Randomizer](https://ootrandomizer.com/), built for players and
 restreams.
 
-> **Status: specification.** There is no code yet. The project is being
-> specified in [`docs/`](docs/), which is written in **French**.
+> **Status: early development** (milestone M0). The specification is in
+> [`docs/`](docs/), which is written in **French**.
 
 ## Goals
 
@@ -18,6 +18,28 @@ restreams.
 - One engine written in Rust and compiled to WebAssembly, running in the desktop
   app (Windows, macOS, Linux, with Tauri), in the browser and in OBS.
 - A layout store hosted on GitHub.
+
+## Development
+
+Prerequisites:
+
+- [rustup](https://rustup.rs): the toolchain pinned in `rust-toolchain.toml` installs itself.
+- Node.js 24 and [pnpm](https://pnpm.io).
+- The wasm-bindgen CLI, at the version of the `wasm-bindgen` crate in `Cargo.lock`:
+  `cargo install wasm-bindgen-cli --version <version> --locked`.
+- On Linux, the [Tauri system libraries](https://tauri.app/start/prerequisites/).
+
+| Command | What it does |
+| --- | --- |
+| `pnpm install` | Install the web tooling |
+| `pnpm dev` | Build the engine to WebAssembly and serve the web app on http://localhost:5173 |
+| `pnpm desktop` | Run the desktop app |
+| `pnpm build` | Build the web app into `dist/` |
+| `pnpm tauri build` | Build the desktop installers |
+| `pnpm check` | Format and lint the TypeScript |
+| `cargo fmt --all` | Format the Rust code |
+| `cargo clippy --workspace --all-targets -- -D warnings` | Lint the Rust code |
+| `cargo test --workspace` | Run the tests |
 
 ## Documentation
 
