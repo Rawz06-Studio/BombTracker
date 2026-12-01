@@ -6,9 +6,11 @@ use crate::files::PackFiles;
 use crate::game::{GameContext, load, read_game};
 use crate::layout::{LayoutContext, ReadState, read_layout, theme_of};
 use crate::manifest::{MANIFEST_FILE, Manifest, read_manifest};
+use crate::preset::{PresetContext, read_preset};
 use crate::theme::read_theme;
 use crate::yaml::Node;
 use std::collections::{BTreeMap, BTreeSet};
+use tracker_domain::composition::Preset;
 use tracker_domain::game::Game;
 use tracker_domain::id::{Identifier, ItemId, LayoutId, PackId};
 use tracker_domain::item::ItemDefinition;
@@ -30,6 +32,8 @@ pub struct LoadedPack {
     pub layouts: Vec<Layout>,
     /// The themes the layouts use, by name.
     pub themes: BTreeMap<Identifier, Theme>,
+    /// Ready-made compositions, in the order of `pack.yaml`.
+    pub presets: Vec<Preset>,
 }
 
 /// The result of reading a pack: the pack if it has no error, and every
@@ -119,6 +123,21 @@ fn read_everything(
         }
     }
 
+    let layout_names: BTreeSet<Identifier> = manifest.layouts.iter().cloned().collect();
+    let preset_context: PresetContext<'_> = PresetContext {
+        pack: &manifest.id,
+        layouts: &layout_names,
+    };
+    let mut presets: Vec<Preset> = Vec::new();
+    for name in &manifest.presets {
+        let path: String = format!("presets/{name}.yaml");
+        let Some(node) = load(&path, files, read_files, diagnostics) else {
+            continue;
+        };
+        let id: LayoutId = LayoutId::new(manifest.id.clone(), name.clone());
+        presets.extend(read_preset(id, &node, &preset_context, diagnostics));
+    }
+
     Some(LoadedPack {
         id: manifest.id,
         name: manifest.name,
@@ -129,6 +148,7 @@ fn read_everything(
         games,
         layouts,
         themes,
+        presets,
     })
 }
 
@@ -214,6 +234,7 @@ fn warn_about_unused_files(
 mod tests {
     use super::*;
     use crate::diagnostic::{Location, Position, Severity};
+    use tracker_domain::composition::Arrangement;
     use tracker_domain::layout::{Action, GridColumns, Resize};
 
     fn pack_files(extra: &[(&str, &str)]) -> PackFiles {
@@ -705,6 +726,58 @@ mod tests {
         let pack = read_pack(&pack_files(&[])).pack.unwrap();
 
         assert_eq!(pack.layouts[0].resize, Resize::Scale);
+    }
+
+    #[test]
+    fn presets_arrange_layouts_with_shares() {
+        let files = pack_files(&[
+            (
+                "pack.yaml",
+                "id: oot-test\nname: OoT Test\nversion: 1.0.0\ntracker: \"0.1\"\ngames: [oot]\nlayouts: [compact, keys, hints]\npresets: [keysanity]\n",
+            ),
+            (
+                "layouts/keys.yaml",
+                "name: Keys\ngame: oot\ncontent: [hookshot]\n",
+            ),
+            (
+                "layouts/hints.yaml",
+                "name: Hints\ngame: oot\ncontent: [bomb-bag]\n",
+            ),
+            (
+                "presets/keysanity.yaml",
+                "name: Keysanity\narrangement:\n  row:\n    - compact: 70%\n    - column: [keys, hints]\n",
+            ),
+        ]);
+
+        let report = read_pack(&files);
+
+        assert_eq!(messages(&report), Vec::<String>::new());
+        let preset = &report.pack.unwrap().presets[0];
+        assert_eq!(preset.name, "Keysanity");
+        let Some(Arrangement::Split(row)) = preset.composition.arrangement() else {
+            panic!("the preset is a row");
+        };
+        assert_eq!(row.parts[0].share, 70);
+        assert_eq!(row.parts[1].share, 30);
+        assert_eq!(preset.composition.layouts().len(), 3);
+    }
+
+    #[test]
+    fn a_preset_with_an_unknown_layout_is_reported() {
+        let files = pack_files(&[
+            (
+                "pack.yaml",
+                "id: oot-test\nname: OoT Test\nversion: 1.0.0\ntracker: \"0.1\"\ngames: [oot]\nlayouts: [compact]\npresets: [standard]\n",
+            ),
+            (
+                "presets/standard.yaml",
+                "name: Standard\nlayouts: [compcat]\n",
+            ),
+        ]);
+
+        let report = read_pack(&files);
+
+        assert!(messages(&report)[0].contains("did you mean `compact`?"));
     }
 
     #[test]

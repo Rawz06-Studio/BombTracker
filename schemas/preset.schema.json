@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "preset.schema.json",
+  "title": "RawZTracker preset (presets/<id>.yaml)",
+  "description": "A ready-made composition: layouts and how they share the window.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "name"
+  ],
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "layouts": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Layouts side by side, when there is no arrangement."
+    },
+    "arrangement": {
+      "$ref": "#/$defs/arrangement"
+    }
+  },
+  "$defs": {
+    "layout": {
+      "type": "string",
+      "description": "A layout of this pack, or pack/layout."
+    },
+    "split": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/arrangement"
+          },
+          {
+            "type": "object",
+            "minProperties": 1,
+            "maxProperties": 1,
+            "description": "A layout and its share, such as compact: 70%.",
+            "additionalProperties": {
+              "type": [
+                "string",
+                "integer"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "arrangement": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/layout"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "row"
+          ],
+          "properties": {
+            "row": {
+              "$ref": "#/$defs/split"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "column"
+          ],
+          "properties": {
+            "column": {
+              "$ref": "#/$defs/split"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

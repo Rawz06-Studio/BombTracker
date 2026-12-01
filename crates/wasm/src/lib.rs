@@ -1,17 +1,25 @@
 //! WebAssembly entry point exposed to the TypeScript renderer.
 //!
 //! Layer 4 of the Clean Architecture (docs/03-rules.md §2.3). The API stays
-//! small on purpose (docs/06-architecture.md §4.1): load a pack, read the
-//! view, send inputs. Every type crossing the boundary has generated
-//! TypeScript types.
+//! small on purpose (docs/06-architecture.md §4.1): load packs, read the view,
+//! send inputs, save and restore. Every type crossing the boundary has
+//! generated TypeScript types.
 
 pub mod dto;
+mod preset_file;
+mod save;
 
-use crate::dto::{DiagnosticView, InputEvent, LoadResult, PackFilesInput, ViewResult};
+use crate::dto::{
+    DiagnosticSeverity, DiagnosticView, EdgeName, InputEvent, KeyInput, LoadResult, PackFilesInput,
+    SessionSave, ShortcutName, ShortcutResult, ViewResult,
+};
+use tracker_application::library::{Library, ThemedLayout};
 use tracker_application::session::Session;
-use tracker_domain::id::{Identifier, ItemId};
+use tracker_application::shortcuts::{KeyPress, Shortcut, shortcut_for};
+use tracker_domain::composition::{Composition, Edge, Preset};
+use tracker_domain::game::Game;
+use tracker_domain::id::{Identifier, ItemId, LayoutId};
 use tracker_domain::layout::Action;
-use tracker_domain::layout::Layout;
 use tracker_domain::theme::Theme;
 use tracker_pack::diagnostic::{Diagnostic, Location, Severity};
 use tracker_pack::files::PackFiles;
@@ -31,157 +39,285 @@ pub fn engine_version() -> String {
 /// The engine, as the renderer sees it.
 #[wasm_bindgen]
 pub struct Engine {
+    /// The loaded packs, in the order they were loaded.
+    packs: Vec<LoadedPack>,
     session: Option<Session>,
+}
+
+fn js_error(error: impl std::fmt::Display) -> JsError {
+    JsError::new(&error.to_string())
 }
 
 #[wasm_bindgen]
 impl Engine {
     #[wasm_bindgen(constructor)]
     pub fn new() -> Engine {
-        Engine { session: None }
+        Engine {
+            packs: Vec::new(),
+            session: None,
+        }
     }
 
-    /// Reads a pack and opens its first layout. On errors, the session that
-    /// was open stays open.
+    /// Reads a pack and adds it to the loaded packs, replacing an earlier
+    /// version of it. On errors, the earlier version stays.
     #[wasm_bindgen(js_name = loadPack)]
     pub fn load_pack(&mut self, files: Ts<PackFilesInput>) -> Result<Ts<LoadResult>, JsError> {
-        let input: PackFilesInput = files
-            .to_rust()
-            .map_err(|error| JsError::new(&error.to_string()))?;
+        let input: PackFilesInput = files.to_rust().map_err(js_error)?;
         let read_files: PackFiles = pack_files(input);
         let report: PackReport = read_pack(&read_files);
-        let diagnostics: Vec<DiagnosticView> = report
+        let mut diagnostics: Vec<DiagnosticView> = report
             .diagnostics
             .iter()
             .map(|diagnostic| diagnostic_view(diagnostic, &read_files))
             .collect();
         let result: LoadResult = match report.pack {
-            Some(pack) => self.open(pack, diagnostics),
+            Some(pack) => {
+                let pack_name: String = pack.name.clone();
+                match self.add_pack(pack) {
+                    Ok(()) => LoadResult {
+                        ok: true,
+                        pack_name: Some(pack_name),
+                        diagnostics,
+                    },
+                    Err(message) => {
+                        diagnostics.push(error_view(message));
+                        LoadResult {
+                            ok: false,
+                            pack_name: Some(pack_name),
+                            diagnostics,
+                        }
+                    }
+                }
+            }
             None => LoadResult {
                 ok: false,
                 pack_name: None,
-                layout_name: None,
                 diagnostics,
             },
         };
-        result
-            .into_ts()
-            .map_err(|error| JsError::new(&error.to_string()))
+        result.into_ts().map_err(js_error)
     }
 
     /// The current view, or nothing while no pack is open.
     pub fn view(&self) -> Result<Ts<ViewResult>, JsError> {
-        let tree = self.session.as_ref().map(|session| {
-            build_view(
-                session.tracker(),
-                session.layout(),
-                session.theme(),
-                session.open_popup(),
-            )
-        });
-        ViewResult { tree }
-            .into_ts()
-            .map_err(|error| JsError::new(&error.to_string()))
+        let tree = self.session.as_ref().map(build_view);
+        ViewResult { tree }.into_ts().map_err(js_error)
     }
 
     /// Applies an input from the renderer.
     pub fn input(&mut self, event: Ts<InputEvent>) -> Result<(), JsError> {
-        let event: InputEvent = event
-            .to_rust()
-            .map_err(|error| JsError::new(&error.to_string()))?;
+        let event: InputEvent = event.to_rust().map_err(js_error)?;
         let Some(session) = self.session.as_mut() else {
             return Err(JsError::new("no pack is open"));
         };
-        match event {
-            InputEvent::Item { item, action } => {
-                let id: ItemId =
-                    ItemId::parse(&item).map_err(|error| JsError::new(&error.to_string()))?;
-                session
-                    .act(id, domain_action(action))
-                    .map_err(|error| JsError::new(&error.to_string()))
-            }
-            InputEvent::Note { note, text } => {
-                let note: Identifier =
-                    Identifier::parse(&note).map_err(|error| JsError::new(&error.to_string()))?;
-                session
-                    .write_note(note, text)
-                    .map_err(|error| JsError::new(&error.to_string()))
-            }
-            InputEvent::ClosePopup => {
-                session.close_popup();
-                Ok(())
-            }
-            InputEvent::Reset => session
-                .reset()
-                .map_err(|error| JsError::new(&error.to_string())),
+        apply_input(session, event)
+    }
+
+    /// The session as it should be saved.
+    #[wasm_bindgen(js_name = saveSession)]
+    pub fn save_session(&self) -> Result<Option<Ts<SessionSave>>, JsError> {
+        match &self.session {
+            Some(session) => save::save(session).into_ts().map(Some).map_err(js_error),
+            None => Ok(None),
         }
+    }
+
+    /// Puts a saved session back, once its packs are loaded. What no longer
+    /// exists in the packs is skipped.
+    #[wasm_bindgen(js_name = restoreSession)]
+    pub fn restore_session(&mut self, saved: Ts<SessionSave>) -> Result<(), JsError> {
+        let saved: SessionSave = saved.to_rust().map_err(js_error)?;
+        let Some(session) = self.session.as_mut() else {
+            return Err(JsError::new("no pack is open"));
+        };
+        if let Some(composition) = save::composition(&saved) {
+            session.use_composition(composition);
+        }
+        let states: save::SavedStates = save::states(&saved);
+        session.restore(states.items, states.notes);
+        Ok(())
+    }
+
+    /// The shortcut of a key (docs/07-interface.md §4).
+    pub fn shortcut(&self, key: Ts<KeyInput>) -> Result<Ts<ShortcutResult>, JsError> {
+        let key: KeyInput = key.to_rust().map_err(js_error)?;
+        let press: KeyPress = KeyPress {
+            key: key.key,
+            command: key.command,
+            shift: key.shift,
+            alt: key.alt,
+        };
+        let shortcut: Option<ShortcutName> = shortcut_for(&press).map(|found| match found {
+            Shortcut::Undo => ShortcutName::Undo,
+            Shortcut::Redo => ShortcutName::Redo,
+            Shortcut::ToggleArranging => ShortcutName::ToggleArranging,
+            Shortcut::Reset => ShortcutName::Reset,
+            Shortcut::Escape => ShortcutName::Escape,
+        });
+        ShortcutResult { shortcut }.into_ts().map_err(js_error)
+    }
+
+    /// The composition on screen as a preset file called `name`.
+    #[wasm_bindgen(js_name = presetFile)]
+    pub fn preset_file(&self, name: &str) -> Option<String> {
+        self.session
+            .as_ref()
+            .map(|session| preset_file::preset_yaml(name, session.composition()))
     }
 }
 
 impl Engine {
-    fn open(&mut self, pack: LoadedPack, mut diagnostics: Vec<DiagnosticView>) -> LoadResult {
-        let pack_name: String = pack.name.clone();
-        let Some(layout) = pack.layouts.first().cloned() else {
-            diagnostics.push(DiagnosticView {
-                severity: dto::DiagnosticSeverity::Error,
-                message: "this pack has no layout to show".to_string(),
-                location: "pack.yaml".to_string(),
-                full_text: "error: this pack has no layout to show\n  --> pack.yaml".to_string(),
-            });
-            return LoadResult {
-                ok: false,
-                pack_name: Some(pack_name),
-                layout_name: None,
-                diagnostics,
-            };
-        };
-        let layout_name: String = layout.name.clone();
-        match open_session(self.session.as_ref(), pack, layout) {
-            Ok(session) => {
-                self.session = Some(session);
-                LoadResult {
-                    ok: true,
-                    pack_name: Some(pack_name),
-                    layout_name: Some(layout_name),
-                    diagnostics,
-                }
-            }
-            Err(message) => {
-                diagnostics.push(DiagnosticView {
-                    severity: dto::DiagnosticSeverity::Error,
-                    full_text: format!("error: {message}\n  --> pack.yaml"),
-                    message,
-                    location: "pack.yaml".to_string(),
-                });
-                LoadResult {
-                    ok: false,
-                    pack_name: Some(pack_name),
-                    layout_name: None,
-                    diagnostics,
-                }
-            }
+    fn add_pack(&mut self, pack: LoadedPack) -> Result<(), String> {
+        let mut packs: Vec<LoadedPack> = self.packs.clone();
+        match packs.iter_mut().find(|loaded| loaded.id == pack.id) {
+            Some(loaded) => *loaded = pack.clone(),
+            None => packs.push(pack.clone()),
         }
+        let library: Library = library_of(&packs)?;
+        let session: Session = match &self.session {
+            Some(previous) => {
+                let mut reopened: Session =
+                    Session::reopen(previous, library).map_err(|error| error.to_string())?;
+                if reopened.composition().layouts().is_empty() {
+                    reopened.use_composition(start_composition(&pack));
+                }
+                reopened
+            }
+            None => Session::open(library, start_composition(&pack))
+                .map_err(|error| error.to_string())?,
+        };
+        self.packs = packs;
+        self.session = Some(session);
+        Ok(())
     }
 }
 
-fn open_session(
-    previous: Option<&Session>,
-    pack: LoadedPack,
-    layout: Layout,
-) -> Result<Session, String> {
-    let theme: Theme = match &layout.theme {
-        Some(name) => pack
-            .themes
-            .get(name)
-            .cloned()
-            .ok_or_else(|| format!("the theme `{name}` is not loaded"))?,
-        None => Theme::standard(),
-    };
-    let session = match previous {
-        Some(previous) => Session::reopen(previous, pack.games, layout, theme),
-        None => Session::open(pack.games, layout, theme),
-    };
-    session.map_err(|error| error.to_string())
+/// What is shown when a pack opens: its first preset, else its first layout.
+fn start_composition(pack: &LoadedPack) -> Composition {
+    if let Some(preset) = pack.presets.first() {
+        return preset.composition.clone();
+    }
+    let mut composition: Composition = Composition::empty();
+    if let Some(layout) = pack.layouts.first() {
+        composition.add(layout.id.clone());
+    }
+    composition
+}
+
+/// Every game, layout and preset of the loaded packs.
+fn library_of(packs: &[LoadedPack]) -> Result<Library, String> {
+    let mut games: Vec<Game> = Vec::new();
+    let mut layouts: Vec<ThemedLayout> = Vec::new();
+    let mut presets: Vec<Preset> = Vec::new();
+    for pack in packs {
+        for game in &pack.games {
+            if games.iter().any(|known| known.id == game.id) {
+                return Err(format!(
+                    "the game {} comes from two packs: only one pack may define it",
+                    game.id
+                ));
+            }
+            games.push(game.clone());
+        }
+        for layout in &pack.layouts {
+            let theme: Theme = match &layout.theme {
+                Some(name) => pack
+                    .themes
+                    .get(name)
+                    .cloned()
+                    .ok_or_else(|| format!("the theme `{name}` is not loaded"))?,
+                None => Theme::standard(),
+            };
+            layouts.push(ThemedLayout {
+                layout: layout.clone(),
+                theme,
+            });
+        }
+        presets.extend(pack.presets.iter().cloned());
+    }
+    Ok(Library::new(games, layouts, presets))
+}
+
+fn apply_input(session: &mut Session, event: InputEvent) -> Result<(), JsError> {
+    match event {
+        InputEvent::Item { item, action } => {
+            let id: ItemId = ItemId::parse(&item).map_err(js_error)?;
+            session.act(id, domain_action(action)).map_err(js_error)
+        }
+        InputEvent::Note { note, text } => {
+            let note: Identifier = Identifier::parse(&note).map_err(js_error)?;
+            session.write_note(note, text).map_err(js_error)
+        }
+        InputEvent::ClosePopup => {
+            session.close_popup();
+            Ok(())
+        }
+        InputEvent::Reset => session.reset().map_err(js_error),
+        InputEvent::Undo => {
+            session.undo();
+            Ok(())
+        }
+        InputEvent::Redo => {
+            session.redo();
+            Ok(())
+        }
+        InputEvent::StartArranging => {
+            session.start_arranging();
+            Ok(())
+        }
+        InputEvent::StopArranging => {
+            session.stop_arranging();
+            Ok(())
+        }
+        InputEvent::ShowLayout { layout } => {
+            let id: LayoutId = LayoutId::parse(&layout).map_err(js_error)?;
+            if session.composition().contains(&id) {
+                session.show_layout(&id);
+            } else {
+                session.add_layout(id);
+            }
+            Ok(())
+        }
+        InputEvent::HideLayout { layout } => {
+            session.hide_layout(&LayoutId::parse(&layout).map_err(js_error)?);
+            Ok(())
+        }
+        InputEvent::RemoveLayout { layout } => {
+            session.remove_layout(&LayoutId::parse(&layout).map_err(js_error)?);
+            Ok(())
+        }
+        InputEvent::MoveLayout {
+            layout,
+            target,
+            edge,
+        } => {
+            let layout: LayoutId = LayoutId::parse(&layout).map_err(js_error)?;
+            let target: LayoutId = LayoutId::parse(&target).map_err(js_error)?;
+            session.move_layout(&layout, &target, domain_edge(edge));
+            Ok(())
+        }
+        InputEvent::Resize { path, shares } => {
+            let indices: Vec<usize> = if path.is_empty() {
+                Vec::new()
+            } else {
+                path.split('.')
+                    .map(|part| part.parse::<usize>().map_err(js_error))
+                    .collect::<Result<Vec<usize>, JsError>>()?
+            };
+            session.resize(&indices, &shares);
+            Ok(())
+        }
+        InputEvent::UsePreset { preset } => {
+            let id: LayoutId = LayoutId::parse(&preset).map_err(js_error)?;
+            let composition: Composition = session
+                .library()
+                .preset(&id)
+                .map(|found| found.composition.clone())
+                .ok_or_else(|| JsError::new("unknown preset"))?;
+            session.use_composition(composition);
+            Ok(())
+        }
+    }
 }
 
 fn domain_action(action: ActionName) -> Action {
@@ -191,6 +327,15 @@ fn domain_action(action: ActionName) -> Action {
         ActionName::CycleMark => Action::CycleMark,
         ActionName::TogglePopup => Action::TogglePopup,
         ActionName::Nothing => Action::Nothing,
+    }
+}
+
+fn domain_edge(edge: EdgeName) -> Edge {
+    match edge {
+        EdgeName::Left => Edge::Left,
+        EdgeName::Right => Edge::Right,
+        EdgeName::Top => Edge::Top,
+        EdgeName::Bottom => Edge::Bottom,
     }
 }
 
@@ -205,10 +350,19 @@ fn pack_files(input: PackFilesInput) -> PackFiles {
     files
 }
 
+fn error_view(message: String) -> DiagnosticView {
+    DiagnosticView {
+        severity: DiagnosticSeverity::Error,
+        full_text: format!("error: {message}\n  --> pack.yaml"),
+        message,
+        location: "pack.yaml".to_string(),
+    }
+}
+
 fn diagnostic_view(diagnostic: &Diagnostic, files: &PackFiles) -> DiagnosticView {
-    let severity: dto::DiagnosticSeverity = match diagnostic.severity {
-        Severity::Error => dto::DiagnosticSeverity::Error,
-        Severity::Warning => dto::DiagnosticSeverity::Warning,
+    let severity: DiagnosticSeverity = match diagnostic.severity {
+        Severity::Error => DiagnosticSeverity::Error,
+        Severity::Warning => DiagnosticSeverity::Warning,
     };
     let location: String = match &diagnostic.location {
         Location::At(position) => position.to_string(),

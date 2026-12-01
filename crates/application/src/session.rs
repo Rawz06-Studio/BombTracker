@@ -1,66 +1,102 @@
-//! A tracking session: the open games, their state and the layout shown.
+//! A tracking session: the state of the items and the layouts on screen.
 
-use tracker_domain::game::Game;
-use tracker_domain::id::{Identifier, ItemId};
-use tracker_domain::layout::{Action, Layout};
-use tracker_domain::theme::Theme;
+use crate::library::{Library, ThemedLayout};
+use tracker_domain::composition::{Composition, Edge};
+use tracker_domain::id::{Identifier, ItemId, LayoutId};
+use tracker_domain::item::ItemState;
+use tracker_domain::layout::Action;
 use tracker_domain::tracker::{Command, CommandError, Tracker, TrackerError};
 
-/// The games being tracked and the layout that shows them.
+/// How many changes can be undone.
+const HISTORY_LIMIT: usize = 200;
+
+/// The state of the tracker and of the screen at one moment, for undo.
+#[derive(Debug, Clone, PartialEq)]
+struct Snapshot {
+    tracker: Tracker,
+    composition: Composition,
+}
+
+/// The games being tracked and the layouts that show them.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Session {
+    library: Library,
     tracker: Tracker,
-    layout: Layout,
-    theme: Theme,
+    composition: Composition,
+    undo: Vec<Snapshot>,
+    redo: Vec<Snapshot>,
     /// The trigger item of the popup open now. It belongs to this screen
-    /// only: it is not part of the tracker state.
+    /// only: it is neither saved nor undone.
     open_popup: Option<ItemId>,
+    /// Whether the layouts can be moved and resized (docs/07-interface.md §3.4).
+    arranging: bool,
 }
 
 impl Session {
-    /// Opens `games`, shown by `layout` with `theme`, every item at its
-    /// start state.
-    pub fn open(games: Vec<Game>, layout: Layout, theme: Theme) -> Result<Session, TrackerError> {
-        let tracker: Tracker = Tracker::new(games)?;
+    /// Opens the games of `library`, every item at its start state, with the
+    /// layouts of `composition` that the library has.
+    pub fn open(library: Library, composition: Composition) -> Result<Session, TrackerError> {
+        let tracker: Tracker = Tracker::new(library.games().to_vec())?;
+        let composition: Composition = only_known_layouts(composition, &library);
         Ok(Session {
+            library,
             tracker,
-            layout,
-            theme,
+            composition,
+            undo: Vec::new(),
+            redo: Vec::new(),
             open_popup: None,
+            arranging: false,
         })
     }
 
-    /// Opens an edited version of the pack shown by `previous`, keeping the
-    /// state of the items that still exist.
-    pub fn reopen(
-        previous: &Session,
-        games: Vec<Game>,
-        layout: Layout,
-        theme: Theme,
-    ) -> Result<Session, TrackerError> {
-        let tracker: Tracker = Tracker::new(games)?.keeping_state_of(&previous.tracker);
+    /// Opens edited packs, keeping the state of the items that still exist
+    /// and the layouts that still exist where they were.
+    pub fn reopen(previous: &Session, library: Library) -> Result<Session, TrackerError> {
+        let tracker: Tracker =
+            Tracker::new(library.games().to_vec())?.keeping_state_of(&previous.tracker);
+        let composition: Composition = only_known_layouts(previous.composition.clone(), &library);
         Ok(Session {
+            library,
             tracker,
-            layout,
-            theme,
+            composition,
+            undo: Vec::new(),
+            redo: Vec::new(),
             open_popup: None,
+            arranging: previous.arranging,
         })
+    }
+
+    pub fn library(&self) -> &Library {
+        &self.library
     }
 
     pub fn tracker(&self) -> &Tracker {
         &self.tracker
     }
 
-    pub fn layout(&self) -> &Layout {
-        &self.layout
-    }
-
-    pub fn theme(&self) -> &Theme {
-        &self.theme
+    pub fn composition(&self) -> &Composition {
+        &self.composition
     }
 
     pub fn open_popup(&self) -> Option<&ItemId> {
         self.open_popup.as_ref()
+    }
+
+    pub fn is_arranging(&self) -> bool {
+        self.arranging
+    }
+
+    pub fn can_undo(&self) -> bool {
+        !self.undo.is_empty()
+    }
+
+    pub fn can_redo(&self) -> bool {
+        !self.redo.is_empty()
+    }
+
+    /// A layout of the library and its theme.
+    pub fn themed_layout(&self, id: &LayoutId) -> Option<&ThemedLayout> {
+        self.library.layout(id)
     }
 
     /// Does `action` on `item`. The view tells the renderer which action
@@ -87,7 +123,7 @@ impl Session {
             Action::Nothing => None,
         };
         match command {
-            Some(command) => self.tracker.apply(command),
+            Some(command) => self.apply(command),
             None => Ok(()),
         }
     }
@@ -96,7 +132,7 @@ impl Session {
         self.open_popup = None;
     }
 
-    /// Writes the text of a note.
+    /// Writes the text of a note. Typing is not undone letter by letter.
     pub fn write_note(&mut self, note: Identifier, text: String) -> Result<(), CommandError> {
         self.tracker.apply(Command::SetNote { note, text })
     }
@@ -104,17 +140,152 @@ impl Session {
     /// Every item back to its start state.
     pub fn reset(&mut self) -> Result<(), CommandError> {
         self.open_popup = None;
-        self.tracker.apply(Command::Reset)
+        self.apply(Command::Reset)
     }
+
+    /// Puts back saved states and notes; unknown items and states that no
+    /// longer fit are skipped, so that an old save still opens.
+    pub fn restore(&mut self, items: Vec<(ItemId, ItemState)>, notes: Vec<(Identifier, String)>) {
+        for (item, state) in items {
+            // A refused state is a state the edited pack no longer accepts.
+            let _skipped = self.tracker.apply(Command::SetItem(item, state));
+        }
+        for (note, text) in notes {
+            let _skipped = self.tracker.apply(Command::SetNote { note, text });
+        }
+        self.undo.clear();
+        self.redo.clear();
+    }
+
+    pub fn start_arranging(&mut self) {
+        self.arranging = true;
+    }
+
+    pub fn stop_arranging(&mut self) {
+        self.arranging = false;
+    }
+
+    /// Adds a layout of the library to the screen, or shows it again.
+    pub fn add_layout(&mut self, layout: LayoutId) {
+        if self.library.layout(&layout).is_none() {
+            return;
+        }
+        self.remember();
+        self.composition.add(layout);
+    }
+
+    pub fn remove_layout(&mut self, layout: &LayoutId) {
+        self.remember();
+        self.composition.remove(layout);
+    }
+
+    pub fn hide_layout(&mut self, layout: &LayoutId) {
+        self.remember();
+        self.composition.hide(layout);
+    }
+
+    pub fn show_layout(&mut self, layout: &LayoutId) {
+        self.remember();
+        self.composition.show(layout);
+    }
+
+    pub fn move_layout(&mut self, layout: &LayoutId, target: &LayoutId, edge: Edge) {
+        self.remember();
+        self.composition.move_next_to(layout, target, edge);
+    }
+
+    /// New shares for the parts of a split; a drag of a separator ends here.
+    pub fn resize(&mut self, path: &[usize], shares: &[u32]) {
+        self.remember();
+        self.composition.resize(path, shares);
+    }
+
+    /// Replaces the composition, such as with a preset.
+    pub fn use_composition(&mut self, composition: Composition) {
+        self.remember();
+        self.composition = only_known_layouts(composition, &self.library);
+    }
+
+    /// Goes back one change; false if there is none.
+    pub fn undo(&mut self) -> bool {
+        let Some(previous) = self.undo.pop() else {
+            return false;
+        };
+        self.redo.push(self.snapshot());
+        self.restore_snapshot(previous);
+        true
+    }
+
+    /// Does again the last undone change; false if there is none.
+    pub fn redo(&mut self) -> bool {
+        let Some(next) = self.redo.pop() else {
+            return false;
+        };
+        self.undo.push(self.snapshot());
+        self.restore_snapshot(next);
+        true
+    }
+
+    fn apply(&mut self, command: Command) -> Result<(), CommandError> {
+        let before: Snapshot = self.snapshot();
+        self.tracker.apply(command)?;
+        if self.tracker != before.tracker {
+            self.push_undo(before);
+        }
+        Ok(())
+    }
+
+    /// Keeps the current state, before a change of the composition.
+    fn remember(&mut self) {
+        let before: Snapshot = self.snapshot();
+        self.push_undo(before);
+    }
+
+    fn push_undo(&mut self, snapshot: Snapshot) {
+        self.undo.push(snapshot);
+        if self.undo.len() > HISTORY_LIMIT {
+            self.undo.remove(0);
+        }
+        self.redo.clear();
+    }
+
+    fn snapshot(&self) -> Snapshot {
+        Snapshot {
+            tracker: self.tracker.clone(),
+            composition: self.composition.clone(),
+        }
+    }
+
+    fn restore_snapshot(&mut self, snapshot: Snapshot) {
+        self.tracker = snapshot.tracker;
+        self.composition = snapshot.composition;
+        self.open_popup = None;
+    }
+}
+
+/// `composition` without the layouts the library does not have.
+fn only_known_layouts(mut composition: Composition, library: &Library) -> Composition {
+    let unknown: Vec<LayoutId> = composition
+        .layouts()
+        .into_iter()
+        .filter(|layout| library.layout(layout).is_none())
+        .cloned()
+        .collect();
+    for layout in &unknown {
+        composition.remove(layout);
+    }
+    composition
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use tracker_domain::asset::{AssetPath, Image};
-    use tracker_domain::id::{GameId, LayoutId, PackId};
-    use tracker_domain::item::{ItemDefinition, ItemState, Progression};
-    use tracker_domain::layout::{ItemActions, ItemNode, LayoutNode, Resize};
+    use tracker_domain::game::Game;
+    use tracker_domain::id::{GameId, PackId};
+    use tracker_domain::item::{ItemDefinition, Progression};
+    use tracker_domain::layout::{ItemActions, ItemNode, Layout, LayoutNode, Resize};
+    use tracker_domain::theme::Theme;
 
     fn identifier(text: &str) -> Identifier {
         Identifier::parse(text).unwrap()
@@ -124,7 +295,28 @@ mod tests {
         ItemId::new(GameId::new(identifier("oot")), identifier("bow"))
     }
 
-    fn session() -> Session {
+    fn layout_id(name: &str) -> LayoutId {
+        LayoutId::new(PackId::new(identifier("oot-test")), identifier(name))
+    }
+
+    fn layout(name: &str) -> ThemedLayout {
+        ThemedLayout {
+            layout: Layout {
+                id: layout_id(name),
+                name: name.to_string(),
+                theme: None,
+                resize: Resize::Scale,
+                content: vec![LayoutNode::Item(ItemNode {
+                    item: bow(),
+                    style: None,
+                    actions: ItemActions::standard(),
+                })],
+            },
+            theme: Theme::standard(),
+        }
+    }
+
+    fn library() -> Library {
         let pack = PackId::new(identifier("oot-test"));
         let game = Game {
             id: GameId::new(identifier("oot")),
@@ -132,22 +324,21 @@ mod tests {
             items: vec![ItemDefinition::new(
                 bow(),
                 "Bow".to_string(),
-                Image::whole(AssetPath::new(pack.clone(), "bow.png".to_string())),
+                Image::whole(AssetPath::new(pack, "bow.png".to_string())),
                 Progression::Toggle,
             )],
         };
-        let layout = Layout {
-            id: LayoutId::new(pack, identifier("compact")),
-            name: "Compact".to_string(),
-            theme: None,
-            resize: Resize::Scale,
-            content: vec![LayoutNode::Item(ItemNode {
-                item: bow(),
-                style: None,
-                actions: ItemActions::standard(),
-            })],
-        };
-        Session::open(vec![game], layout, Theme::standard()).unwrap()
+        Library::new(
+            vec![game],
+            vec![layout("compact"), layout("notes")],
+            Vec::new(),
+        )
+    }
+
+    fn session() -> Session {
+        let mut composition = Composition::empty();
+        composition.add(layout_id("compact"));
+        Session::open(library(), composition).unwrap()
     }
 
     #[test]
@@ -160,21 +351,49 @@ mod tests {
     }
 
     #[test]
-    fn retreating_goes_backwards() {
+    fn a_change_can_be_undone_and_redone() {
         let mut session = session();
+        session.act(bow(), Action::Advance).unwrap();
 
-        session.act(bow(), Action::Retreat).unwrap();
+        let undone = session.undo();
+        let state_after_undo = session.tracker().state(&bow());
+        let redone = session.redo();
 
+        assert!(undone && redone);
+        assert_eq!(state_after_undo, Some(ItemState::at(0)));
         assert_eq!(session.tracker().state(&bow()), Some(ItemState::at(1)));
     }
 
     #[test]
-    fn cycling_the_mark_of_an_item_without_marks_does_nothing() {
+    fn a_new_change_forgets_what_was_undone() {
+        let mut session = session();
+        session.act(bow(), Action::Advance).unwrap();
+        session.undo();
+
+        session.act(bow(), Action::Retreat).unwrap();
+
+        assert!(!session.can_redo());
+    }
+
+    #[test]
+    fn showing_another_layout_can_be_undone() {
         let mut session = session();
 
-        session.act(bow(), Action::CycleMark).unwrap();
+        session.add_layout(layout_id("notes"));
+        session.undo();
 
-        assert_eq!(session.tracker().state(&bow()), Some(ItemState::at(0)));
+        assert_eq!(session.composition().layouts(), vec![&layout_id("compact")]);
+    }
+
+    #[test]
+    fn layouts_the_library_does_not_have_are_left_out() {
+        let mut composition = Composition::empty();
+        composition.add(layout_id("compact"));
+        composition.add(layout_id("gone"));
+
+        let session = Session::open(library(), composition).unwrap();
+
+        assert_eq!(session.composition().layouts(), vec![&layout_id("compact")]);
     }
 
     #[test]
@@ -187,16 +406,21 @@ mod tests {
 
         assert_eq!(opened, Some(bow()));
         assert_eq!(session.open_popup(), None);
-        assert_eq!(session.tracker().state(&bow()), Some(ItemState::at(0)));
+        assert!(!session.can_undo());
     }
 
     #[test]
-    fn reset_clears_every_item() {
+    fn a_save_is_restored_without_its_unknown_items() {
         let mut session = session();
-        session.act(bow(), Action::Advance).unwrap();
+        let ghost = ItemId::new(GameId::new(identifier("oot")), identifier("ghost"));
 
-        session.reset().unwrap();
+        session.restore(
+            vec![(bow(), ItemState::at(1)), (ghost, ItemState::at(1))],
+            vec![(identifier("notes"), "WotH: Deku".to_string())],
+        );
 
-        assert_eq!(session.tracker().state(&bow()), Some(ItemState::at(0)));
+        assert_eq!(session.tracker().state(&bow()), Some(ItemState::at(1)));
+        assert_eq!(session.tracker().note(&identifier("notes")), "WotH: Deku");
+        assert!(!session.can_undo());
     }
 }

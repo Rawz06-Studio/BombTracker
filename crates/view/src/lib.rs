@@ -7,11 +7,13 @@
 pub mod tree;
 
 use crate::tree::{
-    ActionName, ActionsView, AssetRef, FontFace, ItemView, Region, TextLook, ViewKind, ViewNode,
-    ViewTree,
+    ActionName, ActionsView, AssetRef, FontFace, ItemView, LayoutEntry, PresetEntry, Region,
+    SplitDirection, TextLook, ViewKind, ViewNode, ViewTree,
 };
+use tracker_application::session::Session;
 use tracker_domain::asset::{AssetPath, Image};
-use tracker_domain::id::{Identifier, ItemId};
+use tracker_domain::composition::{Arrangement, Direction};
+use tracker_domain::id::{Identifier, ItemId, LayoutId};
 use tracker_domain::item::{ItemDefinition, ItemState, Progression};
 use tracker_domain::layout::{
     Action, GridColumns, ImageNode, ItemActions, ItemNode, Layout, LayoutNode, LinkLabel, LinkNode,
@@ -65,38 +67,156 @@ fn actions_view(actions: &ItemActions) -> ActionsView {
 }
 
 /// The view of `layout` for the current state of `tracker`.
+/// The view of the whole session: its zones and the layouts in them.
+pub fn build_view(session: &Session) -> ViewTree {
+    let composition = session.composition();
+    let mut fonts: Vec<FontFace> = Vec::new();
+    let root: ViewNode = match composition.visible_arrangement() {
+        Some(arrangement) => arrangement_node(session, &arrangement, &mut Vec::new(), &mut fonts),
+        None => ViewNode {
+            key: "empty".to_string(),
+            kind: ViewKind::Empty {
+                message: "No layout on screen: open one from the Layouts menu.".to_string(),
+            },
+            children: Vec::new(),
+        },
+    };
+    let background: String = composition
+        .layouts()
+        .first()
+        .and_then(|layout| session.themed_layout(layout))
+        .map_or_else(
+            || Theme::standard().background.as_str().to_string(),
+            |themed| themed.theme.background.as_str().to_string(),
+        );
+    let layouts: Vec<LayoutEntry> = session
+        .library()
+        .layouts()
+        .iter()
+        .map(|themed| LayoutEntry {
+            id: themed.layout.id.to_string(),
+            name: themed.layout.name.clone(),
+            in_composition: composition.contains(&themed.layout.id),
+            hidden: composition.is_hidden(&themed.layout.id),
+        })
+        .collect();
+    ViewTree {
+        root,
+        background,
+        fonts,
+        arranging: session.is_arranging(),
+        can_undo: session.can_undo(),
+        can_redo: session.can_redo(),
+        layouts,
+        presets: session
+            .library()
+            .presets()
+            .iter()
+            .map(|preset| PresetEntry {
+                id: preset.id.to_string(),
+                name: preset.name.clone(),
+            })
+            .collect(),
+    }
+}
+
+fn arrangement_node(
+    session: &Session,
+    arrangement: &Arrangement,
+    path: &mut Vec<usize>,
+    fonts: &mut Vec<FontFace>,
+) -> ViewNode {
+    let path_text: String = path
+        .iter()
+        .map(usize::to_string)
+        .collect::<Vec<String>>()
+        .join(".");
+    match arrangement {
+        Arrangement::Pane(layout) => pane_node(session, layout, fonts),
+        Arrangement::Split(split) => {
+            let mut children: Vec<ViewNode> = Vec::new();
+            for (index, part) in split.parts.iter().enumerate() {
+                path.push(index);
+                children.push(arrangement_node(session, &part.arrangement, path, fonts));
+                path.pop();
+            }
+            ViewNode {
+                key: format!("split:{path_text}"),
+                kind: ViewKind::Split {
+                    direction: match split.direction {
+                        Direction::Row => SplitDirection::Row,
+                        Direction::Column => SplitDirection::Column,
+                    },
+                    shares: split.parts.iter().map(|part| part.share).collect(),
+                    path: path_text,
+                },
+                children,
+            }
+        }
+    }
+}
+
+fn pane_node(session: &Session, layout_id: &LayoutId, fonts: &mut Vec<FontFace>) -> ViewNode {
+    let key: String = format!("pane:{layout_id}");
+    let Some(themed) = session.themed_layout(layout_id) else {
+        return ViewNode {
+            key,
+            kind: ViewKind::Empty {
+                message: format!("The layout {layout_id} is not loaded."),
+            },
+            children: Vec::new(),
+        };
+    };
+    let theme: &Theme = &themed.theme;
+    if let Some(file) = &theme.font.file {
+        let face: FontFace = FontFace {
+            family: font_family(file),
+            file: asset_ref(file),
+        };
+        if !fonts.contains(&face) {
+            fonts.push(face);
+        }
+    }
+    let content: ViewNode = build_layout(
+        session.tracker(),
+        &themed.layout,
+        theme,
+        session.open_popup(),
+        &key,
+    );
+    ViewNode {
+        key,
+        kind: ViewKind::Pane {
+            layout: layout_id.to_string(),
+            name: themed.layout.name.clone(),
+            background: theme.background.as_str().to_string(),
+            pixelated: theme.rendering == Rendering::Pixelated,
+            scale_to_fit: themed.layout.resize == Resize::Scale,
+        },
+        children: vec![content],
+    }
+}
+
+/// The content of one layout, its keys starting with `key_prefix`.
 /// `open_popup` is the trigger item of the popup open now, if any.
-pub fn build_view(
+pub fn build_layout(
     tracker: &Tracker,
     layout: &Layout,
     theme: &Theme,
     open_popup: Option<&ItemId>,
-) -> ViewTree {
+    key_prefix: &str,
+) -> ViewNode {
     let builder: Builder<'_> = Builder {
         tracker,
         theme,
         open_popup,
     };
-    let children: Vec<ViewNode> = builder.children(&layout.content, "layout");
-    let fonts: Vec<FontFace> = theme
-        .font
-        .file
-        .iter()
-        .map(|file| FontFace {
-            family: font_family(file),
-            file: asset_ref(file),
-        })
-        .collect();
-    ViewTree {
-        root: ViewNode {
-            key: "layout".to_string(),
-            kind: ViewKind::Column { gap: theme.gap },
-            children,
-        },
-        background: theme.background.as_str().to_string(),
-        pixelated: theme.rendering == Rendering::Pixelated,
-        scale_to_window: layout.resize == Resize::Scale,
-        fonts,
+    let key: String = format!("{key_prefix}/layout");
+    let children: Vec<ViewNode> = builder.children(&layout.content, &key);
+    ViewNode {
+        key,
+        kind: ViewKind::Column { gap: theme.gap },
+        children,
     }
 }
 
@@ -303,7 +423,9 @@ impl Builder<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tracker_application::library::{Library, ThemedLayout};
     use tracker_domain::asset::AssetPath;
+    use tracker_domain::composition::Composition;
     use tracker_domain::game::Game;
     use tracker_domain::id::{GameId, ItemId, LayoutId, PackId};
     use tracker_domain::item::{Counter, Step, Steps};
@@ -393,8 +515,8 @@ mod tests {
         }
     }
 
-    fn items(tree: &ViewTree) -> Vec<ItemView> {
-        tree.root.children[0]
+    fn items(tree: &ViewNode) -> Vec<ItemView> {
+        tree.children[0]
             .children
             .iter()
             .filter_map(|node| match &node.kind {
@@ -407,14 +529,17 @@ mod tests {
                 | ViewKind::Image { .. }
                 | ViewKind::Link { .. }
                 | ViewKind::Note { .. }
-                | ViewKind::Popup { .. } => None,
+                | ViewKind::Popup { .. }
+                | ViewKind::Split { .. }
+                | ViewKind::Pane { .. }
+                | ViewKind::Empty { .. } => None,
             })
             .collect()
     }
 
     #[test]
     fn missing_items_are_dimmed_and_gray() {
-        let tree = build_view(&tracker(), &layout(), &Theme::standard(), None);
+        let tree = build_layout(&tracker(), &layout(), &Theme::standard(), None, "pane");
 
         let bow = &items(&tree)[0];
 
@@ -427,7 +552,7 @@ mod tests {
         let mut tracker = tracker();
         tracker.apply(Command::Advance(item_id("bow"))).unwrap();
 
-        let tree = build_view(&tracker, &layout(), &Theme::standard(), None);
+        let tree = build_layout(&tracker, &layout(), &Theme::standard(), None, "pane");
 
         let bow = &items(&tree)[0];
         assert_eq!(bow.opacity, 1.0);
@@ -441,7 +566,7 @@ mod tests {
             .apply(Command::Retreat(item_id("bomb-bag")))
             .unwrap();
 
-        let tree = build_view(&tracker, &layout(), &Theme::standard(), None);
+        let tree = build_layout(&tracker, &layout(), &Theme::standard(), None, "pane");
 
         let bomb_bag = &items(&tree)[1];
         assert_eq!(bomb_bag.text.as_deref(), Some("40"));
@@ -453,7 +578,7 @@ mod tests {
 
     #[test]
     fn a_missing_steps_item_shows_its_first_step_without_text() {
-        let tree = build_view(&tracker(), &layout(), &Theme::standard(), None);
+        let tree = build_layout(&tracker(), &layout(), &Theme::standard(), None, "pane");
 
         let bomb_bag = &items(&tree)[1];
 
@@ -467,7 +592,7 @@ mod tests {
             .apply(Command::Advance(item_id("gold-skulltula")))
             .unwrap();
 
-        let tree = build_view(&tracker, &layout(), &Theme::standard(), None);
+        let tree = build_layout(&tracker, &layout(), &Theme::standard(), None, "pane");
 
         assert_eq!(items(&tree)[2].text.as_deref(), Some("1"));
     }
@@ -491,9 +616,9 @@ mod tests {
             actions: ItemActions::standard(),
         })];
 
-        let tree = build_view(&tracker(), &layout, &theme, None);
+        let tree = build_layout(&tracker(), &layout, &theme, None, "pane");
 
-        let ViewKind::Item(bow) = &tree.root.children[0].kind else {
+        let ViewKind::Item(bow) = &tree.children[0].kind else {
             panic!("expected an item");
         };
         assert_eq!(bow.size, 48);
@@ -511,28 +636,65 @@ mod tests {
             Box::new(item_node("bomb-bag")),
         )];
 
-        let hidden = build_view(&tracker, &layout, &Theme::standard(), None);
+        let hidden = build_layout(&tracker, &layout, &Theme::standard(), None, "pane");
         tracker.apply(Command::Advance(item_id("bow"))).unwrap();
-        let shown = build_view(&tracker, &layout, &Theme::standard(), None);
+        let shown = build_layout(&tracker, &layout, &Theme::standard(), None, "pane");
 
-        assert!(hidden.root.children.is_empty());
-        assert_eq!(shown.root.children.len(), 1);
+        assert!(hidden.children.is_empty());
+        assert_eq!(shown.children.len(), 1);
+    }
+
+    #[test]
+    fn a_session_with_two_layouts_shows_two_panes_in_a_split() {
+        let themed = |name: &str| ThemedLayout {
+            layout: Layout {
+                id: LayoutId::new(pack(), identifier(name)),
+                ..layout()
+            },
+            theme: Theme::standard(),
+        };
+        let library = Library::new(
+            vec![Game {
+                id: GameId::new(identifier("oot")),
+                name: "Ocarina of Time".to_string(),
+                items: Vec::new(),
+            }],
+            vec![themed("compact"), themed("notes")],
+            Vec::new(),
+        );
+        let mut composition = Composition::empty();
+        composition.add(LayoutId::new(pack(), identifier("compact")));
+        composition.add(LayoutId::new(pack(), identifier("notes")));
+        let session = Session::open(library, composition).unwrap();
+
+        let tree = build_view(&session);
+
+        let ViewKind::Split {
+            direction, shares, ..
+        } = &tree.root.kind
+        else {
+            panic!("two layouts make a split");
+        };
+        assert_eq!(*direction, SplitDirection::Row);
+        assert_eq!(shares.len(), 2);
+        assert!(matches!(tree.root.children[1].kind, ViewKind::Pane { .. }));
+        assert_eq!(tree.layouts.len(), 2);
     }
 
     #[test]
     fn keys_follow_the_position_in_the_layout() {
-        let tree = build_view(&tracker(), &layout(), &Theme::standard(), None);
+        let tree = build_layout(&tracker(), &layout(), &Theme::standard(), None, "pane");
 
-        let row = &tree.root.children[0];
+        let row = &tree.children[0];
 
-        assert_eq!(row.key, "layout.0");
-        assert_eq!(row.children[1].key, "layout.0.1");
+        assert_eq!(row.key, "pane/layout.0");
+        assert_eq!(row.children[1].key, "pane/layout.0.1");
         assert_eq!(row.kind, ViewKind::Row { gap: 8 });
     }
 
     #[test]
     fn item_views_carry_the_item_id_for_inputs() {
-        let tree = build_view(&tracker(), &layout(), &Theme::standard(), None);
+        let tree = build_layout(&tracker(), &layout(), &Theme::standard(), None, "pane");
 
         assert_eq!(items(&tree)[0].item, "oot/bow");
     }

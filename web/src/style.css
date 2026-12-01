@@ -9,31 +9,212 @@
 
 body {
   margin: 0;
-  padding: 8px;
   user-select: none;
 }
 
 html,
 body {
   height: 100%;
-  box-sizing: border-box;
   overflow: hidden;
 }
 
+/* The zones fill the window. */
 #tracker {
-  display: inline-block;
+  position: fixed;
+  inset: 0;
+  display: flex;
 }
 
-/* resize: scale — the root is scaled from its top left corner. */
 #tracker > * {
+  flex: 1 1 0;
+}
+
+.node-split {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+.split-row {
+  flex-direction: row;
+}
+
+.split-column {
+  flex-direction: column;
+}
+
+.node-pane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.pane-body {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  padding: 8px;
+  overflow: hidden;
+}
+
+/* resize: scale — the layout is scaled from its top left corner. */
+.pane-body[data-scale="true"] > * {
+  width: max-content;
   transform-origin: 0 0;
 }
 
 /* resize: reflow — the layout takes the width and grids fill it. */
-#tracker.reflow {
-  display: block;
-  height: 100%;
+.pane-body[data-scale="false"] {
   overflow: auto;
+}
+
+.pane-body[data-scale="false"] > .node-column {
+  align-items: stretch;
+}
+
+.pane-header {
+  display: none;
+}
+
+.node-empty {
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  color: #b9c7c4;
+  font-size: 14px;
+}
+
+/* Arranging: zones are outlined, named and separated by draggable gaps. */
+#tracker.arranging .node-split {
+  gap: 6px;
+  background: rgb(255 255 255 / 12%);
+}
+
+#tracker.arranging .split-row {
+  cursor: col-resize;
+}
+
+#tracker.arranging .split-column {
+  cursor: row-resize;
+}
+
+#tracker.arranging .node-pane {
+  cursor: default;
+  outline: 1px dashed rgb(255 255 255 / 45%);
+  outline-offset: -1px;
+}
+
+#tracker.arranging .pane-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  background: rgb(0 0 0 / 55%);
+  color: #f0e6c8;
+  font-size: 12px;
+}
+
+.pane-handle {
+  flex: 1;
+  cursor: grab;
+}
+
+.pane-hide {
+  padding: 1px 8px;
+  font-size: 11px;
+}
+
+.node-pane.drop-left {
+  box-shadow: inset 6px 0 0 #e7bf40;
+}
+
+.node-pane.drop-right {
+  box-shadow: inset -6px 0 0 #e7bf40;
+}
+
+.node-pane.drop-top {
+  box-shadow: inset 0 6px 0 #e7bf40;
+}
+
+.node-pane.drop-bottom {
+  box-shadow: inset 0 -6px 0 #e7bf40;
+}
+
+/* The toolbar slides in from the top, above the layouts. */
+#toolbar {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 50;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: flex-start;
+  padding: 6px 8px;
+  background: rgb(16 22 24 / 96%);
+  border-bottom: 1px solid rgb(255 255 255 / 12%);
+  transform: translateY(-100%);
+  transition: transform 120ms ease-out;
+}
+
+#toolbar.visible {
+  transform: translateY(0);
+}
+
+#toolbar button,
+#toolbar summary {
+  padding: 4px 10px;
+  border: 1px solid rgb(255 255 255 / 20%);
+  border-radius: 4px;
+  background: rgb(255 255 255 / 6%);
+  color: #e7e6d1;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+#toolbar button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+#toolbar button.pressed {
+  border-color: #e7bf40;
+  color: #e7bf40;
+}
+
+.toolbar-menu {
+  position: relative;
+}
+
+.toolbar-menu summary {
+  list-style: none;
+}
+
+.toolbar-menu-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 180px;
+  padding: 6px;
+  border: 1px solid rgb(255 255 255 / 20%);
+  border-radius: 6px;
+  background: #162022;
+  font-size: 12px;
+}
+
+.toolbar-menu-list label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  white-space: nowrap;
 }
 
 .node-row {
@@ -199,8 +380,4 @@ body {
 .diagnostics-note {
   margin: 0 0 6px;
   font-style: italic;
-}
-
-#tracker.reflow > .node-column {
-  align-items: stretch;
 }

@@ -8,15 +8,49 @@ use tsify::Tsify;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Tsify)]
 #[serde(rename_all = "camelCase")]
 pub struct ViewTree {
+    /// The zones of the window: splits of panes, each pane showing a layout.
     pub root: ViewNode,
+    /// The background of the window, the one of the first layout.
     pub background: String,
-    /// Sharp pixels for every image, for pixel art.
-    pub pixelated: bool,
-    /// Scale the whole layout to fill the window (`resize: scale`); otherwise
-    /// it keeps its size and automatic grids fill the width.
-    pub scale_to_window: bool,
     /// The pack fonts the tree uses, to load before drawing.
     pub fonts: Vec<FontFace>,
+    /// Whether layouts can be moved, resized and hidden right now.
+    pub arranging: bool,
+    pub can_undo: bool,
+    pub can_redo: bool,
+    /// Every layout of the loaded packs, for the Layouts menu.
+    pub layouts: Vec<LayoutEntry>,
+    /// The presets of the loaded packs, for the Presets menu.
+    pub presets: Vec<PresetEntry>,
+}
+
+/// A ready-made composition the player can switch to.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct PresetEntry {
+    /// `pack/preset`, sent back with inputs.
+    pub id: String,
+    pub name: String,
+}
+
+/// A layout the player can show, hide, add or remove.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct LayoutEntry {
+    /// `pack/layout`, sent back with inputs.
+    pub id: String,
+    pub name: String,
+    /// In the composition, shown or hidden.
+    pub in_composition: bool,
+    pub hidden: bool,
+}
+
+/// The direction of a split of the window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub enum SplitDirection {
+    Row,
+    Column,
 }
 
 /// A font file of a pack and the family name the tree refers to it by.
@@ -93,6 +127,28 @@ pub enum ViewKind {
         text: String,
         lines: u32,
         look: TextLook,
+    },
+    /// Zones of the window side by side or one under the other; `shares`
+    /// gives each child its part of the space. `path` identifies the split
+    /// when a separator is dragged.
+    Split {
+        direction: SplitDirection,
+        shares: Vec<u32>,
+        path: String,
+    },
+    /// A zone showing one layout; its only child is the layout's content.
+    Pane {
+        layout: String,
+        name: String,
+        background: String,
+        pixelated: bool,
+        /// Scale the layout to fill the zone (`resize: scale`); otherwise it
+        /// keeps its size and automatic grids fill the width.
+        scale_to_fit: bool,
+    },
+    /// Nothing to show, with the reason.
+    Empty {
+        message: String,
     },
     /// Its first child is the trigger item; while open, a second child is
     /// a column with the content.

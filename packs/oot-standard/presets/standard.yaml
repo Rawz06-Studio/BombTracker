@@ -1,0 +1,6 @@
+# yaml-language-server: $schema=../../../schemas/preset.schema.json
+name: Standard
+arrangement:
+  row:
+    - compact: 65%
+    - notes

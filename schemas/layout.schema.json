@@ -4,38 +4,102 @@
   "title": "RawZTracker layout or fragment (layouts/<id>.yaml)",
   "type": "object",
   "additionalProperties": false,
-  "required": ["content"],
+  "required": [
+    "content"
+  ],
   "properties": {
-    "name": { "type": "string", "description": "Name shown to players (layouts only)." },
-    "game": { "$ref": "#/$defs/identifier", "description": "Game of the item names written without a game/ prefix." },
-    "theme": { "$ref": "#/$defs/identifier", "description": "A file of themes/, without .yaml." },
-    "fragment": { "const": true, "description": "This file is a fragment: it is only used with `include:`." },
-    "content": { "$ref": "#/$defs/nodes" }
+    "name": {
+      "type": "string",
+      "description": "Name shown to players (layouts only)."
+    },
+    "game": {
+      "$ref": "#/$defs/identifier",
+      "description": "Game of the item names written without a game/ prefix."
+    },
+    "theme": {
+      "$ref": "#/$defs/identifier",
+      "description": "A file of themes/, without .yaml."
+    },
+    "fragment": {
+      "const": true,
+      "description": "This file is a fragment: it is only used with `include:`."
+    },
+    "content": {
+      "$ref": "#/$defs/nodes"
+    },
+    "resize": {
+      "enum": [
+        "scale",
+        "reflow"
+      ],
+      "description": "scale (default): the layout grows with the window. reflow: items keep their size and automatic grids fill the width."
+    }
   },
   "$defs": {
-    "identifier": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
-    "nodes": { "type": "array", "items": { "$ref": "#/$defs/node" } },
-    "itemReference": { "type": "string", "description": "An item: hookshot, or mm/hookshot for another game." },
-    "action": { "enum": ["advance", "retreat", "cycle_mark", "toggle_popup", "nothing"] },
+    "identifier": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "nodes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/node"
+      }
+    },
+    "itemReference": {
+      "type": "string",
+      "description": "An item: hookshot, or mm/hookshot for another game."
+    },
+    "action": {
+      "enum": [
+        "advance",
+        "retreat",
+        "cycle_mark",
+        "toggle_popup",
+        "nothing"
+      ]
+    },
     "actions": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "left_click": { "$ref": "#/$defs/action" },
-        "right_click": { "$ref": "#/$defs/action" },
-        "middle_click": { "$ref": "#/$defs/action" },
-        "wheel_up": { "$ref": "#/$defs/action" },
-        "wheel_down": { "$ref": "#/$defs/action" }
+        "left_click": {
+          "$ref": "#/$defs/action"
+        },
+        "right_click": {
+          "$ref": "#/$defs/action"
+        },
+        "middle_click": {
+          "$ref": "#/$defs/action"
+        },
+        "wheel_up": {
+          "$ref": "#/$defs/action"
+        },
+        "wheel_down": {
+          "$ref": "#/$defs/action"
+        }
       }
     },
     "container": {
       "oneOf": [
-        { "$ref": "#/$defs/nodes" },
+        {
+          "$ref": "#/$defs/nodes"
+        },
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["content"],
-          "properties": { "gap": { "type": "integer", "minimum": 0 }, "content": { "$ref": "#/$defs/nodes" } }
+          "required": [
+            "content"
+          ],
+          "properties": {
+            "gap": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "content": {
+              "$ref": "#/$defs/nodes"
+            }
+          }
         }
       ]
     },
@@ -45,81 +109,201 @@
       "oneOf": [
         {
           "additionalProperties": false,
-          "required": ["item"],
+          "required": [
+            "item"
+          ],
           "properties": {
-            "item": { "$ref": "#/$defs/itemReference" },
-            "at_least": { "type": "integer", "minimum": 0 },
-            "mark": { "type": "object", "maxProperties": 1, "additionalProperties": { "type": "string" } }
+            "item": {
+              "$ref": "#/$defs/itemReference"
+            },
+            "at_least": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "mark": {
+              "type": "object",
+              "maxProperties": 1,
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
           }
         },
-        { "additionalProperties": false, "required": ["not"], "properties": { "not": { "$ref": "#/$defs/condition" } } },
         {
           "additionalProperties": false,
-          "required": ["all"],
-          "properties": { "all": { "type": "array", "items": { "$ref": "#/$defs/condition" } } }
+          "required": [
+            "not"
+          ],
+          "properties": {
+            "not": {
+              "$ref": "#/$defs/condition"
+            }
+          }
         },
         {
           "additionalProperties": false,
-          "required": ["any"],
-          "properties": { "any": { "type": "array", "items": { "$ref": "#/$defs/condition" } } }
+          "required": [
+            "all"
+          ],
+          "properties": {
+            "all": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/condition"
+              }
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": [
+            "any"
+          ],
+          "properties": {
+            "any": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/condition"
+              }
+            }
+          }
         }
       ]
     },
     "node": {
       "oneOf": [
-        { "$ref": "#/$defs/itemReference" },
+        {
+          "$ref": "#/$defs/itemReference"
+        },
         {
           "type": "object",
           "minProperties": 1,
           "properties": {
-            "row": { "$ref": "#/$defs/container", "description": "Children side by side." },
-            "column": { "$ref": "#/$defs/container", "description": "Children one under the other." },
+            "row": {
+              "$ref": "#/$defs/container",
+              "description": "Children side by side."
+            },
+            "column": {
+              "$ref": "#/$defs/container",
+              "description": "Children one under the other."
+            },
             "grid": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["columns"],
+              "required": [
+                "columns"
+              ],
               "properties": {
-                "columns": { "type": "integer", "minimum": 1 },
-                "gap": { "type": "integer", "minimum": 0 },
-                "items": { "$ref": "#/$defs/nodes" },
-                "content": { "$ref": "#/$defs/nodes" }
+                "columns": {
+                  "oneOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    {
+                      "const": "auto"
+                    }
+                  ],
+                  "description": "A number, or auto to fill the width in reflow mode."
+                },
+                "gap": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "items": {
+                  "$ref": "#/$defs/nodes"
+                },
+                "content": {
+                  "$ref": "#/$defs/nodes"
+                }
               }
             },
-            "item": { "$ref": "#/$defs/itemReference" },
-            "text": { "type": ["string", "integer"] },
-            "spacer": { "type": "integer", "minimum": 0 },
-            "image": { "type": "string", "description": "An image of the pack, by name." },
-            "link": { "type": "string", "pattern": "^https?://", "description": "Web page opened by the link." },
-            "note": { "$ref": "#/$defs/identifier", "description": "Name of the note in the saved state." },
+            "item": {
+              "$ref": "#/$defs/itemReference"
+            },
+            "text": {
+              "type": [
+                "string",
+                "integer"
+              ]
+            },
+            "spacer": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "image": {
+              "type": "string",
+              "description": "An image of the pack, by name."
+            },
+            "link": {
+              "type": "string",
+              "pattern": "^https?://",
+              "description": "Web page opened by the link."
+            },
+            "note": {
+              "$ref": "#/$defs/identifier",
+              "description": "Name of the note in the saved state."
+            },
             "popup": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["trigger", "content"],
+              "required": [
+                "trigger",
+                "content"
+              ],
               "properties": {
                 "trigger": {
                   "oneOf": [
-                    { "$ref": "#/$defs/itemReference" },
+                    {
+                      "$ref": "#/$defs/itemReference"
+                    },
                     {
                       "type": "object",
-                      "required": ["item"],
+                      "required": [
+                        "item"
+                      ],
                       "properties": {
-                        "item": { "$ref": "#/$defs/itemReference" },
-                        "style": { "$ref": "#/$defs/identifier" },
-                        "on": { "$ref": "#/$defs/actions" }
+                        "item": {
+                          "$ref": "#/$defs/itemReference"
+                        },
+                        "style": {
+                          "$ref": "#/$defs/identifier"
+                        },
+                        "on": {
+                          "$ref": "#/$defs/actions"
+                        }
                       },
                       "additionalProperties": false
                     }
                   ]
                 },
-                "content": { "$ref": "#/$defs/nodes" }
+                "content": {
+                  "$ref": "#/$defs/nodes"
+                }
               }
             },
-            "include": { "$ref": "#/$defs/identifier", "description": "A fragment of layouts/, without .yaml." },
-            "style": { "$ref": "#/$defs/identifier", "description": "A style of the layout's theme." },
-            "on": { "$ref": "#/$defs/actions" },
-            "visible_if": { "$ref": "#/$defs/condition" },
-            "size": { "type": "integer", "minimum": 1 },
-            "lines": { "type": "integer", "minimum": 1 }
+            "include": {
+              "$ref": "#/$defs/identifier",
+              "description": "A fragment of layouts/, without .yaml."
+            },
+            "style": {
+              "$ref": "#/$defs/identifier",
+              "description": "A style of the layout's theme."
+            },
+            "on": {
+              "$ref": "#/$defs/actions"
+            },
+            "visible_if": {
+              "$ref": "#/$defs/condition"
+            },
+            "size": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "lines": {
+              "type": "integer",
+              "minimum": 1
+            }
           },
           "additionalProperties": false
         }

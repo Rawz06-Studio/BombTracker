@@ -11,6 +11,7 @@ pub mod images;
 pub mod layout;
 pub mod manifest;
 pub mod pack;
+pub mod preset;
 pub mod read;
 pub mod suggest;
 pub mod theme;

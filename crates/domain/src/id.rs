@@ -154,6 +154,17 @@ impl LayoutId {
         LayoutId { pack, name }
     }
 
+    /// Reads an id written as `pack/name`, such as `oot-standard/compact`.
+    pub fn parse(text: &str) -> Result<LayoutId, IdentifierError> {
+        let (pack, name) = text
+            .split_once('/')
+            .ok_or(IdentifierError::InvalidCharacter { character: '/' })?;
+        Ok(LayoutId {
+            pack: PackId::new(Identifier::parse(pack)?),
+            name: Identifier::parse(name)?,
+        })
+    }
+
     pub fn pack(&self) -> &PackId {
         &self.pack
     }

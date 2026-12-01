@@ -9,8 +9,10 @@
 
 mod packs;
 mod protocol;
+mod storage;
 
 use crate::packs::{PackEntry, PackFilesOutput, PackFolders};
+use crate::storage::Storage;
 use notify::{Event, RecursiveMode, Watcher};
 use std::fs;
 use std::path::PathBuf;
@@ -29,6 +31,25 @@ fn read_pack(folders: State<'_, PackFolders>, id: String) -> Result<PackFilesOut
     folders.read(&id)
 }
 
+#[tauri::command]
+fn load_session(storage: State<'_, Storage>) -> Result<Option<String>, String> {
+    storage.load_session()
+}
+
+#[tauri::command]
+fn save_session(storage: State<'_, Storage>, content: String) -> Result<(), String> {
+    storage.save_session(&content)
+}
+
+#[tauri::command]
+fn save_preset(
+    storage: State<'_, Storage>,
+    name: String,
+    content: String,
+) -> Result<String, String> {
+    storage.save_preset(&name, &content)
+}
+
 /// Opens the main window, which loads the web app.
 fn main() -> Result<(), tauri::Error> {
     tauri::Builder::default()
@@ -40,9 +61,23 @@ fn main() -> Result<(), tauri::Error> {
             let folders: PackFolders = pack_folders(app.handle())?;
             watch_packs(app.handle(), &folders)?;
             app.manage(folders);
+            app.manage(Storage {
+                data: app.path().app_data_dir()?,
+                presets: app
+                    .path()
+                    .document_dir()?
+                    .join("RawZTracker")
+                    .join("presets"),
+            });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![list_packs, read_pack])
+        .invoke_handler(tauri::generate_handler![
+            list_packs,
+            read_pack,
+            load_session,
+            save_session,
+            save_preset
+        ])
         // `generate_context!` is Tauri's own macro: it embeds tauri.conf.json,
         // the icons and the web app built into dist/.
         .run(tauri::generate_context!())

@@ -5,10 +5,21 @@
   "description": "The root of a pack: what it is and which games and layouts it offers.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["id", "name", "version", "tracker"],
+  "required": [
+    "id",
+    "name",
+    "version",
+    "tracker"
+  ],
   "properties": {
-    "id": { "$ref": "#/$defs/identifier", "description": "Unique name of the pack, such as oot-standard." },
-    "name": { "type": "string", "description": "Name shown to players." },
+    "id": {
+      "$ref": "#/$defs/identifier",
+      "description": "Unique name of the pack, such as oot-standard."
+    },
+    "name": {
+      "type": "string",
+      "description": "Name shown to players."
+    },
     "version": {
       "type": "string",
       "pattern": "^\\d+\\.\\d+\\.\\d+$",
@@ -19,17 +30,48 @@
       "pattern": "^\\d+\\.\\d+$",
       "description": "The tracker version the pack was written for, x.y, in quotes."
     },
-    "authors": { "type": "array", "items": { "type": "string" } },
-    "description": { "type": "string" },
+    "authors": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "description": {
+      "type": "string"
+    },
     "requires": {
       "type": "object",
       "description": "Other packs this pack needs, with a version requirement such as \">= 2.0\".",
-      "additionalProperties": { "type": "string" }
+      "additionalProperties": {
+        "type": "string"
+      }
     },
-    "games": { "type": "array", "items": { "$ref": "#/$defs/identifier" }, "description": "Folders of games/ to read." },
-    "layouts": { "type": "array", "items": { "$ref": "#/$defs/identifier" }, "description": "Files of layouts/ offered to players." }
+    "games": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/identifier"
+      },
+      "description": "Folders of games/ to read."
+    },
+    "layouts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/identifier"
+      },
+      "description": "Files of layouts/ offered to players."
+    },
+    "presets": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/identifier"
+      },
+      "description": "Files of presets/ offered to players."
+    }
   },
   "$defs": {
-    "identifier": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" }
+    "identifier": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    }
   }
 }

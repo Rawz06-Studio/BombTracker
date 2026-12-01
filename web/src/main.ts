@@ -1,18 +1,29 @@
-// Starts the engine, opens a pack and keeps the view in sync with the engine.
-// Every tracker rule lives in the engine; this file only wires the pieces.
-import initEngine, { Engine, type InputEvent } from "./engine/tracker_wasm.js";
+// Starts the engine, opens the packs and the last session, and keeps the
+// screen in sync with the engine. Every tracker rule lives in the engine;
+// this file only wires the pieces.
+import initEngine, {
+  type DiagnosticView,
+  Engine,
+  type InputEvent,
+  type ShortcutName,
+} from "./engine/tracker_wasm.js";
 import type { Host } from "./host/host.js";
 import { isDesktop, tauriHost } from "./host/tauri.js";
 import { webHost } from "./host/web.js";
+import { listenToArranging } from "./renderer/arrange.js";
 import { showDiagnostics } from "./renderer/diagnostics.js";
 import { listenToInputs } from "./renderer/inputs.js";
-import { fitToWindow, render } from "./renderer/render.js";
+import { fitPanes, render } from "./renderer/render.js";
+import { createToolbar } from "./renderer/toolbar.js";
 
-/** The pack opened at start, until the composition screen exists (M3). */
+/** The pack opened first, whose first preset is shown, until the home screen (M6). */
 const DEFAULT_PACK = "oot-standard";
 
 /** Waits this long after a file change, since editors write in several steps. */
 const RELOAD_DELAY_MS = 150;
+
+/** Waits this long after a change before saving the session. */
+const SAVE_DELAY_MS = 400;
 
 function element(selector: string): HTMLElement {
   const found = document.querySelector<HTMLElement>(selector);
@@ -28,54 +39,141 @@ async function start(): Promise<void> {
   const engine = new Engine();
   const tracker = element("#tracker");
   const panel = element("#diagnostics");
+  const diagnosticsByPack = new Map<string, DiagnosticView[]>();
+
+  let saveTimer: number | undefined;
+  const saveSoon = (): void => {
+    window.clearTimeout(saveTimer);
+    saveTimer = window.setTimeout(() => {
+      const save = engine.saveSession();
+      if (save !== undefined && save !== null) {
+        host.saveSession(save).catch((error: unknown) => console.error(error));
+      }
+    }, SAVE_DELAY_MS);
+  };
+
+  const toolbar = createToolbar(element("#toolbar"), {
+    send: (input) => send(input),
+    reset: () => {
+      if (window.confirm("Reset every item to its start? You can undo it.")) {
+        send({ type: "reset" });
+      }
+    },
+    savePreset: () => {
+      const name = window.prompt("Name of the preset", "My preset");
+      const content = name ? engine.presetFile(name) : undefined;
+      if (name && content) {
+        host
+          .savePresetFile(name, content)
+          .then((place) => window.alert(`Preset saved in ${place}.`))
+          .catch((error: unknown) =>
+            window.alert(`The preset could not be saved: ${String(error)}`),
+          );
+      }
+    },
+  });
 
   const redraw = (): void => {
     const tree = engine.view().tree;
-    if (tree !== undefined && tree !== null) {
-      document.documentElement.style.background = tree.background;
-      render(tracker, tree, { assetUrl: (asset) => host.assetUrl(asset) });
+    if (tree === undefined || tree === null) {
+      return;
     }
+    document.documentElement.style.background = tree.background;
+    render(tracker, tree, { assetUrl: (asset) => host.assetUrl(asset) });
+    toolbar.update(tree);
+  };
+
+  const send = (input: InputEvent): void => {
+    engine.input(input);
+    redraw();
+    saveSoon();
+  };
+
+  const showAllDiagnostics = (): void => {
+    const all = [...diagnosticsByPack.values()].flat();
+    const failed = all.some((diagnostic) => diagnostic.severity === "error");
+    showDiagnostics(panel, all, failed && engine.view().tree !== undefined);
   };
 
   const load = async (packId: string): Promise<void> => {
     const result = engine.loadPack(await host.readPackFiles(packId));
-    const hasView = engine.view().tree !== undefined && engine.view().tree !== null;
-    showDiagnostics(panel, result.diagnostics, hasView && !result.ok);
-    if (result.layoutName) {
-      document.title = `${result.layoutName} — RawZTracker`;
-    }
-    redraw();
+    diagnosticsByPack.set(packId, result.diagnostics);
+    showAllDiagnostics();
   };
 
-  new ResizeObserver(() => {
-    const tree = engine.view().tree;
-    if (tree !== undefined && tree !== null) {
-      fitToWindow(tracker, tree.scaleToWindow);
-    }
-  }).observe(document.body);
+  listenToInputs(tracker, send);
+  listenToArranging(tracker, send);
+  new ResizeObserver(() => fitPanes(tracker)).observe(tracker);
 
-  listenToInputs(tracker, (input: InputEvent) => {
-    engine.input(input);
-    redraw();
+  document.addEventListener("keydown", (event) => {
+    if (event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement) {
+      return;
+    }
+    const shortcut: ShortcutName | undefined | null = engine.shortcut({
+      key: event.key,
+      command: event.ctrlKey || event.metaKey,
+      shift: event.shiftKey,
+      alt: event.altKey,
+    }).shortcut;
+    if (shortcut === undefined || shortcut === null) {
+      return;
+    }
+    event.preventDefault();
+    switch (shortcut) {
+      case "undo":
+        send({ type: "undo" });
+        return;
+      case "redo":
+        send({ type: "redo" });
+        return;
+      case "toggleArranging":
+        send({ type: engine.view().tree?.arranging ? "stopArranging" : "startArranging" });
+        return;
+      case "reset":
+        if (window.confirm("Reset every item to its start? You can undo it.")) {
+          send({ type: "reset" });
+        }
+        return;
+      case "escape":
+        if (engine.view().tree?.arranging) {
+          send({ type: "stopArranging" });
+        } else {
+          send({ type: "closePopup" });
+          toolbar.toggle();
+        }
+        return;
+    }
   });
 
   const packs = await host.listPacks();
-  const pack = packs.find((listed) => listed.id === DEFAULT_PACK) ?? packs[0];
-  if (pack === undefined) {
+  if (packs.length === 0) {
     showDiagnostics(panel, [], false, "No pack found.");
     return;
   }
-  await load(pack.id);
+  // The default pack first: the first pack loaded gives the first screen.
+  const ordered = [...packs].sort((left, right) =>
+    left.id === DEFAULT_PACK ? -1 : right.id === DEFAULT_PACK ? 1 : 0,
+  );
+  for (const pack of ordered) {
+    await load(pack.id);
+  }
+  const saved = await host.loadSession();
+  if (saved !== null) {
+    engine.restoreSession(saved);
+  }
+  redraw();
 
-  let pending: number | undefined;
-  host.watchPacks((changedPack) => {
-    if (changedPack !== pack.id) {
-      return;
-    }
-    window.clearTimeout(pending);
-    pending = window.setTimeout(() => {
-      load(pack.id).catch((error: unknown) => console.error(error));
-    }, RELOAD_DELAY_MS);
+  const pending = new Map<string, number>();
+  host.watchPacks((packId) => {
+    window.clearTimeout(pending.get(packId));
+    pending.set(
+      packId,
+      window.setTimeout(() => {
+        load(packId)
+          .then(redraw)
+          .catch((error: unknown) => console.error(error));
+      }, RELOAD_DELAY_MS),
+    );
   });
 }
 

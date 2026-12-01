@@ -19,42 +19,48 @@ export interface RenderContext {
 /** Draws `tree` inside `container`, reusing the elements already there. */
 export function render(container: HTMLElement, tree: ViewTree, context: RenderContext): void {
   loadFonts(tree.fonts, context);
-  container.classList.toggle("pixelated", tree.pixelated);
-  container.style.setProperty("--tracker-background", tree.background);
-  container.classList.toggle("reflow", !tree.scaleToWindow);
+  container.classList.toggle("arranging", tree.arranging);
   const previous = container.firstElementChild;
   const element = renderNode(tree.root, previous instanceof HTMLElement ? previous : null, context);
   if (element !== previous) {
     container.replaceChildren(element);
   }
-  fitToWindow(container, tree.scaleToWindow);
+  fitPanes(container);
+  // Pane headers and fonts change sizes after this frame: fit again.
+  window.requestAnimationFrame(() => fitPanes(container));
 }
 
 /**
- * `resize: scale`: draws the layout at its natural size, then scales it so
- * that it fills the window without changing its proportions.
+ * `resize: scale`: each layout is drawn at its natural size, then scaled so
+ * that it fills its zone without changing its proportions.
  */
-export function fitToWindow(container: HTMLElement, scaleToWindow: boolean): void {
-  const root = container.firstElementChild;
-  if (!(root instanceof HTMLElement)) {
-    return;
+export function fitPanes(container: HTMLElement): void {
+  for (const body of Array.from(container.querySelectorAll<HTMLElement>(".pane-body"))) {
+    const content = body.firstElementChild;
+    if (!(content instanceof HTMLElement)) {
+      continue;
+    }
+    content.style.transform = "";
+    if (body.dataset.scale !== "true") {
+      continue;
+    }
+    const width = content.offsetWidth;
+    const height = content.offsetHeight;
+    const style = getComputedStyle(body);
+    const availableWidth =
+      body.clientWidth -
+      Number.parseFloat(style.paddingLeft) -
+      Number.parseFloat(style.paddingRight);
+    const availableHeight =
+      body.clientHeight -
+      Number.parseFloat(style.paddingTop) -
+      Number.parseFloat(style.paddingBottom);
+    if (width === 0 || height === 0) {
+      continue;
+    }
+    const scale = Math.min(availableWidth / width, availableHeight / height);
+    content.style.transform = `scale(${scale})`;
   }
-  root.style.transform = "";
-  container.style.width = "";
-  container.style.height = "";
-  if (!scaleToWindow) {
-    return;
-  }
-  const width = root.offsetWidth;
-  const height = root.offsetHeight;
-  const available = container.parentElement?.getBoundingClientRect();
-  if (width === 0 || height === 0 || available === undefined) {
-    return;
-  }
-  const scale = Math.min(available.width / width, available.height / height);
-  root.style.transform = `scale(${scale})`;
-  container.style.width = `${width * scale}px`;
-  container.style.height = `${height * scale}px`;
 }
 
 const loadedFonts = new Set<string>();
@@ -85,7 +91,20 @@ function renderNode(
   element.dataset.type = node.kind.type;
   applyKind(element, node.kind, context);
   if (hasChildren(node.kind)) {
-    renderChildren(element, node.children, context);
+    // A pane keeps its header; its layout goes in its body.
+    const host = node.kind.type === "pane" ? childOfClass(element, "div", "pane-body") : element;
+    renderChildren(host, node.children, context);
+    if (node.kind.type === "pane") {
+      host.dataset.scale = String(node.kind.scaleToFit);
+    }
+  }
+  if (node.kind.type === "split") {
+    const shares = node.kind.shares;
+    Array.from(element.children).forEach((child, index) => {
+      if (child instanceof HTMLElement) {
+        child.style.flex = `${shares[index] ?? 1} 1 0`;
+      }
+    });
   }
   return element;
 }
@@ -97,6 +116,8 @@ function hasChildren(kind: ViewKind): boolean {
     case "column":
     case "grid":
     case "popup":
+    case "split":
+    case "pane":
       return true;
     case "item":
     case "text":
@@ -104,6 +125,7 @@ function hasChildren(kind: ViewKind): boolean {
     case "image":
     case "link":
     case "note":
+    case "empty":
       return false;
   }
 }
@@ -197,6 +219,30 @@ function applyKind(element: HTMLElement, kind: ViewKind, context: RenderContext)
       return;
     case "item":
       applyItem(element, kind, context);
+      return;
+    case "split":
+      element.className = `node-split split-${kind.direction}`;
+      element.dataset.path = kind.path;
+      return;
+    case "pane": {
+      element.className = "node-pane";
+      element.dataset.layout = kind.layout;
+      element.style.background = kind.background;
+      element.classList.toggle("pixelated", kind.pixelated);
+      const header = childOfClass(element, "div", "pane-header");
+      const handle = childOfClass(header, "span", "pane-handle");
+      handle.textContent = kind.name;
+      handle.draggable = true;
+      handle.title = "Drag onto the side of another layout";
+      const hide = childOfClass(header, "button", "pane-hide");
+      hide.type = "button";
+      hide.textContent = "Hide";
+      hide.dataset.hideLayout = kind.layout;
+      return;
+    }
+    case "empty":
+      element.className = "node-empty";
+      element.textContent = kind.message;
       return;
   }
 }

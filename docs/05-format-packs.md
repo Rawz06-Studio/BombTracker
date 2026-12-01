@@ -427,6 +427,11 @@ settings:
   oot/keysanity: true
 ```
 
+- `arrangement` suffit : `layouts:` n'est utile que sans `arrangement`, pour mettre des layouts côte à côte.
+- Une part sans pourcentage partage équitablement ce que les autres laissent.
+- Un nom simple désigne un layout du même pack, `pack/layout` celui d'un autre pack.
+- Un preset s'enregistre aussi depuis l'app (barre d'outils → *Presets* → *Save as preset…*) : le fichier produit a ce format.
+
 Preset OoTxMM, avec deux jeux et une fusion d'items :
 
 ```yaml

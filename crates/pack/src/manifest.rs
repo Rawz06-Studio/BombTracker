@@ -21,6 +21,7 @@ pub struct Manifest {
     pub description: Option<String>,
     pub games: Vec<Identifier>,
     pub layouts: Vec<Identifier>,
+    pub presets: Vec<Identifier>,
 }
 
 /// Reads the manifest, or `None` if a required field cannot be read.
@@ -53,6 +54,10 @@ pub fn read_manifest(node: &Node, diagnostics: &mut Diagnostics) -> Option<Manif
         Some(value) => read::identifiers(value, diagnostics),
         None => Vec::new(),
     };
+    let presets: Vec<Identifier> = match map.optional("presets") {
+        Some(value) => read::identifiers(value, diagnostics),
+        None => Vec::new(),
+    };
     map.finish(diagnostics);
     Some(Manifest {
         id: PackId::new(id?),
@@ -63,6 +68,7 @@ pub fn read_manifest(node: &Node, diagnostics: &mut Diagnostics) -> Option<Manif
         description,
         games,
         layouts,
+        presets,
     })
 }
 

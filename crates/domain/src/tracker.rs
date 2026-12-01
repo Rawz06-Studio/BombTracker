@@ -119,6 +119,16 @@ impl Tracker {
         self
     }
 
+    /// The items that left their start state, for saves.
+    pub fn changed_states(&self) -> impl Iterator<Item = (&ItemId, &ItemState)> {
+        self.states.iter()
+    }
+
+    /// The notes that are not empty, for saves.
+    pub fn notes(&self) -> impl Iterator<Item = (&Identifier, &str)> {
+        self.notes.iter().map(|(note, text)| (note, text.as_str()))
+    }
+
     /// The text of a note, empty if nobody wrote in it.
     pub fn note(&self, note: &Identifier) -> &str {
         self.notes.get(note).map_or("", String::as_str)

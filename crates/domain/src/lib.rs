@@ -4,6 +4,7 @@
 //! only, no I/O, no serialization.
 
 pub mod asset;
+pub mod composition;
 pub mod game;
 pub mod id;
 pub mod item;
