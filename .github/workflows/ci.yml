@@ -68,3 +68,12 @@ jobs:
         run: pnpm check
       - name: Types and build
         run: pnpm build
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # Built only, to keep the Dockerfile working: publishing the image is
+      # part of the deployment, decided by RawZ06 (docs/06-architecture.md §9).
+      - run: docker build --tag rawztracker-server .

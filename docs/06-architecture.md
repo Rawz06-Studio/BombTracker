@@ -285,6 +285,9 @@ Règle : **YAML pour ce qu'un humain écrit, JSON pour ce que la machine écrit.
 | `MAX_ROOMS` | `1000` [P] | Limite anti-abus |
 | `WEB_DIR` | aucun [P] | Dossier de la version web à servir à côté de `/ws` ; absent, le serveur ne sert que les rooms |
 
+- [P] Le `Dockerfile` à la racine construit le serveur, le moteur WebAssembly et la version web ; l'image sert la version web (`WEB_DIR=/srv/web`) et les rooms (`/ws`) sur le port 3000, sans droits (utilisateur `nobody`). La CI construit l'image à chaque push, **sans la publier**.
+- [?] Publication de l'image : Dokploy la construit lui-même depuis le dépôt, ou la CI la pousse sur un registre (GHCR) ? À décider par RawZ06, avec le nom de domaine.
+
 ### Formats distribués [A]
 
 | Plateforme | Format | Mise à jour automatique | Remarques |
