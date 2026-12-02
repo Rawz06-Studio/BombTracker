@@ -3955,6 +3955,8 @@ dependencies = [
 name = "tracker-protocol"
 version = "0.1.15"
 dependencies = [
+ "serde",
+ "serde_json",
  "tracker-domain",
 ]
 
