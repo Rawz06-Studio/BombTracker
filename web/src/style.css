@@ -210,6 +210,87 @@ body {
   font-size: 12px;
 }
 
+/* The room indicator: green online, orange waiting, red offline. */
+.room-menu summary[data-state="online"] {
+  color: #7fd17f;
+}
+
+.room-menu summary[data-state="waiting"] {
+  color: #e7a040;
+}
+
+.room-menu summary[data-state="offline"] {
+  color: #e06060;
+}
+
+.room-menu .toolbar-menu-list {
+  right: 0;
+  left: auto;
+}
+
+.room-dialog {
+  width: 300px;
+  padding: 14px;
+  border: 1px solid rgb(255 255 255 / 25%);
+  border-radius: 8px;
+  background: #162022;
+  color: #e7e6d1;
+  font-size: 13px;
+}
+
+.room-dialog::backdrop {
+  background: rgb(0 0 0 / 50%);
+}
+
+.room-dialog form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.room-dialog h2 {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+
+.room-dialog label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.room-dialog input,
+.room-dialog button {
+  padding: 5px 8px;
+  border: 1px solid rgb(255 255 255 / 20%);
+  border-radius: 4px;
+  background: rgb(0 0 0 / 30%);
+  color: #e7e6d1;
+  font: inherit;
+}
+
+.room-dialog button {
+  background: rgb(255 255 255 / 6%);
+  cursor: pointer;
+}
+
+.room-dialog-info {
+  margin: 0;
+  opacity: 0.7;
+  font-size: 12px;
+}
+
+.room-dialog-error {
+  margin: 0;
+  color: #e06060;
+}
+
+.room-dialog-buttons {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
 .toolbar-menu-list label {
   display: flex;
   gap: 6px;

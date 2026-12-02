@@ -186,6 +186,8 @@ Rechargement à chaud (desktop) :
 - Le serveur garde **l'état de référence** de chaque room et lui attribue un numéro de **révision**.
 - Les clients appliquent leurs changements tout de suite (mise à jour optimiste) et se recalent sur ce que le serveur renvoie, comme dans le PoC (01 §2.6).
 - Les changements envoyés sont des **états absolus** (04 §4.2) : recevoir deux fois le même message ne change rien.
+- [P] Le moteur compare la session avant et après chaque action locale et envoie les différences ; l'hôte TypeScript ne fait que transporter les textes du WebSocket (`joinRoom`, `roomReceive`, `roomOutbox`…).
+- [P] **Annuler ne reprend que ses propres changements** : un changement reçu d'un autre participant est appliqué aussi à tout l'historique d'annulation. Une composition reçue remplace celle de tout l'historique : on n'annule pas la disposition des autres.
 
 ### 6.2 Messages
 
@@ -216,7 +218,7 @@ Rechargement à chaud (desktop) :
 - Tous les participants doivent avoir les **packs de la composition** (mêmes identifiants, versions compatibles). Il manque un pack : le client l'affiche (« install oot-standard 1.2 ») ; avec le store (Should), il propose de le télécharger.
 - Pas de limite de participants (04 §8). Limites techniques anti-abus : taille des messages, nombre de rooms, débit par connexion.
 - [P] Valeurs choisies pour la v1 (à confirmer par RawZ06) :
-  - message de 256 Ko au plus ; au-delà de 60 messages par seconde, la connexion est refusée (`TooFast`) et fermée ;
+  - message de 256 Ko au plus ; au-delà de 600 messages en 10 secondes (une session restaurée en envoie beaucoup d'un coup), la connexion est refusée (`TooFast`) et fermée ; vider tout l'état s'envoie comme un seul `Reset` ;
   - 5 mauvais mots de passe par connexion (`TooManyAttempts`, puis fermeture) et 20 par adresse sur 10 minutes ;
   - derrière Traefik, l'adresse du joueur est la **dernière** entrée de `X-Forwarded-For` (celle qu'ajoute le proxy ; les précédentes peuvent être forgées) ;
   - nom de room : 64 caractères au plus ; nom de participant : tronqué à 32 caractères ;

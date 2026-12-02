@@ -267,3 +267,44 @@ pub struct NoteSave {
     pub note: String,
     pub text: String,
 }
+
+/// Where the room stands (docs/07-interface.md §3.6).
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub enum RoomStatusName {
+    Connecting,
+    Connected,
+    Reconnecting,
+    Refused,
+    Closed,
+}
+
+/// Why the server refused to join.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub enum RefusalName {
+    VersionMismatch,
+    WrongPassword,
+    TooManyAttempts,
+    InvalidRoom,
+    ServerFull,
+    BadMessage,
+    TooFast,
+}
+
+/// The room joined, as the toolbar shows it.
+#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct RoomView {
+    pub name: String,
+    pub status: RoomStatusName,
+    pub refusal: Option<RefusalName>,
+    pub participants: Vec<String>,
+}
+
+/// The room, if one is joined.
+#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct RoomResult {
+    pub room: Option<RoomView>,
+}

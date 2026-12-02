@@ -17,7 +17,14 @@ import { showDiagnostics } from "./renderer/diagnostics.js";
 import { closeHintEditor, openHintEditor } from "./renderer/hint-editor.js";
 import { listenToInputs } from "./renderer/inputs.js";
 import { fitPanes, render } from "./renderer/render.js";
+import {
+  type JoinRequest,
+  openRoomDialog,
+  type RoomDialog,
+  refusalText,
+} from "./renderer/room-dialog.js";
 import { createToolbar } from "./renderer/toolbar.js";
+import { connectRoom, type RoomConnection, roomLink } from "./room.js";
 
 /** The pack opened first, whose first preset is shown, until the home screen (M6). */
 const DEFAULT_PACK = "oot-standard";
@@ -27,6 +34,25 @@ const RELOAD_DELAY_MS = 150;
 
 /** Waits this long after a change before saving the session. */
 const SAVE_DELAY_MS = 400;
+
+/** Where the name shown in rooms is remembered, until the settings (M6). */
+const PLAYER_NAME_KEY = "rawztracker.playerName";
+
+function rememberedName(): string {
+  try {
+    return window.localStorage.getItem(PLAYER_NAME_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function rememberName(name: string): void {
+  try {
+    window.localStorage.setItem(PLAYER_NAME_KEY, name);
+  } catch {
+    // Without storage, the name is asked again next time.
+  }
+}
 
 function element(selector: string): HTMLElement {
   const found = document.querySelector<HTMLElement>(selector);
@@ -108,8 +134,54 @@ async function start(): Promise<void> {
     }, SAVE_DELAY_MS);
   };
 
+  let room: RoomConnection | null = null;
+  let dialog: RoomDialog | null = null;
+
+  // After every message of the room: redraw, and settle the dialog.
+  const roomChanged = (): void => {
+    const view = engine.roomStatus().room;
+    toolbar.updateRoom(view);
+    redraw();
+    saveSoon();
+    if (dialog === null) {
+      return;
+    }
+    if (view?.status === "connected") {
+      dialog.close();
+      dialog = null;
+    } else if (view?.status === "refused") {
+      dialog.refused(refusalText(view.refusal));
+      room?.leave();
+      room = null;
+    }
+  };
+
+  const join = (request: JoinRequest): void => {
+    room?.leave();
+    rememberName(request.name);
+    room = connectRoom(engine, request, roomChanged);
+  };
+
+  const openJoinDialog = (roomName: string): void => {
+    dialog = openRoomDialog({ room: roomName, password: "", name: rememberedName() }, join);
+  };
+
   const toolbar = createToolbar(element("#toolbar"), {
     send: (input) => send(input),
+    joinRoom: () => openJoinDialog(engine.roomStatus().room?.name ?? ""),
+    leaveRoom: () => {
+      room?.leave();
+      room = null;
+    },
+    copyRoomLink: () => {
+      const name = engine.roomStatus().room?.name;
+      if (name) {
+        const link = roomLink(name);
+        navigator.clipboard
+          .writeText(link)
+          .catch(() => window.prompt("Room link (the password is not in it):", link));
+      }
+    },
     reset: () => {
       if (window.confirm("Reset every item to its start? You can undo it.")) {
         send({ type: "reset" });
@@ -141,6 +213,7 @@ async function start(): Promise<void> {
 
   const send = (input: InputEvent): void => {
     engine.input(input);
+    room?.flush();
     redraw();
     saveSoon();
   };
@@ -219,6 +292,12 @@ async function start(): Promise<void> {
     engine.restoreSession(saved);
   }
   redraw();
+  toolbar.updateRoom(null);
+  // A room link opens the dialog with the room's name (docs/07-interface.md §3.6).
+  const linkedRoom = new URLSearchParams(window.location.search).get("room");
+  if (linkedRoom) {
+    openJoinDialog(linkedRoom);
+  }
 
   const pending = new Map<string, number>();
   host.watchPacks((packId) => {
@@ -227,7 +306,10 @@ async function start(): Promise<void> {
       packId,
       window.setTimeout(() => {
         load(packId)
-          .then(redraw)
+          .then(() => {
+            room?.flush();
+            redraw();
+          })
           .catch((error: unknown) => console.error(error));
       }, RELOAD_DELAY_MS),
     );

@@ -13,31 +13,33 @@ use tracker_protocol::message::{ClientMessage, Refusal, ServerMessage};
 
 /// Wrong passwords allowed on one connection before it closes.
 const MAX_PASSWORD_ATTEMPTS: u32 = 5;
-/// Messages allowed per second from one connection.
-const MAX_MESSAGES_PER_SECOND: u32 = 60;
+/// Messages allowed from one connection in `RATE_WINDOW`: a restored
+/// session sends many at once, a flood keeps going.
+const MAX_MESSAGES_PER_WINDOW: u32 = 600;
+const RATE_WINDOW: Duration = Duration::from_secs(10);
 
-/// Counts the messages of the current second.
+/// Counts the messages of the current window.
 struct RateLimit {
-    second_started: Instant,
+    window_started: Instant,
     count: u32,
 }
 
 impl RateLimit {
     fn new() -> RateLimit {
         RateLimit {
-            second_started: Instant::now(),
+            window_started: Instant::now(),
             count: 0,
         }
     }
 
     /// Whether one more message is allowed now.
     fn allow(&mut self) -> bool {
-        if self.second_started.elapsed() >= Duration::from_secs(1) {
-            self.second_started = Instant::now();
+        if self.window_started.elapsed() >= RATE_WINDOW {
+            self.window_started = Instant::now();
             self.count = 0;
         }
         self.count += 1;
-        self.count <= MAX_MESSAGES_PER_SECOND
+        self.count <= MAX_MESSAGES_PER_WINDOW
     }
 }
 

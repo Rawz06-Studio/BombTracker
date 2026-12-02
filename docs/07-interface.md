@@ -167,6 +167,12 @@ Un clic sur une case de hint ouvre une petite fenêtre de saisie, à côté de l
 - Le **nom affiché** est pré-rempli avec celui des réglages.
 - [A] Si elle existe, la session locale est **remplacée** par celle de la room, après confirmation.
 - Pack manquant : message clair (« This room needs oot-standard 1.2 ») ; avec le store (Should), bouton pour l'installer.
+- [P] Choix faits pour la première version (M5), à confirmer par RawZ06 :
+  - la confirmation est le bouton *Join* lui-même : la fenêtre prévient que l'état de la room remplace le sien s'il existe ;
+  - le lien de la room est `https://<serveur>/?room=<nom>` ; l'ouvrir affiche cette fenêtre avec le nom rempli ;
+  - le nom affiché est retenu dans le navigateur (`localStorage`) en attendant les réglages (M6) ;
+  - un nom aléatoire est de la forme `golden-ocarina-42` ;
+  - adresse du serveur : la version web parle au serveur qui l'a servie (`/ws`), `pnpm dev` relaie `/ws` vers `localhost:3000`, l'application de bureau utilise `ws://localhost:3000/ws` (ou `VITE_ROOM_SERVER` à la compilation) en attendant l'adresse officielle ([?] nom de domaine) et le réglage (§3.8).
 
 **Pendant la partie**, l'indicateur de la barre d'outils montre :
 

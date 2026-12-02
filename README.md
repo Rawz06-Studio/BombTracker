@@ -38,6 +38,7 @@ Prerequisites:
 | `pnpm desktop` | Run the desktop app |
 | `pnpm build` | Build the web app into `dist/` |
 | `pnpm tauri build` | Build the desktop installers |
+| `cargo run -p tracker-server` | Run the room server on http://localhost:3000 (`pnpm dev` forwards `/ws` to it; `WEB_DIR=dist` also serves the built web app) |
 | `pnpm check` | Format and lint the TypeScript |
 | `cargo fmt --all` | Format the Rust code |
 | `cargo clippy --workspace --all-targets -- -D warnings` | Lint the Rust code |

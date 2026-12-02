@@ -176,6 +176,44 @@ impl Session {
         self.redo.clear();
     }
 
+    /// A change made by someone else in the room. It goes into the current
+    /// state and into every state of the history, so that undo only takes
+    /// back the changes made here (docs/06-architecture.md §6.1).
+    pub fn apply_remote(&mut self, command: Command) {
+        for snapshot in self.undo.iter_mut().chain(self.redo.iter_mut()) {
+            // A state of the history may refuse it; it then stays as it was.
+            let _skipped = snapshot.tracker.apply(command.clone());
+        }
+        let _skipped = self.tracker.apply(command);
+    }
+
+    /// The composition someone else arranged in the room. Every state of the
+    /// history takes it too: undo never moves the layouts of others back.
+    pub fn use_remote_composition(&mut self, composition: Composition) {
+        let known: Composition = only_known_layouts(composition, &self.library);
+        for snapshot in self.undo.iter_mut().chain(self.redo.iter_mut()) {
+            snapshot.composition = known.clone();
+        }
+        self.composition = known;
+    }
+
+    /// Replaces everything with the state of a room, which cannot be undone.
+    pub fn replace_with(
+        &mut self,
+        composition: Option<Composition>,
+        items: Vec<(ItemId, ItemState)>,
+        notes: Vec<(Identifier, String)>,
+        hints: Vec<(HintSlot, Hint)>,
+    ) {
+        // Reset never fails: it refuses nothing.
+        let _never = self.tracker.apply(Command::Reset);
+        if let Some(composition) = composition {
+            self.composition = only_known_layouts(composition, &self.library);
+        }
+        self.open_popup = None;
+        self.restore(items, notes, hints);
+    }
+
     pub fn start_arranging(&mut self) {
         self.arranging = true;
     }
@@ -383,6 +421,50 @@ mod tests {
         assert!(undone && redone);
         assert_eq!(state_after_undo, Some(ItemState::at(0)));
         assert_eq!(session.tracker().state(&bow()), Some(ItemState::at(1)));
+    }
+
+    #[test]
+    fn undo_keeps_the_changes_of_others() {
+        let mut session = session();
+        session.add_layout(layout_id("notes"));
+
+        session.apply_remote(Command::SetItem(bow(), ItemState::at(1)));
+        session.undo();
+
+        assert_eq!(session.composition().layouts(), vec![&layout_id("compact")]);
+        assert_eq!(session.tracker().state(&bow()), Some(ItemState::at(1)));
+    }
+
+    #[test]
+    fn a_remote_composition_cannot_be_undone() {
+        let mut session = session();
+        session.add_layout(layout_id("notes"));
+        let mut remote = Composition::empty();
+        remote.add(layout_id("compact"));
+
+        session.use_remote_composition(remote);
+        session.undo();
+
+        assert_eq!(session.composition().layouts(), vec![&layout_id("compact")]);
+    }
+
+    #[test]
+    fn the_state_of_a_room_replaces_the_session() {
+        let mut session = session();
+        session
+            .write_note(identifier("first"), "mine".to_string())
+            .unwrap();
+
+        session.replace_with(
+            None,
+            vec![(bow(), ItemState::at(1))],
+            Vec::new(),
+            Vec::new(),
+        );
+
+        assert_eq!(session.tracker().note(&identifier("first")), "");
+        assert_eq!(session.tracker().state(&bow()), Some(ItemState::at(1)));
+        assert!(!session.can_undo());
     }
 
     #[test]

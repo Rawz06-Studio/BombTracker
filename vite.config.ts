@@ -17,5 +17,9 @@ export default defineConfig({
     // Fixed so that the desktop shell knows where to find the dev server.
     port: 5173,
     strictPort: true,
+    // Rooms during development: run the server with `cargo run -p tracker-server`.
+    proxy: {
+      "/ws": { target: "ws://localhost:3000", ws: true },
+    },
   },
 });

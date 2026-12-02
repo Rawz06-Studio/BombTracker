@@ -1,7 +1,7 @@
 // The toolbar above the layouts (docs/07-interface.md §3.3). Hidden by
 // default: it shows when the pointer reaches the top of the window, or with
 // Escape. Its buttons send inputs; the engine decides what they do.
-import type { InputEvent, ViewTree } from "../engine/tracker_wasm.js";
+import type { InputEvent, RoomView, ViewTree } from "../engine/tracker_wasm.js";
 
 /** What the toolbar asks the page to do beyond sending inputs. */
 export interface ToolbarActions {
@@ -10,6 +10,25 @@ export interface ToolbarActions {
   reset(): void;
   /** Asks for a name, then keeps the arrangement as a preset. */
   savePreset(): void;
+  /** Opens the "Join room" dialog. */
+  joinRoom(): void;
+  leaveRoom(): void;
+  copyRoomLink(): void;
+}
+
+/** The colour and words of the room indicator (docs/07-interface.md §3.6). */
+function roomIndicator(room: RoomView): { state: string; text: string } {
+  switch (room.status) {
+    case "connected":
+      return { state: "online", text: `● ${room.participants.length}` };
+    case "connecting":
+      return { state: "waiting", text: "● Connecting…" };
+    case "reconnecting":
+      return { state: "waiting", text: "● Reconnecting…" };
+    case "refused":
+    case "closed":
+      return { state: "offline", text: "● Offline" };
+  }
 }
 
 /** How close to the top edge the pointer brings the toolbar, in pixels. */
@@ -37,6 +56,8 @@ function menu(label: string): { root: HTMLDetailsElement; list: HTMLDivElement }
 export interface Toolbar {
   /** Updates the buttons and menus from the view tree. */
   update(tree: ViewTree): void;
+  /** Updates the room indicator and menu. */
+  updateRoom(room: RoomView | null | undefined): void;
   toggle(): void;
   hide(): void;
 }
@@ -51,11 +72,14 @@ export function createToolbar(element: HTMLElement, actions: ToolbarActions): To
     actions.send({ type: tree?.arranging ? "stopArranging" : "startArranging" }),
   );
   const reset = button("Reset", () => actions.reset());
+  const room = menu("Room");
+  room.root.classList.add("room-menu");
   undo.title = "Undo (Ctrl+Z)";
   redo.title = "Redo (Ctrl+Shift+Z)";
   arrange.title = "Move, resize and hide layouts (Ctrl+E)";
   reset.title = "Every item back to its start (Ctrl+Shift+R)";
-  element.replaceChildren(undo, redo, layouts.root, arrange, presets.root, reset);
+  element.replaceChildren(undo, redo, layouts.root, arrange, presets.root, reset, room.root);
+  const roomSummary = room.root.querySelector("summary");
 
   const show = (): void => element.classList.add("visible");
   const hide = (): void => {
@@ -111,6 +135,41 @@ export function createToolbar(element: HTMLElement, actions: ToolbarActions): To
           presets.root.open = false;
           actions.savePreset();
         }),
+      );
+    },
+    updateRoom(view: RoomView | null | undefined): void {
+      if (roomSummary === null) {
+        return;
+      }
+      const closeAnd = (action: () => void) => () => {
+        room.root.open = false;
+        action();
+      };
+      if (view === null || view === undefined) {
+        roomSummary.textContent = "Room";
+        roomSummary.removeAttribute("data-state");
+        roomSummary.title = "Share this tracker with others";
+        room.list.replaceChildren(button("Join room…", closeAnd(actions.joinRoom)));
+        return;
+      }
+      const indicator = roomIndicator(view);
+      roomSummary.textContent = indicator.text;
+      roomSummary.dataset.state = indicator.state;
+      roomSummary.title = `${view.name}: ${view.participants.join(", ") || "nobody"}`;
+      const heading = document.createElement("strong");
+      heading.textContent = view.name;
+      const people = view.participants.map((name) => {
+        const line = document.createElement("span");
+        line.textContent = name || "(no name)";
+        return line;
+      });
+      const offline = view.status === "refused" || view.status === "closed";
+      room.list.replaceChildren(
+        heading,
+        ...people,
+        ...(offline ? [button("Join again…", closeAnd(actions.joinRoom))] : []),
+        button("Copy room link", closeAnd(actions.copyRoomLink)),
+        button("Leave room", closeAnd(actions.leaveRoom)),
       );
     },
     toggle(): void {

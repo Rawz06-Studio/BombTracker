@@ -154,6 +154,11 @@ impl RoomState {
         }
     }
 
+    /// Whether no item, note or hint is written.
+    pub fn is_blank(&self) -> bool {
+        self.items.is_empty() && self.notes.is_empty() && self.hints.is_empty()
+    }
+
     /// The changes that turn `self` into `next`.
     pub fn changes_to(&self, next: &RoomState) -> Vec<Change> {
         let mut changes: Vec<Change> = Vec::new();
@@ -161,6 +166,11 @@ impl RoomState {
             changes.push(Change::Composition {
                 composition: next.composition.clone(),
             });
+        }
+        // Everything emptied at once is one reset, not one change per item.
+        if next.is_blank() && !self.is_blank() {
+            changes.push(Change::Reset);
+            return changes;
         }
         for item in self.items.keys().chain(next.items.keys()) {
             let before: Option<&ItemData> = self.items.get(item);
@@ -268,6 +278,21 @@ mod tests {
 
         assert_eq!(rebuilt, after);
         assert_eq!(changes.len(), 3);
+    }
+
+    #[test]
+    fn emptying_everything_is_one_reset() {
+        let mut before = RoomState::empty();
+        for name in ["oot/bow", "oot/hookshot", "oot/hammer"] {
+            before.apply(&Change::Item {
+                item: name.to_string(),
+                state: Some(item(1)),
+            });
+        }
+
+        let changes = before.changes_to(&RoomState::empty());
+
+        assert_eq!(changes, vec![Change::Reset]);
     }
 
     #[test]

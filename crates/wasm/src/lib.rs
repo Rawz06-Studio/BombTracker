@@ -8,13 +8,16 @@
 pub mod dto;
 mod hints;
 mod preset_file;
+mod room;
 mod save;
 
 use crate::dto::{
     DiagnosticSeverity, DiagnosticView, EdgeName, HintCatalogResult, HintCatalogView, InputEvent,
-    KeyInput, LoadResult, PackFilesInput, SessionSave, ShortcutName, ShortcutResult, ViewResult,
+    KeyInput, LoadResult, PackFilesInput, RefusalName, RoomResult, RoomStatusName, RoomView,
+    SessionSave, ShortcutName, ShortcutResult, ViewResult,
 };
 use crate::hints::HintParts;
+use crate::room::{Room, RoomStatus};
 use tracker_application::library::{Library, ThemedLayout};
 use tracker_application::session::Session;
 use tracker_application::shortcuts::{KeyPress, Shortcut, shortcut_for};
@@ -27,6 +30,7 @@ use tracker_domain::theme::Theme;
 use tracker_pack::diagnostic::{Diagnostic, Location, Severity};
 use tracker_pack::files::PackFiles;
 use tracker_pack::pack::{LoadedPack, PackReport, read_pack};
+use tracker_protocol::message::Refusal;
 use tracker_view::build_view;
 use tracker_view::tree::ActionName;
 use tsify::{Ts, Tsify};
@@ -45,6 +49,8 @@ pub struct Engine {
     /// The loaded packs, in the order they were loaded.
     packs: Vec<LoadedPack>,
     session: Option<Session>,
+    /// The room joined, if any.
+    room: Option<Room>,
 }
 
 fn js_error(error: impl std::fmt::Display) -> JsError {
@@ -58,6 +64,7 @@ impl Engine {
         Engine {
             packs: Vec::new(),
             session: None,
+            room: None,
         }
     }
 
@@ -113,7 +120,9 @@ impl Engine {
         let Some(session) = self.session.as_mut() else {
             return Err(JsError::new("no pack is open"));
         };
-        apply_input(session, event)
+        let applied: Result<(), JsError> = apply_input(session, event);
+        self.sync_room();
+        applied
     }
 
     /// The session as it should be saved.
@@ -138,6 +147,7 @@ impl Engine {
         }
         let states: save::SavedStates = save::states(&saved, session.tracker());
         session.restore(states.items, states.notes, states.hints);
+        self.sync_room();
         Ok(())
     }
 
@@ -170,6 +180,64 @@ impl Engine {
         HintCatalogResult { catalog }.into_ts().map_err(js_error)
     }
 
+    /// Starts joining `room`; the host opens the socket next and calls
+    /// `roomOpened` (docs/06-architecture.md §6.2).
+    #[wasm_bindgen(js_name = joinRoom)]
+    pub fn join_room(&mut self, room: &str, password: Option<String>, name: &str) {
+        self.room = Some(Room::new(
+            room.trim().to_string(),
+            password.filter(|written| !written.is_empty()),
+            name.trim().to_string(),
+            env!("CARGO_PKG_VERSION").to_string(),
+        ));
+    }
+
+    /// Leaves the room; the session stays as it is.
+    #[wasm_bindgen(js_name = leaveRoom)]
+    pub fn leave_room(&mut self) {
+        self.room = None;
+    }
+
+    /// The socket of the room is open.
+    #[wasm_bindgen(js_name = roomOpened)]
+    pub fn room_opened(&mut self) {
+        if let Some(room) = self.room.as_mut() {
+            room.opened();
+        }
+    }
+
+    /// The socket of the room dropped.
+    #[wasm_bindgen(js_name = roomClosed)]
+    pub fn room_closed(&mut self) {
+        if let Some(room) = self.room.as_mut() {
+            room.closed();
+        }
+    }
+
+    /// A message from the room server.
+    #[wasm_bindgen(js_name = roomReceive)]
+    pub fn room_receive(&mut self, text: &str) {
+        if let (Some(room), Some(session)) = (self.room.as_mut(), self.session.as_mut()) {
+            room.receive(text, session);
+        }
+    }
+
+    /// The messages the host must send now.
+    #[wasm_bindgen(js_name = roomOutbox)]
+    pub fn room_outbox(&mut self) -> Vec<String> {
+        self.room
+            .as_mut()
+            .map(Room::take_outbox)
+            .unwrap_or_default()
+    }
+
+    /// The room joined, for the toolbar.
+    #[wasm_bindgen(js_name = roomStatus)]
+    pub fn room_status(&self) -> Result<Ts<RoomResult>, JsError> {
+        let room: Option<RoomView> = self.room.as_ref().map(room_view);
+        RoomResult { room }.into_ts().map_err(js_error)
+    }
+
     /// The composition on screen as a preset file called `name`.
     #[wasm_bindgen(js_name = presetFile)]
     pub fn preset_file(&self, name: &str) -> Option<String> {
@@ -180,6 +248,13 @@ impl Engine {
 }
 
 impl Engine {
+    /// Sends to the room what changed in the session.
+    fn sync_room(&mut self) {
+        if let (Some(room), Some(session)) = (self.room.as_mut(), self.session.as_ref()) {
+            room.sync(session);
+        }
+    }
+
     fn add_pack(&mut self, pack: LoadedPack) -> Result<(), String> {
         let mut packs: Vec<LoadedPack> = self.packs.clone();
         match packs.iter_mut().find(|loaded| loaded.id == pack.id) {
@@ -201,7 +276,36 @@ impl Engine {
         };
         self.packs = packs;
         self.session = Some(session);
+        self.sync_room();
         Ok(())
+    }
+}
+
+fn room_view(room: &Room) -> RoomView {
+    let (status, refusal): (RoomStatusName, Option<RefusalName>) = match room.status() {
+        RoomStatus::Connecting => (RoomStatusName::Connecting, None),
+        RoomStatus::Connected => (RoomStatusName::Connected, None),
+        RoomStatus::Reconnecting => (RoomStatusName::Reconnecting, None),
+        RoomStatus::Refused(reason) => (RoomStatusName::Refused, Some(refusal_name(reason))),
+        RoomStatus::Closed => (RoomStatusName::Closed, None),
+    };
+    RoomView {
+        name: room.name().to_string(),
+        status,
+        refusal,
+        participants: room.participants().to_vec(),
+    }
+}
+
+fn refusal_name(reason: Refusal) -> RefusalName {
+    match reason {
+        Refusal::VersionMismatch => RefusalName::VersionMismatch,
+        Refusal::WrongPassword => RefusalName::WrongPassword,
+        Refusal::TooManyAttempts => RefusalName::TooManyAttempts,
+        Refusal::InvalidRoom => RefusalName::InvalidRoom,
+        Refusal::ServerFull => RefusalName::ServerFull,
+        Refusal::BadMessage => RefusalName::BadMessage,
+        Refusal::TooFast => RefusalName::TooFast,
     }
 }
 
