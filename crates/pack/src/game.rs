@@ -2,12 +2,14 @@
 
 use crate::diagnostic::{Diagnostic, Diagnostics, Position};
 use crate::files::PackFiles;
+use crate::hints::{HintNodes, read_hint_catalog};
 use crate::images::{ImageLookupError, ImageSource, Sheets, find_image, read_sheets};
 use crate::read::{self, MapReader};
 use crate::yaml::{self, Node, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use tracker_domain::asset::Image;
 use tracker_domain::game::Game;
+use tracker_domain::hint::HintCatalog;
 use tracker_domain::id::{GameId, Identifier, ItemId, PackId};
 use tracker_domain::item::{Counter, ItemDefinition, Mark, MarkValue, Progression, Step, Steps};
 
@@ -43,6 +45,13 @@ pub fn read_game(
         Some(value) => read_lists(value, diagnostics),
         None => Lists::new(),
     };
+    let hint_nodes: HintNodes<'_> = HintNodes {
+        zones: map.optional("zones"),
+        goals: map.optional("goals"),
+        locations: map.optional("locations"),
+        kinds: map.optional("hint_kinds"),
+    };
+    let hints: HintCatalog = read_hint_catalog(&hint_nodes, diagnostics);
     map.finish(diagnostics);
 
     // Sheets may be in any file, so every file is read before the items.
@@ -94,6 +103,7 @@ pub fn read_game(
         id: game_id,
         name: name?,
         items,
+        hints,
     })
 }
 

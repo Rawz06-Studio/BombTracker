@@ -4,6 +4,8 @@
 import initEngine, {
   type DiagnosticView,
   Engine,
+  type HintKindView,
+  type HintRowView,
   type InputEvent,
   type ShortcutName,
 } from "./engine/tracker_wasm.js";
@@ -12,6 +14,7 @@ import { isDesktop, tauriHost } from "./host/tauri.js";
 import { webHost } from "./host/web.js";
 import { listenToArranging } from "./renderer/arrange.js";
 import { showDiagnostics } from "./renderer/diagnostics.js";
+import { closeHintEditor, openHintEditor } from "./renderer/hint-editor.js";
 import { listenToInputs } from "./renderer/inputs.js";
 import { fitPanes, render } from "./renderer/render.js";
 import { createToolbar } from "./renderer/toolbar.js";
@@ -31,6 +34,59 @@ function element(selector: string): HTMLElement {
     throw new Error(`The page has no ${selector} element.`);
   }
   return found;
+}
+
+/** A click on a hint line opens its editor; a right click marks it done. */
+function listenToHints(
+  tracker: HTMLElement,
+  engine: Engine,
+  send: (input: InputEvent) => void,
+): void {
+  const lineOf = (target: EventTarget | null): { line: HTMLElement; list: HTMLElement } | null => {
+    const line = target instanceof Element ? target.closest<HTMLElement>(".hint-row") : null;
+    const list = line?.closest<HTMLElement>(".node-hints") ?? null;
+    return line !== null && list !== null ? { line, list } : null;
+  };
+  tracker.addEventListener("click", (event) => {
+    const found = lineOf(event.target);
+    const { hintList, hintGame, hintKinds } = found?.list.dataset ?? {};
+    if (found === null || !hintList || !hintGame || !hintKinds || !found.line.dataset.hintRow) {
+      return;
+    }
+    const catalog = engine.hintCatalog(hintGame).catalog;
+    if (catalog === undefined || catalog === null) {
+      return;
+    }
+    openHintEditor(
+      found.line,
+      {
+        list: hintList,
+        game: hintGame,
+        kinds: JSON.parse(hintKinds) as HintKindView[],
+        row: JSON.parse(found.line.dataset.hintRow) as HintRowView,
+      },
+      catalog,
+      send,
+    );
+  });
+  tracker.addEventListener("contextmenu", (event) => {
+    const found = lineOf(event.target);
+    const row = found?.line.dataset.hintRow
+      ? (JSON.parse(found.line.dataset.hintRow) as HintRowView)
+      : null;
+    if (found === null || row === null || !found.list.dataset.hintList) {
+      return;
+    }
+    event.preventDefault();
+    if (row.kind !== undefined && row.kind !== null) {
+      send({ type: "toggleHintDone", list: found.list.dataset.hintList, index: row.index });
+    }
+  });
+  document.addEventListener("mousedown", (event) => {
+    if (event.target instanceof Element && !event.target.closest(".hint-editor, .hint-row")) {
+      closeHintEditor();
+    }
+  });
 }
 
 async function start(): Promise<void> {
@@ -102,6 +158,7 @@ async function start(): Promise<void> {
   };
 
   listenToInputs(tracker, send);
+  listenToHints(tracker, engine, send);
   listenToArranging(tracker, send);
   new ResizeObserver(() => fitPanes(tracker)).observe(tracker);
 

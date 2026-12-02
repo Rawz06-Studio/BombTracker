@@ -7,17 +7,18 @@
 pub mod tree;
 
 use crate::tree::{
-    ActionName, ActionsView, AssetRef, FontFace, ItemView, LayoutEntry, PresetEntry, Region,
-    SplitDirection, TextLook, ViewKind, ViewNode, ViewTree,
+    ActionName, ActionsView, AssetRef, FontFace, HintKindView, HintRowView, ItemView, LayoutEntry,
+    PresetEntry, Region, SplitDirection, TextLook, ViewKind, ViewNode, ViewTree,
 };
 use tracker_application::session::Session;
 use tracker_domain::asset::{AssetPath, Image};
 use tracker_domain::composition::{Arrangement, Direction};
+use tracker_domain::hint::{Hint, HintCatalog, HintField, HintSlot, HintValue};
 use tracker_domain::id::{Identifier, ItemId, LayoutId};
 use tracker_domain::item::{ItemDefinition, ItemState, Progression};
 use tracker_domain::layout::{
-    Action, GridColumns, ImageNode, ItemActions, ItemNode, Layout, LayoutNode, LinkLabel, LinkNode,
-    NoteNode, PopupNode, Resize, TextNode,
+    Action, GridColumns, HintLines, HintsNode, ImageNode, ItemActions, ItemNode, Layout,
+    LayoutNode, LinkLabel, LinkNode, NoteNode, PopupNode, Resize, TextNode,
 };
 use tracker_domain::theme::{Rendering, Style, Theme};
 use tracker_domain::tracker::Tracker;
@@ -197,6 +198,15 @@ fn pane_node(session: &Session, layout_id: &LayoutId, fonts: &mut Vec<FontFace>)
     }
 }
 
+/// How a hint value is written in the view and sent back by the editor.
+fn hint_value_text(value: &HintValue) -> String {
+    match value {
+        HintValue::Entry(entry) => entry.to_string(),
+        HintValue::Item(item) => item.to_string(),
+        HintValue::Text(text) => text.clone(),
+    }
+}
+
 /// The content of one layout, its keys starting with `key_prefix`.
 /// `open_popup` is the trigger item of the popup open now, if any.
 pub fn build_layout(
@@ -267,6 +277,7 @@ impl Builder<'_> {
             LayoutNode::Link(link) => (self.link(link), Vec::new()),
             LayoutNode::Note(note) => (self.note(note), Vec::new()),
             LayoutNode::Popup(popup) => return self.popup(popup, key),
+            LayoutNode::Hints(hints) => (self.hints(hints), Vec::new()),
             // A hidden node is left out; a shown one keeps its own key.
             LayoutNode::When(condition, inner) => {
                 return if condition.holds(self.tracker) {
@@ -331,6 +342,149 @@ impl Builder<'_> {
             text: self.tracker.note(&node.note).to_string(),
             lines: node.lines,
             look: self.text_look(None, None),
+        }
+    }
+
+    /// Every line of a hint list, written or not.
+    fn hints(&self, node: &HintsNode) -> ViewKind {
+        let catalog: Option<&HintCatalog> = self.tracker.hint_catalog(&node.game);
+        let kinds: Vec<HintKindView> = node
+            .kinds
+            .iter()
+            .map(|kind| HintKindView {
+                id: kind.to_string(),
+                name: catalog
+                    .and_then(|found| found.kind(kind))
+                    .map_or_else(|| kind.to_string(), |found| found.name.clone()),
+            })
+            .collect();
+        let rows: Vec<HintRowView> = (0..node.lines.count())
+            .map(|index| {
+                let fixed_location: Option<&Identifier> = match &node.lines {
+                    HintLines::Locations(locations) => {
+                        usize::try_from(index).ok().and_then(|at| locations.get(at))
+                    }
+                    HintLines::Free(_) => None,
+                };
+                let slot: HintSlot = HintSlot {
+                    list: node.list.clone(),
+                    index,
+                };
+                self.hint_row(index, self.tracker.hint(&slot), fixed_location, catalog)
+            })
+            .collect();
+        ViewKind::Hints {
+            list: node.list.to_string(),
+            game: node.game.to_string(),
+            kinds,
+            rows,
+            look: self.text_look(None, None),
+        }
+    }
+
+    fn hint_row(
+        &self,
+        index: u32,
+        hint: Option<&Hint>,
+        fixed_location: Option<&Identifier>,
+        catalog: Option<&HintCatalog>,
+    ) -> HintRowView {
+        let fixed_name: Option<String> = fixed_location.map(|location| {
+            catalog
+                .and_then(|found| found.locations.iter().find(|named| &named.id == location))
+                .map_or_else(|| location.to_string(), |named| named.name.clone())
+        });
+        let Some(hint) = hint else {
+            return HintRowView {
+                index,
+                kind: None,
+                summary: fixed_name
+                    .map(|name| format!("{name}: ?"))
+                    .unwrap_or_default(),
+                note: String::new(),
+                done: false,
+                fixed_location: fixed_location.map(ToString::to_string),
+                values: Vec::new(),
+            };
+        };
+        let fields: &[HintField] = catalog
+            .and_then(|found| found.kind(&hint.kind))
+            .map_or(&[], |kind| kind.fields.as_slice());
+        HintRowView {
+            index,
+            kind: Some(hint.kind.to_string()),
+            summary: self.hint_summary(hint, fields, catalog),
+            note: hint.note.clone(),
+            done: hint.done,
+            fixed_location: fixed_location.map(ToString::to_string),
+            values: hint
+                .values
+                .iter()
+                .map(|value| value.as_ref().map(hint_value_text))
+                .collect(),
+        }
+    }
+
+    /// The values of a hint in a few words: a location and its item read
+    /// "Frogs 2: Hookshot", other values are joined by " · ".
+    fn hint_summary(
+        &self,
+        hint: &Hint,
+        fields: &[HintField],
+        catalog: Option<&HintCatalog>,
+    ) -> String {
+        let names: Vec<(HintField, String)> = fields
+            .iter()
+            .zip(&hint.values)
+            .filter_map(|(field, value)| {
+                value
+                    .as_ref()
+                    .map(|written| (*field, self.hint_value_name(*field, written, catalog)))
+            })
+            .collect();
+        let mut parts: Vec<String> = Vec::new();
+        let mut index: usize = 0;
+        while let Some((field, name)) = names.get(index) {
+            match (field, names.get(index + 1)) {
+                (HintField::Location, Some((HintField::Item, item))) => {
+                    parts.push(format!("{name}: {item}"));
+                    index += 2;
+                }
+                (HintField::Location, None) => {
+                    parts.push(format!("{name}: ?"));
+                    index += 1;
+                }
+                (
+                    HintField::Zone
+                    | HintField::Goal
+                    | HintField::Location
+                    | HintField::Item
+                    | HintField::Text,
+                    _,
+                ) => {
+                    parts.push(name.clone());
+                    index += 1;
+                }
+            }
+        }
+        parts.join(" · ")
+    }
+
+    fn hint_value_name(
+        &self,
+        field: HintField,
+        value: &HintValue,
+        catalog: Option<&HintCatalog>,
+    ) -> String {
+        match value {
+            HintValue::Entry(entry) => catalog
+                .and_then(|found| found.choices(field).iter().find(|named| &named.id == entry))
+                .map_or_else(|| entry.to_string(), |named| named.name.clone()),
+            HintValue::Item(item) => self.tracker.definition(item).map_or_else(
+                || item.to_string(),
+                |definition| definition.name().to_string(),
+            ),
+            HintValue::Text(text) => text.clone(),
         }
     }
 
@@ -466,6 +620,7 @@ mod tests {
         Tracker::new(vec![Game {
             id: GameId::new(identifier("oot")),
             name: "Ocarina of Time".to_string(),
+            hints: HintCatalog::empty(),
             items: vec![
                 ItemDefinition::new(
                     item_id("bow"),
@@ -532,7 +687,8 @@ mod tests {
                 | ViewKind::Popup { .. }
                 | ViewKind::Split { .. }
                 | ViewKind::Pane { .. }
-                | ViewKind::Empty { .. } => None,
+                | ViewKind::Empty { .. }
+                | ViewKind::Hints { .. } => None,
             })
             .collect()
     }
@@ -658,6 +814,7 @@ mod tests {
                 id: GameId::new(identifier("oot")),
                 name: "Ocarina of Time".to_string(),
                 items: Vec::new(),
+                hints: HintCatalog::empty(),
             }],
             vec![themed("compact"), themed("notes")],
             Vec::new(),

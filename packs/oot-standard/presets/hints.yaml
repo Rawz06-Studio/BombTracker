@@ -1,0 +1,6 @@
+# yaml-language-server: $schema=../../../schemas/preset.schema.json
+name: Hints
+arrangement:
+  row:
+    - compact: 55%
+    - column: [hints, notes]

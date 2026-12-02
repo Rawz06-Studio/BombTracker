@@ -126,6 +126,7 @@ function hasChildren(kind: ViewKind): boolean {
     case "link":
     case "note":
     case "empty":
+    case "hints":
       return false;
   }
 }
@@ -244,7 +245,38 @@ function applyKind(element: HTMLElement, kind: ViewKind, context: RenderContext)
       element.className = "node-empty";
       element.textContent = kind.message;
       return;
+    case "hints":
+      applyHints(element, kind);
+      return;
   }
+}
+
+/** The lines of a hint list; the editor reads them back from their data. */
+function applyHints(element: HTMLElement, kind: Extract<ViewKind, { type: "hints" }>): void {
+  element.className = "node-hints";
+  element.dataset.hintList = kind.list;
+  element.dataset.hintGame = kind.game;
+  element.dataset.hintKinds = JSON.stringify(kind.kinds);
+  const rows = kind.rows.map((row) => {
+    const line = document.createElement("div");
+    line.className = "hint-row";
+    line.classList.toggle("hint-done", row.done);
+    line.classList.toggle("hint-empty", row.kind === undefined || row.kind === null);
+    line.dataset.hintRow = JSON.stringify(row);
+    applyLook(line, kind.look);
+    const summary = document.createElement("span");
+    summary.className = "hint-summary";
+    summary.textContent = row.summary || "—";
+    line.append(summary);
+    if (row.note !== "") {
+      const note = document.createElement("span");
+      note.className = "hint-note";
+      note.textContent = row.note;
+      line.append(note);
+    }
+    return line;
+  });
+  element.replaceChildren(...rows);
 }
 
 function applyLook(element: HTMLElement, look: TextLook): void {

@@ -7,6 +7,7 @@ pub mod diagnostic;
 pub mod disk;
 pub mod files;
 pub mod game;
+pub mod hints;
 pub mod images;
 pub mod layout;
 pub mod manifest;

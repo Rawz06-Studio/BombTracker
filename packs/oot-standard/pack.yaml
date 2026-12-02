@@ -7,5 +7,5 @@ authors: [RawZ06]
 description: Item tracker for Ocarina of Time Randomizer races and restreams.
 
 games: [oot]
-layouts: [compact, notes]
-presets: [standard]
+layouts: [compact, notes, hints]
+presets: [standard, hints]

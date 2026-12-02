@@ -117,6 +117,67 @@ pub enum InputEvent {
     UsePreset {
         preset: String,
     },
+    /// Writes line `index` of the hint list `list`; values follow the fields
+    /// of the kind, as ids or texts. A blank hint empties the line.
+    SetHint {
+        list: String,
+        index: u32,
+        game: String,
+        kind: String,
+        values: Vec<Option<String>>,
+        note: String,
+        done: bool,
+    },
+    ToggleHintDone {
+        list: String,
+        index: u32,
+    },
+}
+
+/// What a field of a hint holds.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub enum HintFieldName {
+    Zone,
+    Goal,
+    Location,
+    Item,
+    Text,
+}
+
+/// An entry the hint editor offers, such as a zone.
+#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct NamedView {
+    pub id: String,
+    pub name: String,
+}
+
+/// A hint kind and the fields it asks for.
+#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct HintKindChoices {
+    pub id: String,
+    pub name: String,
+    pub fields: Vec<HintFieldName>,
+}
+
+/// Everything the hint editor of a game offers (docs/07-interface.md §3.5).
+#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct HintCatalogView {
+    pub kinds: Vec<HintKindChoices>,
+    pub zones: Vec<NamedView>,
+    pub goals: Vec<NamedView>,
+    pub locations: Vec<NamedView>,
+    pub items: Vec<NamedView>,
+}
+
+/// The hint catalog of a game, if the game is open.
+#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct HintCatalogResult {
+    pub catalog: Option<HintCatalogView>,
 }
 
 /// A key pressed with its modifiers; `command` is Ctrl, or Cmd on macOS.
@@ -157,6 +218,20 @@ pub struct SessionSave {
     pub hidden: Vec<String>,
     pub items: Vec<ItemSave>,
     pub notes: Vec<NoteSave>,
+    #[serde(default)]
+    pub hints: Vec<HintSave>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct HintSave {
+    pub list: String,
+    pub index: u32,
+    pub game: String,
+    pub kind: String,
+    pub values: Vec<Option<String>>,
+    pub note: String,
+    pub done: bool,
 }
 
 /// The zones of the window, as saved.

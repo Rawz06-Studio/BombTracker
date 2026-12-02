@@ -141,7 +141,8 @@ Un clic sur une case de hint ouvre une petite fenêtre de saisie, à côté de l
 - **Always** : l'emplacement est déjà rempli par le layout, le curseur commence sur l'item.
 - **Dual** : deux paires emplacement / item à la suite.
 - **Note** : texte libre, toujours disponible.
-- `Esc` annule ; clic droit sur un hint rempli : le marquer comme traité ou l'effacer.
+- `Esc` annule ; clic droit sur un hint rempli : le marquer comme traité (barré), ou ne plus l'être.
+- [P] Le bouton *Clear* de la fenêtre de saisie efface la ligne ; *Save* (ou `Entrée` dans la note) l'enregistre.
 
 ### 3.6 Rooms [P]
 

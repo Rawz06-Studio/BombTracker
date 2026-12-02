@@ -128,6 +128,15 @@ pub enum ViewKind {
         lines: u32,
         look: TextLook,
     },
+    /// A hint list: one row per line, written or not. The editor needs the
+    /// game's lists, given by `hintCatalog` of the engine.
+    Hints {
+        list: String,
+        game: String,
+        kinds: Vec<HintKindView>,
+        rows: Vec<HintRowView>,
+        look: TextLook,
+    },
     /// Zones of the window side by side or one under the other; `shares`
     /// gives each child its part of the space. `path` identifies the split
     /// when a separator is dragged.
@@ -155,6 +164,31 @@ pub enum ViewKind {
     Popup {
         open: bool,
     },
+}
+
+/// A kind of hint a list can hold.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct HintKindView {
+    pub id: String,
+    pub name: String,
+}
+
+/// One line of a hint list.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct HintRowView {
+    pub index: u32,
+    /// The kind written, or none while the line is empty.
+    pub kind: Option<String>,
+    /// The hint in a few words, such as "Frogs 2: Hookshot".
+    pub summary: String,
+    pub note: String,
+    pub done: bool,
+    /// The location written in the layout, for Always hints.
+    pub fixed_location: Option<String>,
+    /// The raw values, one per field of the kind, to prefill the editor.
+    pub values: Vec<Option<String>>,
 }
 
 /// What an input does on an item, decided by the engine.

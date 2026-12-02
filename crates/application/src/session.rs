@@ -2,6 +2,7 @@
 
 use crate::library::{Library, ThemedLayout};
 use tracker_domain::composition::{Composition, Edge};
+use tracker_domain::hint::{Hint, HintSlot};
 use tracker_domain::id::{Identifier, ItemId, LayoutId};
 use tracker_domain::item::ItemState;
 use tracker_domain::layout::Action;
@@ -137,6 +138,16 @@ impl Session {
         self.tracker.apply(Command::SetNote { note, text })
     }
 
+    /// Writes a hint in a line of a hint list; a blank hint empties it.
+    pub fn write_hint(&mut self, slot: HintSlot, hint: Hint) -> Result<(), CommandError> {
+        self.apply(Command::SetHint { slot, hint })
+    }
+
+    /// Marks a hint as dealt with, or not any more.
+    pub fn toggle_hint_done(&mut self, slot: HintSlot) -> Result<(), CommandError> {
+        self.apply(Command::ToggleHintDone(slot))
+    }
+
     /// Every item back to its start state.
     pub fn reset(&mut self) -> Result<(), CommandError> {
         self.open_popup = None;
@@ -145,13 +156,21 @@ impl Session {
 
     /// Puts back saved states and notes; unknown items and states that no
     /// longer fit are skipped, so that an old save still opens.
-    pub fn restore(&mut self, items: Vec<(ItemId, ItemState)>, notes: Vec<(Identifier, String)>) {
+    pub fn restore(
+        &mut self,
+        items: Vec<(ItemId, ItemState)>,
+        notes: Vec<(Identifier, String)>,
+        hints: Vec<(HintSlot, Hint)>,
+    ) {
         for (item, state) in items {
             // A refused state is a state the edited pack no longer accepts.
             let _skipped = self.tracker.apply(Command::SetItem(item, state));
         }
         for (note, text) in notes {
             let _skipped = self.tracker.apply(Command::SetNote { note, text });
+        }
+        for (slot, hint) in hints {
+            let _skipped = self.tracker.apply(Command::SetHint { slot, hint });
         }
         self.undo.clear();
         self.redo.clear();
@@ -282,6 +301,7 @@ mod tests {
     use super::*;
     use tracker_domain::asset::{AssetPath, Image};
     use tracker_domain::game::Game;
+    use tracker_domain::hint::HintCatalog;
     use tracker_domain::id::{GameId, PackId};
     use tracker_domain::item::{ItemDefinition, Progression};
     use tracker_domain::layout::{ItemActions, ItemNode, Layout, LayoutNode, Resize};
@@ -321,6 +341,7 @@ mod tests {
         let game = Game {
             id: GameId::new(identifier("oot")),
             name: "Ocarina of Time".to_string(),
+            hints: HintCatalog::empty(),
             items: vec![ItemDefinition::new(
                 bow(),
                 "Bow".to_string(),
@@ -417,6 +438,7 @@ mod tests {
         session.restore(
             vec![(bow(), ItemState::at(1)), (ghost, ItemState::at(1))],
             vec![(identifier("notes"), "WotH: Deku".to_string())],
+            Vec::new(),
         );
 
         assert_eq!(session.tracker().state(&bow()), Some(ItemState::at(1)));

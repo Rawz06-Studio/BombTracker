@@ -1,10 +1,13 @@
 //! Converts a session to its saved form and back (docs/06-architecture.md §7).
 
-use crate::dto::{ArrangementSave, ItemSave, NoteSave, PartSave, SessionSave};
+use crate::dto::{ArrangementSave, HintSave, ItemSave, NoteSave, PartSave, SessionSave};
+use crate::hints::{HintParts, hint_from_parts};
 use tracker_application::session::Session;
 use tracker_domain::composition::{Arrangement, Composition, Direction, Part, Split};
+use tracker_domain::hint::{Hint, HintSlot, HintValue};
 use tracker_domain::id::{Identifier, ItemId, LayoutId};
 use tracker_domain::item::ItemState;
+use tracker_domain::tracker::Tracker;
 
 /// The version of the save format; increase it when the format changes.
 pub const SAVE_VERSION: u32 = 1;
@@ -35,6 +38,29 @@ pub fn save(session: &Session) -> SessionSave {
             .map(|(note, text)| NoteSave {
                 note: note.to_string(),
                 text: text.to_string(),
+            })
+            .collect(),
+        hints: session
+            .tracker()
+            .hints()
+            .map(|(slot, hint)| HintSave {
+                list: slot.list.to_string(),
+                index: slot.index,
+                game: hint.game.to_string(),
+                kind: hint.kind.to_string(),
+                values: hint
+                    .values
+                    .iter()
+                    .map(|value| {
+                        value.as_ref().map(|written| match written {
+                            HintValue::Entry(entry) => entry.to_string(),
+                            HintValue::Item(item) => item.to_string(),
+                            HintValue::Text(text) => text.clone(),
+                        })
+                    })
+                    .collect(),
+                note: hint.note.clone(),
+                done: hint.done,
             })
             .collect(),
     }
@@ -100,10 +126,11 @@ fn restore_arrangement(saved: &ArrangementSave) -> Option<Arrangement> {
 pub struct SavedStates {
     pub items: Vec<(ItemId, ItemState)>,
     pub notes: Vec<(Identifier, String)>,
+    pub hints: Vec<(HintSlot, Hint)>,
 }
 
 /// The item states and notes of a save; invalid names are skipped.
-pub fn states(save: &SessionSave) -> SavedStates {
+pub fn states(save: &SessionSave, tracker: &Tracker) -> SavedStates {
     let items: Vec<(ItemId, ItemState)> = save
         .items
         .iter()
@@ -128,5 +155,33 @@ pub fn states(save: &SessionSave) -> SavedStates {
                 .map(|note| (note, saved.text.clone()))
         })
         .collect();
-    SavedStates { items, notes }
+    let hints: Vec<(HintSlot, Hint)> = save
+        .hints
+        .iter()
+        .filter_map(|saved| {
+            let list: Identifier = Identifier::parse(&saved.list).ok()?;
+            let hint: Hint = hint_from_parts(
+                tracker,
+                HintParts {
+                    game: saved.game.clone(),
+                    kind: saved.kind.clone(),
+                    values: saved.values.clone(),
+                    note: saved.note.clone(),
+                    done: saved.done,
+                },
+            )?;
+            Some((
+                HintSlot {
+                    list,
+                    index: saved.index,
+                },
+                hint,
+            ))
+        })
+        .collect();
+    SavedStates {
+        items,
+        notes,
+        hints,
+    }
 }

@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=../../../schemas/layout.schema.json
+name: Hints
+game: oot
+theme: dark
+resize: reflow
+
+content:
+  - text: Way of the Hero
+  - hints:
+      kinds: [woth]
+      max: 5
+  - text: Barren
+  - hints:
+      kinds: [barren]
+      max: 3
+  - text: Path
+  - hints:
+      kinds: [path]
+      max: 3
+  - text: Always
+  - hints:
+      list: always
+      kinds: [always]
+      locations:
+        - song-from-ocarina-of-time
+        - frogs-2
+        - skull-mask
+        - biggoron-sword
+        - skulltula-30
+        - skulltula-40
+        - skulltula-50
+  - text: Sometimes
+  - hints:
+      list: sometimes
+      kinds: [sometimes, dual, item, free]
+      max: 6

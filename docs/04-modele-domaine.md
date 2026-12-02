@@ -193,6 +193,14 @@ Hint {
 }
 ```
 
+### 5.3 Où vivent les hints [P]
+
+Choix fait pendant le développement de M4, à valider :
+
+- Un hint est rangé dans une **ligne d'une liste de hints** (`HintSlot` = nom de liste + numéro de ligne). La liste est déclarée par le nœud `hints` d'un layout (`list:`, par défaut le premier type). Deux layouts qui affichent la même liste montrent les mêmes hints.
+- Un hint est écrit, ou effacé, en entier (`SetHint`, un hint vide efface la ligne) ; `ToggleHintDone` le marque comme traité. Cela remplace `AddHint` / `EditHint` / `RemoveHint` du §4.2.
+- Le hint garde son jeu (`game`), son type, une valeur par champ du type (vide tant qu'elle n'est pas remplie), une note libre et `done`.
+
 Les listes proposées à la saisie (zones, objectifs, emplacements, items) viennent du jeu : la saisie se fait par recherche dans une liste (02, B-H3). [A] Un champ texte libre reste toujours disponible, pour un emplacement absent de la liste ou une précision.
 
 ---

@@ -6,18 +6,21 @@
 //! generated TypeScript types.
 
 pub mod dto;
+mod hints;
 mod preset_file;
 mod save;
 
 use crate::dto::{
-    DiagnosticSeverity, DiagnosticView, EdgeName, InputEvent, KeyInput, LoadResult, PackFilesInput,
-    SessionSave, ShortcutName, ShortcutResult, ViewResult,
+    DiagnosticSeverity, DiagnosticView, EdgeName, HintCatalogResult, HintCatalogView, InputEvent,
+    KeyInput, LoadResult, PackFilesInput, SessionSave, ShortcutName, ShortcutResult, ViewResult,
 };
+use crate::hints::HintParts;
 use tracker_application::library::{Library, ThemedLayout};
 use tracker_application::session::Session;
 use tracker_application::shortcuts::{KeyPress, Shortcut, shortcut_for};
 use tracker_domain::composition::{Composition, Edge, Preset};
 use tracker_domain::game::Game;
+use tracker_domain::hint::{Hint, HintSlot};
 use tracker_domain::id::{Identifier, ItemId, LayoutId};
 use tracker_domain::layout::Action;
 use tracker_domain::theme::Theme;
@@ -133,8 +136,8 @@ impl Engine {
         if let Some(composition) = save::composition(&saved) {
             session.use_composition(composition);
         }
-        let states: save::SavedStates = save::states(&saved);
-        session.restore(states.items, states.notes);
+        let states: save::SavedStates = save::states(&saved, session.tracker());
+        session.restore(states.items, states.notes, states.hints);
         Ok(())
     }
 
@@ -155,6 +158,16 @@ impl Engine {
             Shortcut::Escape => ShortcutName::Escape,
         });
         ShortcutResult { shortcut }.into_ts().map_err(js_error)
+    }
+
+    /// What the hint editor offers for a game.
+    #[wasm_bindgen(js_name = hintCatalog)]
+    pub fn hint_catalog(&self, game: &str) -> Result<Ts<HintCatalogResult>, JsError> {
+        let catalog: Option<HintCatalogView> = self
+            .session
+            .as_ref()
+            .and_then(|session| hints::catalog_view(session, game));
+        HintCatalogResult { catalog }.into_ts().map_err(js_error)
     }
 
     /// The composition on screen as a preset file called `name`.
@@ -306,6 +319,37 @@ fn apply_input(session: &mut Session, event: InputEvent) -> Result<(), JsError> 
             };
             session.resize(&indices, &shares);
             Ok(())
+        }
+        InputEvent::SetHint {
+            list,
+            index,
+            game,
+            kind,
+            values,
+            note,
+            done,
+        } => {
+            let slot: HintSlot = HintSlot {
+                list: Identifier::parse(&list).map_err(js_error)?,
+                index,
+            };
+            let parts: HintParts = HintParts {
+                game,
+                kind,
+                values,
+                note,
+                done,
+            };
+            let hint: Hint = hints::hint_from_parts(session.tracker(), parts)
+                .ok_or_else(|| JsError::new("this hint does not fit its game"))?;
+            session.write_hint(slot, hint).map_err(js_error)
+        }
+        InputEvent::ToggleHintDone { list, index } => {
+            let slot: HintSlot = HintSlot {
+                list: Identifier::parse(&list).map_err(js_error)?,
+                index,
+            };
+            session.toggle_hint_done(slot).map_err(js_error)
         }
         InputEvent::UsePreset { preset } => {
             let id: LayoutId = LayoutId::parse(&preset).map_err(js_error)?;

@@ -9,16 +9,19 @@ use crate::suggest::with_suggestion;
 use crate::yaml::{Key, Node, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use tracker_domain::asset::Image;
+use tracker_domain::hint::{HintCatalog, HintField};
 use tracker_domain::id::{GameId, Identifier, ItemId, LayoutId, PackId};
 use tracker_domain::item::ItemDefinition;
 use tracker_domain::layout::{
-    Action, Condition, Container, Grid, GridColumns, ImageNode, ItemActions, ItemNode, Layout,
-    LayoutNode, LinkLabel, LinkNode, NoteNode, PopupNode, Resize, TextNode,
+    Action, Condition, Container, Grid, GridColumns, HintLines, HintsNode, ImageNode, ItemActions,
+    ItemNode, Layout, LayoutNode, LinkLabel, LinkNode, NoteNode, PopupNode, Resize, TextNode,
 };
 
 /// What reading a layout needs to know: the items, styles and files it may use.
 pub struct LayoutContext<'a> {
     pub items: &'a BTreeMap<ItemId, ItemDefinition>,
+    /// The hint kinds and lists of each game, for hint lists.
+    pub hint_catalogs: &'a BTreeMap<GameId, HintCatalog>,
     /// The theme of the layout, already read, and its style names.
     pub theme: Option<&'a Identifier>,
     pub styles: &'a BTreeSet<Identifier>,
@@ -28,9 +31,13 @@ pub struct LayoutContext<'a> {
 }
 
 /// Every node key, for suggestions.
-const NODE_KINDS: [&str; 11] = [
-    "row", "column", "grid", "item", "text", "spacer", "image", "link", "note", "popup", "include",
+const NODE_KINDS: [&str; 12] = [
+    "row", "column", "grid", "item", "text", "spacer", "image", "link", "note", "popup", "hints",
+    "include",
 ];
+
+/// The number of lines of a free hint list that does not say.
+const DEFAULT_HINT_LINES: u32 = 5;
 
 /// The number of lines of a note that does not say.
 const DEFAULT_NOTE_LINES: u32 = 3;
@@ -256,6 +263,7 @@ impl NodeReader<'_> {
                     .map(|note| LayoutNode::Note(NoteNode { note, lines }))
             }
             "popup" => self.popup(value, state).map(LayoutNode::Popup),
+            "hints" => self.hints(value, state.diagnostics).map(LayoutNode::Hints),
             "text" => {
                 let style: Option<Identifier> = self.style(options, state.diagnostics);
                 read::text(value, state.diagnostics)
@@ -266,7 +274,7 @@ impl NodeReader<'_> {
             unknown => {
                 let message: String = with_suggestion(
                     format!(
-                        "unknown node `{unknown}`: expected row, column, grid, item, text, spacer, image, link, note, popup or include"
+                        "unknown node `{unknown}`: expected row, column, grid, item, text, spacer, image, link, note, popup, hints or include"
                     ),
                     unknown,
                     NODE_KINDS,
@@ -397,6 +405,68 @@ impl NodeReader<'_> {
         Some(PopupNode {
             trigger,
             content: self.children(content?, state),
+        })
+    }
+
+    /// `hints: [woth]` or `hints: { list, kinds, max, locations }`
+    /// (docs/05-format-packs.md §6.2).
+    fn hints(&self, node: &Node, diagnostics: &mut Diagnostics) -> Option<HintsNode> {
+        let Some(game) = self.default_game else {
+            diagnostics.error(
+                &node.position,
+                "a hint list needs the `game:` of its layout".to_string(),
+            );
+            return None;
+        };
+        let catalog: &HintCatalog = self.context.hint_catalogs.get(game)?;
+        let options: HintListOptions<'_> = match &node.value {
+            Value::List(_) => HintListOptions {
+                kinds: node,
+                list: None,
+                max: None,
+                locations: None,
+            },
+            Value::Null
+            | Value::Boolean(_)
+            | Value::Integer(_)
+            | Value::Float(_)
+            | Value::Text(_)
+            | Value::Map(_) => {
+                let mut map: MapReader<'_> = MapReader::of(node, "a hint list", diagnostics)?;
+                let kinds: Option<&Node> = map.required("kinds", diagnostics);
+                let list: Option<&Node> = map.optional("list");
+                let max: Option<&Node> = map.optional("max");
+                let locations: Option<&Node> = map.optional("locations");
+                map.finish(diagnostics);
+                HintListOptions {
+                    kinds: kinds?,
+                    list,
+                    max,
+                    locations,
+                }
+            }
+        };
+        let kinds: Vec<Identifier> = hint_kinds(options.kinds, catalog, diagnostics)?;
+        let first_kind: Identifier = kinds.first().cloned()?;
+        let list: Identifier = match options.list {
+            Some(list) => read::identifier(list, diagnostics)?,
+            None => first_kind.clone(),
+        };
+        let lines: HintLines = match (options.locations, options.max) {
+            (Some(locations), _) => HintLines::Locations(fixed_locations(
+                locations,
+                &first_kind,
+                catalog,
+                diagnostics,
+            )?),
+            (None, Some(max)) => HintLines::Free(read::unsigned(max, diagnostics)?),
+            (None, None) => HintLines::Free(DEFAULT_HINT_LINES),
+        };
+        Some(HintsNode {
+            list,
+            game: game.clone(),
+            kinds,
+            lines,
         })
     }
 
@@ -790,4 +860,85 @@ fn read_resize(node: &Node, diagnostics: &mut Diagnostics) -> Option<Resize> {
             None
         }
     }
+}
+
+/// The keys of the long form of a hint list.
+struct HintListOptions<'a> {
+    kinds: &'a Node,
+    list: Option<&'a Node>,
+    max: Option<&'a Node>,
+    locations: Option<&'a Node>,
+}
+
+/// The hint kinds of a list, each declared by the game.
+fn hint_kinds(
+    node: &Node,
+    catalog: &HintCatalog,
+    diagnostics: &mut Diagnostics,
+) -> Option<Vec<Identifier>> {
+    let mut kinds: Vec<Identifier> = Vec::new();
+    for entry in read::list(node, diagnostics)? {
+        let kind: Identifier = read::identifier(entry, diagnostics)?;
+        if catalog.kind(&kind).is_none() {
+            diagnostics.error(
+                &entry.position,
+                with_suggestion(
+                    format!(
+                        "unknown hint kind `{kind}`: declare it under `hint_kinds:` in game.yaml"
+                    ),
+                    kind.as_str(),
+                    catalog.kinds.iter().map(|known| known.id.as_str()),
+                ),
+            );
+            return None;
+        }
+        kinds.push(kind);
+    }
+    if kinds.is_empty() {
+        diagnostics.error(
+            &node.position,
+            "a hint list needs at least one kind".to_string(),
+        );
+        return None;
+    }
+    Some(kinds)
+}
+
+/// `locations: [frogs-2, ...]`: one line per location, for a kind whose first
+/// field is a location (Always hints).
+fn fixed_locations(
+    node: &Node,
+    kind: &Identifier,
+    catalog: &HintCatalog,
+    diagnostics: &mut Diagnostics,
+) -> Option<Vec<Identifier>> {
+    let takes_location: bool = catalog
+        .kind(kind)
+        .is_some_and(|found| found.fields.first() == Some(&HintField::Location));
+    if !takes_location {
+        diagnostics.error(
+            &node.position,
+            format!("`locations` needs a hint kind whose first field is a location, not `{kind}`"),
+        );
+        return None;
+    }
+    let mut locations: Vec<Identifier> = Vec::new();
+    for entry in read::list(node, diagnostics)? {
+        let location: Identifier = read::identifier(entry, diagnostics)?;
+        if !catalog.locations.iter().any(|named| named.id == location) {
+            diagnostics.error(
+                &entry.position,
+                with_suggestion(
+                    format!(
+                        "unknown location `{location}`: declare it under `locations:` in game.yaml"
+                    ),
+                    location.as_str(),
+                    catalog.locations.iter().map(|named| named.id.as_str()),
+                ),
+            );
+            return None;
+        }
+        locations.push(location);
+    }
+    Some(locations)
 }

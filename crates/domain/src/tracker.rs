@@ -2,6 +2,7 @@
 //! through commands (docs/04-modele-domaine.md §4).
 
 use crate::game::Game;
+use crate::hint::{Hint, HintCatalog, HintError, HintSlot};
 use crate::id::{GameId, Identifier, ItemId};
 use crate::item::{ItemDefinition, ItemState};
 use std::collections::BTreeMap;
@@ -20,6 +21,10 @@ pub enum Command {
     SetItem(ItemId, ItemState),
     /// The text of a note of the layout.
     SetNote { note: Identifier, text: String },
+    /// Writes a hint in a line of a hint list; a blank hint empties it.
+    SetHint { slot: HintSlot, hint: Hint },
+    /// Marks a hint as dealt with, or not any more.
+    ToggleHintDone(HintSlot),
     /// Every item back to its start state, every note emptied.
     Reset,
 }
@@ -29,6 +34,8 @@ pub enum Command {
 pub enum CommandError {
     UnknownItem(ItemId),
     InvalidState { item: ItemId, state: ItemState },
+    UnknownGame(GameId),
+    InvalidHint(HintError),
 }
 
 impl fmt::Display for CommandError {
@@ -40,6 +47,8 @@ impl fmt::Display for CommandError {
                 "progress {} does not fit item {item}",
                 state.progress
             ),
+            CommandError::UnknownGame(game) => write!(formatter, "unknown game {game}"),
+            CommandError::InvalidHint(error) => write!(formatter, "{error}"),
         }
     }
 }
@@ -71,6 +80,10 @@ pub struct Tracker {
     states: BTreeMap<ItemId, ItemState>,
     /// The notes that are not empty.
     notes: BTreeMap<Identifier, String>,
+    /// The hint kinds and lists of each game.
+    hint_catalogs: BTreeMap<GameId, HintCatalog>,
+    /// The hints written, by line of hint list.
+    hints: BTreeMap<HintSlot, Hint>,
 }
 
 impl Tracker {
@@ -78,10 +91,12 @@ impl Tracker {
     pub fn new(games: Vec<Game>) -> Result<Tracker, TrackerError> {
         let mut game_ids: Vec<GameId> = Vec::new();
         let mut definitions: BTreeMap<ItemId, ItemDefinition> = BTreeMap::new();
+        let mut hint_catalogs: BTreeMap<GameId, HintCatalog> = BTreeMap::new();
         for game in games {
             if game_ids.contains(&game.id) {
                 return Err(TrackerError::DuplicateGame(game.id));
             }
+            hint_catalogs.insert(game.id.clone(), game.hints);
             game_ids.push(game.id);
             for definition in game.items {
                 let id: ItemId = definition.id().clone();
@@ -95,6 +110,8 @@ impl Tracker {
             definitions,
             states: BTreeMap::new(),
             notes: BTreeMap::new(),
+            hint_catalogs,
+            hints: BTreeMap::new(),
         })
     }
 
@@ -116,7 +133,36 @@ impl Tracker {
             }
         }
         self.notes = previous.notes.clone();
+        for (slot, hint) in &previous.hints {
+            if self.check_hint(hint).is_ok() {
+                self.hints.insert(slot.clone(), hint.clone());
+            }
+        }
         self
+    }
+
+    /// The hint kinds and lists of a game.
+    pub fn hint_catalog(&self, game: &GameId) -> Option<&HintCatalog> {
+        self.hint_catalogs.get(game)
+    }
+
+    /// The hint written in a line of a hint list, if any.
+    pub fn hint(&self, slot: &HintSlot) -> Option<&Hint> {
+        self.hints.get(slot)
+    }
+
+    /// Every hint written, for saves.
+    pub fn hints(&self) -> impl Iterator<Item = (&HintSlot, &Hint)> {
+        self.hints.iter()
+    }
+
+    fn check_hint(&self, hint: &Hint) -> Result<(), CommandError> {
+        let catalog: &HintCatalog = self
+            .hint_catalogs
+            .get(&hint.game)
+            .ok_or_else(|| CommandError::UnknownGame(hint.game.clone()))?;
+        hint.check(catalog, &|item| self.definitions.contains_key(item))
+            .map_err(CommandError::InvalidHint)
     }
 
     /// The items that left their start state, for saves.
@@ -188,9 +234,25 @@ impl Tracker {
                 }
                 Ok(())
             }
+            Command::SetHint { slot, hint } => {
+                self.check_hint(&hint)?;
+                if hint.is_blank() {
+                    self.hints.remove(&slot);
+                } else {
+                    self.hints.insert(slot, hint);
+                }
+                Ok(())
+            }
+            Command::ToggleHintDone(slot) => {
+                if let Some(hint) = self.hints.get_mut(&slot) {
+                    hint.done = !hint.done;
+                }
+                Ok(())
+            }
             Command::Reset => {
                 self.states.clear();
                 self.notes.clear();
+                self.hints.clear();
                 Ok(())
             }
         }
@@ -257,6 +319,7 @@ mod tests {
             id: oot(),
             name: "Ocarina of Time".to_string(),
             items: vec![toggle("bow"), toggle("fire-arrow")],
+            hints: HintCatalog::empty(),
         }])
         .unwrap()
     }
@@ -365,6 +428,7 @@ mod tests {
             id: oot(),
             name: "Ocarina of Time".to_string(),
             items: vec![toggle("bow"), toggle("ice-arrow")],
+            hints: HintCatalog::empty(),
         }])
         .unwrap();
 
@@ -379,11 +443,63 @@ mod tests {
     }
 
     #[test]
+    fn hints_are_written_marked_and_cleared() {
+        let mut tracker = Tracker::new(vec![Game {
+            id: oot(),
+            name: "Ocarina of Time".to_string(),
+            items: vec![toggle("bow")],
+            hints: crate::hint::HintCatalog {
+                kinds: vec![crate::hint::HintKind {
+                    id: Identifier::parse("woth").unwrap(),
+                    name: "Way of the Hero".to_string(),
+                    fields: vec![crate::hint::HintField::Zone],
+                }],
+                zones: vec![crate::hint::Named {
+                    id: Identifier::parse("deku-tree").unwrap(),
+                    name: "Deku Tree".to_string(),
+                }],
+                goals: Vec::new(),
+                locations: Vec::new(),
+            },
+        }])
+        .unwrap();
+        let slot = HintSlot {
+            list: Identifier::parse("woth").unwrap(),
+            index: 0,
+        };
+        let hint = Hint {
+            game: oot(),
+            kind: Identifier::parse("woth").unwrap(),
+            values: vec![Some(crate::hint::HintValue::Entry(
+                Identifier::parse("deku-tree").unwrap(),
+            ))],
+            note: String::new(),
+            done: false,
+        };
+
+        tracker
+            .apply(Command::SetHint {
+                slot: slot.clone(),
+                hint,
+            })
+            .unwrap();
+        tracker
+            .apply(Command::ToggleHintDone(slot.clone()))
+            .unwrap();
+        let marked = tracker.hint(&slot).map(|written| written.done);
+        tracker.apply(Command::Reset).unwrap();
+
+        assert_eq!(marked, Some(true));
+        assert_eq!(tracker.hint(&slot), None);
+    }
+
+    #[test]
     fn the_same_game_cannot_be_opened_twice() {
         let game = Game {
             id: oot(),
             name: "Ocarina of Time".to_string(),
             items: Vec::new(),
+            hints: HintCatalog::empty(),
         };
 
         let result = Tracker::new(vec![game.clone(), game]);

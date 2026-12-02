@@ -6,6 +6,7 @@
 pub mod asset;
 pub mod composition;
 pub mod game;
+pub mod hint;
 pub mod id;
 pub mod item;
 pub mod layout;

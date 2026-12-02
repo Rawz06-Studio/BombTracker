@@ -303,6 +303,45 @@
             "lines": {
               "type": "integer",
               "minimum": 1
+            },
+            "hints": {
+              "description": "A hint list: [kinds] or { list, kinds, max, locations }.",
+              "oneOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/identifier"
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "kinds"
+                  ],
+                  "properties": {
+                    "list": {
+                      "$ref": "#/$defs/identifier"
+                    },
+                    "kinds": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/identifier"
+                      }
+                    },
+                    "max": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "locations": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/identifier"
+                      }
+                    }
+                  }
+                }
+              ]
             }
           },
           "additionalProperties": false

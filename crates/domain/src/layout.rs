@@ -3,7 +3,7 @@
 //! tracker state and the renderer turns its clicks into commands.
 
 use crate::asset::Image;
-use crate::id::{Identifier, ItemId, LayoutId};
+use crate::id::{GameId, Identifier, ItemId, LayoutId};
 use crate::item::{ItemDefinition, ItemState};
 use crate::tracker::Tracker;
 
@@ -59,6 +59,8 @@ pub enum LayoutNode {
     Note(NoteNode),
     /// Items that open under a trigger item (the old sub-menus).
     Popup(PopupNode),
+    /// A list of hints (docs/05-format-packs.md §6.2).
+    Hints(HintsNode),
     /// A node shown only while the condition holds (`visible_if`).
     When(Box<Condition>, Box<LayoutNode>),
 }
@@ -188,6 +190,38 @@ pub struct LinkNode {
 pub struct NoteNode {
     pub note: Identifier,
     pub lines: u32,
+}
+
+/// A hint list: its lines keep the hints the player writes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HintsNode {
+    /// Names the list in the state: two nodes with the same list show the
+    /// same hints.
+    pub list: Identifier,
+    /// The game whose hint kinds and lists the hints use.
+    pub game: GameId,
+    /// The kinds a line can hold; the first one is chosen by default.
+    pub kinds: Vec<Identifier>,
+    pub lines: HintLines,
+}
+
+/// The lines of a hint list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HintLines {
+    /// Up to this many hints, written freely.
+    Free(u32),
+    /// One line per location, written in the layout: Always hints, where
+    /// only the item is left to fill.
+    Locations(Vec<Identifier>),
+}
+
+impl HintLines {
+    pub fn count(&self) -> u32 {
+        match self {
+            HintLines::Free(count) => *count,
+            HintLines::Locations(locations) => u32::try_from(locations.len()).unwrap_or(u32::MAX),
+        }
+    }
 }
 
 /// Items shown under `trigger` while its popup is open.

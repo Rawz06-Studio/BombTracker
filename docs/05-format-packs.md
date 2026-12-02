@@ -345,6 +345,12 @@ content:
             right_click: advance
 ```
 
+Le nœud `hints` [P] :
+
+- forme courte : `hints: [woth]`, une liste libre de 5 lignes ;
+- forme longue : `kinds` (les types acceptés, le premier par défaut), `list` (le nom de la liste dans l'état, par défaut le premier type), `max` (nombre de lignes, 5 par défaut) ou `locations` (une ligne par emplacement écrit en dur, pour un type dont le premier champ est un emplacement) ;
+- le layout doit avoir un `game:`.
+
 Exemple de layout de hints :
 
 ```yaml

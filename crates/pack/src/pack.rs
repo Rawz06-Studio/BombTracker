@@ -12,7 +12,8 @@ use crate::yaml::Node;
 use std::collections::{BTreeMap, BTreeSet};
 use tracker_domain::composition::Preset;
 use tracker_domain::game::Game;
-use tracker_domain::id::{Identifier, ItemId, LayoutId, PackId};
+use tracker_domain::hint::HintCatalog;
+use tracker_domain::id::{GameId, Identifier, ItemId, LayoutId, PackId};
 use tracker_domain::item::ItemDefinition;
 use tracker_domain::item::Progression;
 use tracker_domain::layout::{Layout, LayoutNode, LinkLabel};
@@ -86,6 +87,10 @@ fn read_everything(
                 .map(|item| (item.id().clone(), item.clone()))
         })
         .collect();
+    let hint_catalogs: BTreeMap<GameId, HintCatalog> = games
+        .iter()
+        .map(|game| (game.id.clone(), game.hints.clone()))
+        .collect();
     let mut themes: BTreeMap<Identifier, Theme> = BTreeMap::new();
     let mut layouts: Vec<Layout> = Vec::new();
     for name in &manifest.layouts {
@@ -111,6 +116,7 @@ fn read_everything(
             .unwrap_or_default();
         let layout_context: LayoutContext<'_> = LayoutContext {
             items: &items,
+            hint_catalogs: &hint_catalogs,
             theme: theme_name.as_ref(),
             styles: &styles,
             files,
@@ -209,7 +215,8 @@ fn collect_layout_assets(nodes: &[LayoutNode], used: &mut BTreeSet<String>) {
             LayoutNode::Item(_)
             | LayoutNode::Text(_)
             | LayoutNode::Spacer(_)
-            | LayoutNode::Note(_) => {}
+            | LayoutNode::Note(_)
+            | LayoutNode::Hints(_) => {}
         }
     }
 }
@@ -778,6 +785,69 @@ mod tests {
         let report = read_pack(&files);
 
         assert!(messages(&report)[0].contains("did you mean `compact`?"));
+    }
+
+    #[test]
+    fn hint_lists_use_the_kinds_and_locations_of_their_game() {
+        let files = pack_files(&[
+            (
+                "games/oot/game.yaml",
+                "name: Ocarina of Time\nfiles: [items]\nzones:\n  deku-tree: Deku Tree\n  lost-woods: Lost Woods\ngoals:\n  volvagia: Volvagia\nlocations:\n  frogs-2: Frogs 2\n  skull-mask: Skull Mask\nhint_kinds:\n  woth: { name: Way of the Hero, fields: [zone] }\n  always: { name: Always, fields: [location, item] }\n  path: { name: Path, fields: [zone, goal] }\n",
+            ),
+            (
+                "layouts/compact.yaml",
+                "name: Compact\ngame: oot\ncontent:\n  - hints: [woth]\n  - hints:\n      list: always\n      kinds: [always]\n      locations: [frogs-2, skull-mask]\n",
+            ),
+        ]);
+
+        let report = read_pack(&files);
+
+        assert!(
+            report
+                .diagnostics
+                .iter()
+                .all(|diagnostic| diagnostic.severity == Severity::Warning),
+            "{:?}",
+            messages(&report)
+        );
+        let pack = report.pack.unwrap();
+        assert_eq!(pack.games[0].hints.zones.len(), 2);
+        let LayoutNode::Hints(free) = &pack.layouts[0].content[0] else {
+            panic!("the first node is a hint list");
+        };
+        assert_eq!(free.lines.count(), 5);
+        let LayoutNode::Hints(always) = &pack.layouts[0].content[1] else {
+            panic!("the second node is a hint list");
+        };
+        assert_eq!(always.lines.count(), 2);
+    }
+
+    #[test]
+    fn hint_lists_report_unknown_kinds_and_locations() {
+        let files = pack_files(&[
+            (
+                "games/oot/game.yaml",
+                "name: Ocarina of Time\nfiles: [items]\nzones:\n  deku-tree: Deku Tree\n  lost-woods: Lost Woods\ngoals:\n  volvagia: Volvagia\nlocations:\n  frogs-2: Frogs 2\n  skull-mask: Skull Mask\nhint_kinds:\n  woth: { name: Way of the Hero, fields: [zone] }\n  always: { name: Always, fields: [location, item] }\n  path: { name: Path, fields: [zone, goal] }\n",
+            ),
+            (
+                "layouts/compact.yaml",
+                "name: Compact\ngame: oot\ncontent:\n  - hints: [wtoh]\n  - hints:\n      kinds: [always]\n      locations: [frog-2]\n",
+            ),
+        ]);
+
+        let report = read_pack(&files);
+
+        let found = messages(&report);
+        assert!(
+            found
+                .iter()
+                .any(|message| message.contains("did you mean `woth`?"))
+        );
+        assert!(
+            found
+                .iter()
+                .any(|message| message.contains("did you mean `frogs-2`?"))
+        );
     }
 
     #[test]
