@@ -1,5 +1,47 @@
-//! Room server and host of the web version.
-//!
-//! Layer 4 of the Clean Architecture (docs/03-rules.md §2.3).
+//! Starts the room server (docs/06-architecture.md §6 and §9).
 
-fn main() {}
+use std::process::ExitCode;
+use std::sync::Arc;
+use std::time::Duration;
+use tracker_server::config::Config;
+use tracker_server::hub::Hub;
+
+/// How often idle rooms are looked for.
+const CLEANUP_INTERVAL: Duration = Duration::from_secs(60);
+
+#[tokio::main]
+async fn main() -> ExitCode {
+    let config: Config = match Config::from_env() {
+        Ok(config) => config,
+        Err(message) => {
+            eprintln!("error: {message}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let hub: Arc<Hub> = Arc::new(Hub::new(config.max_rooms));
+    let cleaner: Arc<Hub> = Arc::clone(&hub);
+    let timeout: Duration = config.room_idle_timeout;
+    tokio::spawn(async move {
+        let mut ticks = tokio::time::interval(CLEANUP_INTERVAL);
+        loop {
+            ticks.tick().await;
+            cleaner.remove_idle(timeout);
+        }
+    });
+    let listener = match tokio::net::TcpListener::bind(&config.bind).await {
+        Ok(listener) => listener,
+        Err(error) => {
+            eprintln!("error: cannot listen on {}: {error}", config.bind);
+            return ExitCode::FAILURE;
+        }
+    };
+    println!("RawZTracker server on {}", config.bind);
+    let app = tracker_server::app(hub, config.web_dir.as_deref());
+    match tracker_server::serve(listener, app).await {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("error: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}

@@ -215,6 +215,12 @@ Rechargement à chaud (desktop) :
   - il n'est **pas inclus** dans le lien de la room : on le transmet séparément.
 - Tous les participants doivent avoir les **packs de la composition** (mêmes identifiants, versions compatibles). Il manque un pack : le client l'affiche (« install oot-standard 1.2 ») ; avec le store (Should), il propose de le télécharger.
 - Pas de limite de participants (04 §8). Limites techniques anti-abus : taille des messages, nombre de rooms, débit par connexion.
+- [P] Valeurs choisies pour la v1 (à confirmer par RawZ06) :
+  - message de 256 Ko au plus ; au-delà de 60 messages par seconde, la connexion est refusée (`TooFast`) et fermée ;
+  - 5 mauvais mots de passe par connexion (`TooManyAttempts`, puis fermeture) et 20 par adresse sur 10 minutes ;
+  - derrière Traefik, l'adresse du joueur est la **dernière** entrée de `X-Forwarded-For` (celle qu'ajoute le proxy ; les précédentes peuvent être forgées) ;
+  - nom de room : 64 caractères au plus ; nom de participant : tronqué à 32 caractères ;
+  - un participant trop lent pour suivre (plus de 256 messages en retard) est déconnecté ; il se reconnecte et reçoit un `Snapshot`.
 - [A] **Gardées en mémoire uniquement** (perdues si le serveur redémarre).
 - [A] **Supprimées après une période sans activité**, réglable par variable d'environnement : `ROOM_IDLE_TIMEOUT`, **12 h par défaut**. Toute modification de l'état remet le compteur à zéro.
 - Reconnexion automatique : le client renvoie `Join`, reçoit un `Snapshot` et réapplique ses changements non confirmés.
@@ -274,7 +280,8 @@ Règle : **YAML pour ce qu'un humain écrit, JSON pour ce que la machine écrit.
 | --- | --- | --- |
 | `BIND` | `0.0.0.0:3000` | Adresse d'écoute |
 | `ROOM_IDLE_TIMEOUT` | `12h` | Délai sans activité avant suppression d'une room |
-| `MAX_ROOMS` | à définir | Limite anti-abus |
+| `MAX_ROOMS` | `1000` [P] | Limite anti-abus |
+| `WEB_DIR` | aucun [P] | Dossier de la version web à servir à côté de `/ws` ; absent, le serveur ne sert que les rooms |
 
 ### Formats distribués [A]
 
