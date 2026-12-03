@@ -2,5 +2,5 @@
 name: Hints
 arrangement:
   row:
-    - compact: 55%
+    - oot64: 55%
     - column: [hints, notes]

@@ -4,16 +4,19 @@ files: [items, sheets]
 
 lists:
   dungeons:
-    - { id: unknown, label: "?" }
+    - { id: unknown, label: "????" }
+    - { id: free, label: FREE }
     - { id: deku, label: DEKU }
     - { id: dodongo, label: DC }
     - { id: jabu, label: JABU }
-    - { id: forest, label: FOR }
-    - { id: fire, label: FIR }
-    - { id: water, label: WAT }
-    - { id: shadow, label: SHA }
-    - { id: spirit, label: SPI }
-    - { id: free, label: FREE }
+    - { id: forest, label: FOREST }
+    - { id: fire, label: FIRE }
+    - { id: water, label: WATER }
+    - { id: shadow, label: SHADOW }
+    - { id: spirit, label: SPIRIT }
+  checked:
+    - { id: no, label: "" }
+    - { id: yes, image: song-check }
 
 # Hint regions (docs/05-format-packs.md §4.1). To check against the OoTR
 # version used in races: names and coverage follow the randomizer's regions.

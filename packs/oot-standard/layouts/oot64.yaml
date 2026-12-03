@@ -1,0 +1,82 @@
+# yaml-language-server: $schema=../../../schemas/layout.schema.json
+# The OoT 64 template by LinSoraK: every item in its slot of the frame.
+name: OoT 64
+game: oot
+theme: oot64
+background: oot64
+
+place:
+  # Inventory
+  - deku-stick
+  - deku-nut
+  - bomb-bag
+  - bow
+  - fire-arrow
+  - dins-fire
+  - slingshot
+  - ocarina
+  - bombchus
+  - hookshot
+  - ice-arrow
+  - farores-wind
+  - boomerang
+  - lens-of-truth
+  - magic-bean
+  - megaton-hammer
+  - light-arrow
+  - nayrus-love
+  - bottle-1
+  - bottle-2
+  - bottle-3
+  - bottle-4
+  - adult-trade
+  - child-trade
+
+  # Equipment
+  - kokiri-sword
+  - master-sword
+  - biggoron-sword
+  - deku-shield
+  - hylian-shield
+  - mirror-shield
+  - kokiri-tunic
+  - goron-tunic
+  - zora-tunic
+  - kokiri-boots
+  - iron-boots
+  - hover-boots
+
+  # Upgrades and quest items
+  - { item: go-mode, style: go-mode }
+  - { item: gold-skulltula, style: counter }
+  - magic
+  - { item: wallet, style: counter }
+  - gerudo-card
+  - stone-of-agony
+  - scale
+  - strength
+
+  # Dungeon rewards: a right click chooses the dungeon.
+  - { item: kokiri-emerald, on: { right_click: cycle_mark } }
+  - { item: goron-ruby, on: { right_click: cycle_mark } }
+  - { item: zora-sapphire, on: { right_click: cycle_mark } }
+  - { item: forest-medallion, on: { right_click: cycle_mark } }
+  - { item: fire-medallion, on: { right_click: cycle_mark } }
+  - { item: water-medallion, on: { right_click: cycle_mark } }
+  - { item: shadow-medallion, on: { right_click: cycle_mark } }
+  - { item: spirit-medallion, on: { right_click: cycle_mark } }
+  - { item: light-medallion, on: { right_click: cycle_mark } }
+
+  # Songs: a right click checks the song's location.
+  - { item: zeldas-lullaby, on: { right_click: cycle_mark } }
+  - { item: eponas-song, on: { right_click: cycle_mark } }
+  - { item: sarias-song, on: { right_click: cycle_mark } }
+  - { item: suns-song, on: { right_click: cycle_mark } }
+  - { item: song-of-time, on: { right_click: cycle_mark } }
+  - { item: song-of-storms, on: { right_click: cycle_mark } }
+  - { item: minuet-of-forest, on: { right_click: cycle_mark } }
+  - { item: bolero-of-fire, on: { right_click: cycle_mark } }
+  - { item: serenade-of-water, on: { right_click: cycle_mark } }
+  - { item: requiem-of-spirit, on: { right_click: cycle_mark } }
+  - { item: nocturne-of-shadow, on: { right_click: cycle_mark } }
+  - { item: prelude-of-light, on: { right_click: cycle_mark } }
