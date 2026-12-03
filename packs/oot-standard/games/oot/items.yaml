@@ -4,24 +4,28 @@ items:
   # First row of the inventory
   deku-stick:
     name: Deku Stick
+    text: { at: down-left, shift: { down: 4 }, font_size: 14 }
     steps:
       - { name: Deku Stick }
       - { name: Deku Stick, text: 20 }
       - { name: Deku Stick, text: 30 }
   deku-nut:
     name: Deku Nut
+    text: { at: down-left, shift: { down: 4 }, font_size: 14 }
     steps:
       - { name: Deku Nut }
       - { name: Deku Nut, text: 30 }
       - { name: Deku Nut, text: 40 }
   bomb-bag:
     name: Bomb Bag
+    text: { at: down-left, shift: { down: 4 }, font_size: 14 }
     steps:
       - { name: Bomb Bag }
       - { name: Bomb Bag, text: 30 }
       - { name: Bomb Bag, text: 40 }
   bow:
     name: Fairy Bow
+    text: { at: down-left, shift: { down: 4 }, font_size: 14 }
     steps:
       - { name: Fairy Bow }
       - { name: Fairy Bow, text: 40 }
@@ -31,6 +35,7 @@ items:
 
   slingshot:
     name: Fairy Slingshot
+    text: { at: down-left, shift: { down: 4 }, font_size: 14 }
     steps:
       - { name: Fairy Slingshot }
       - { name: Fairy Slingshot, text: 40 }
@@ -179,6 +184,7 @@ items:
   go-mode: Go Mode
   gold-skulltula:
     name: Gold Skulltula Tokens
+    text: { at: center, shift: { right: 35 } }
     counter: { max: 100 }
   magic:
     name: Magic Meter
@@ -187,6 +193,7 @@ items:
       - { name: Double Magic, image: double-magic }
   wallet:
     name: Wallet
+    text: { at: down }
     steps:
       - { name: Adult's Wallet, text: 200 }
       - { name: Giant's Wallet, text: 500 }

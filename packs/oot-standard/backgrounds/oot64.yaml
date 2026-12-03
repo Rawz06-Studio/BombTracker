@@ -39,22 +39,22 @@ slots:
   kokiri-boots:       { x: 28, y: 318, size: 35 }
   iron-boots:         { x: 69, y: 318, size: 35 }
   hover-boots:        { x: 110, y: 318, size: 35 }
-  gold-skulltula:     { x: 193, y: 196, width: 70, height: 35 }
-  kokiri-emerald:     { x: 151, y: 318, width: 35, height: 50 }
-  goron-ruby:         { x: 193, y: 318, width: 35, height: 50 }
-  zora-sapphire:      { x: 234, y: 318, width: 35, height: 50 }
+  gold-skulltula:     { x: 193, y: 196, size: 35 }
+  kokiri-emerald:     { x: 151, y: 318, size: 35 }
+  goron-ruby:         { x: 193, y: 318, size: 35 }
+  zora-sapphire:      { x: 234, y: 318, size: 35 }
   magic:              { x: 151, y: 236, size: 35 }
   stone-of-agony:     { x: 151, y: 276, size: 35 }
   scale:              { x: 193, y: 276, size: 35 }
   strength:           { x: 234, y: 276, size: 35 }
   wallet:             { x: 193, y: 236, size: 35 }
   gerudo-card:        { x: 234, y: 236, size: 35 }
-  forest-medallion:   { x: 28, y: 365, width: 35, height: 50 }
-  fire-medallion:     { x: 69, y: 365, width: 35, height: 50 }
-  water-medallion:    { x: 110, y: 365, width: 35, height: 50 }
-  shadow-medallion:   { x: 151, y: 365, width: 35, height: 50 }
-  spirit-medallion:   { x: 193, y: 365, width: 35, height: 50 }
-  light-medallion:    { x: 234, y: 365, width: 35, height: 50 }
+  forest-medallion:   { x: 28, y: 365, size: 35 }
+  fire-medallion:     { x: 69, y: 365, size: 35 }
+  water-medallion:    { x: 110, y: 365, size: 35 }
+  shadow-medallion:   { x: 151, y: 365, size: 35 }
+  spirit-medallion:   { x: 193, y: 365, size: 35 }
+  light-medallion:    { x: 234, y: 365, size: 35 }
   zeldas-lullaby:     { x: 279, y: 23, size: 35 }
   eponas-song:        { x: 279, y: 58, size: 35 }
   sarias-song:        { x: 279, y: 93, size: 35 }

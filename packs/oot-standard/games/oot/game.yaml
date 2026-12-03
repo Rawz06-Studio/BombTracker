@@ -3,20 +3,26 @@ name: Ocarina of Time
 files: [items, sheets]
 
 lists:
+  # The dungeon is written under the item.
   dungeons:
-    - { id: unknown, label: "????" }
-    - { id: free, label: FREE }
-    - { id: deku, label: DEKU }
-    - { id: dodongo, label: DC }
-    - { id: jabu, label: JABU }
-    - { id: forest, label: FOREST }
-    - { id: fire, label: FIRE }
-    - { id: water, label: WATER }
-    - { id: shadow, label: SHADOW }
-    - { id: spirit, label: SPIRIT }
+    show: { at: down, shift: { down: 12 }, font_size: 11 }
+    values:
+      - { id: unknown, label: "????" }
+      - { id: free, label: FREE }
+      - { id: deku, label: DEKU }
+      - { id: dodongo, label: DC }
+      - { id: jabu, label: JABU }
+      - { id: forest, label: FOREST }
+      - { id: fire, label: FIRE }
+      - { id: water, label: WATER }
+      - { id: shadow, label: SHADOW }
+      - { id: spirit, label: SPIRIT }
+  # The check sits above the right corner of the song.
   checked:
-    - { id: no, label: "" }
-    - { id: yes, image: song-check }
+    show: { at: up-right, shift: { right: 10, up: 11 } }
+    values:
+      - { id: no, label: "" }
+      - { id: yes, image: song-check }
 
 # Hint regions (docs/05-format-packs.md §4.1). To check against the OoTR
 # version used in races: names and coverage follow the randomizer's regions.
