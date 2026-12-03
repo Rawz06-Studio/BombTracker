@@ -53,6 +53,8 @@ oot-standard/
 │   └── hints.yaml
 ├── themes/
 │   └── dark.yaml
+├── backgrounds/            # images de fond et leurs emplacements nommés (§6.6)
+│   └── oot64.yaml
 ├── presets/                # compositions prêtes à l'emploi
 │   └── keysanity.yaml
 ├── fonts/
@@ -71,6 +73,7 @@ pack.yaml
 │                                  └── files: [items, items-songs, sheets]
 ├── layouts: [compact, keys]   → layouts/compact.yaml
 │                                  ├── theme: dark          → themes/dark.yaml
+│                                  ├── background: oot64    → backgrounds/oot64.yaml
 │                                  └── include: medallions  → layouts/medallions.yaml
 └── presets: [keysanity]       → presets/keysanity.yaml
 ```
@@ -133,6 +136,9 @@ lists:
     - { id: shadow,  label: SHA }
     - { id: spirit,  label: SPI }
     - { id: free,    label: FREE }
+  checked:
+    - { id: no, label: "" }            # [P] label vide et pas d'image : rien ne s'affiche
+    - { id: yes, image: check }        # [P] une image (par son nom) dessinée par-dessus l'item
 
 # Les lieux du jeu, pour les hints
 zones:
@@ -171,6 +177,8 @@ settings:
   keysanity: { name: Keysanity, type: bool, default: false }
   mq-dungeons: { name: MQ dungeons, type: number, min: 0, max: 12, default: 0 }
 ```
+
+[P] Une valeur de liste a un `label`, une `image`, les deux ou aucun. Le label s'affiche sous l'item dès qu'il n'est pas vide (`"????"` sur la première valeur s'affiche donc aussi) ; l'image se dessine par-dessus l'item, à sa taille. Sans `label`, une valeur affiche son id (`forest` s'écrit « forest »), sauf si elle a une `image` : elle n'écrit alors rien.
 
 Champs de hint disponibles : `zone`, `goal`, `location`, `item`, `text`. Les `zone`, `goal` et `location` se choisissent dans les listes du jeu ; `item` dans les items du jeu ; `text` est libre.
 
@@ -391,6 +399,44 @@ visible_if: { any: [ { item: hookshot }, { item: mm/hookshot } ] }
 - `resize: reflow` : les grilles avec `columns: auto` placent autant de colonnes que la largeur le permet ; les tailles d'items restent fixes.
 - Les images SVG restent nettes à toutes les échelles. Les images bitmap peuvent demander un rendu `pixelated` (thème) pour le pixel art.
 
+### 6.6 Fonds et emplacements [A]
+
+Tout layout peut avoir une **image de fond**. Le fond est décrit à part, dans `backgrounds/<id>.yaml`, avec ses **emplacements nommés** : les pixels décrivent l'image (comme `cell:` dans `sheets.yaml`), le layout ne parle que de noms. On peut ainsi reprendre n'importe quel fond dessiné, même si ses cases ne sont pas régulières.
+
+```yaml
+# backgrounds/oot64.yaml
+image: oot64-background          # une image, par son nom (§5)
+size: 335x433                    # la taille de l'image : c'est la taille du layout
+slots:
+  deku-stick:     { x: 28,  y: 28,  size: 35 }                 # un carré
+  deku-nut:       { x: 69,  y: 28,  size: 35 }
+  zeldas-lullaby: { x: 279, y: 23,  size: 30 }
+  notes:          { x: 10,  y: 380, width: 200, height: 40 }   # un rectangle
+```
+
+```yaml
+# layouts/oot64.yaml
+name: OoT 64
+game: oot
+background: oot64
+place:
+  - deku-stick                                      # forme courte : l'item va dans l'emplacement du même nom
+  - { slot: bottle-1, item: bottle }                # un item dans un autre emplacement
+  - { slot: go-mode, item: go-mode, style: go-mode }
+  - slot: notes                                     # n'importe quel nœud peut aller dans un emplacement
+    content:
+      - note: notes
+```
+
+- `x`, `y` : le coin haut gauche de l'emplacement dans l'image, en pixels de l'image ; `size` pour un carré, `width` et `height` pour un rectangle.
+- [P] Les images de décor (le fond, le `glow` d'un style) se cherchent par leur nom dans le dossier `images/` du pack.
+- [A] **Nom par défaut** : un élément de `place:` sans `slot:` va dans l'emplacement qui porte le nom de son item, comme les images (§5).
+- [A] **Un emplacement par ligne**, pas de raccourci pour déclarer une rangée : c'est explicite et ça accepte les espacements irréguliers. Un raccourci pourra venir plus tard si c'est pénible.
+- Un layout a soit `place:` (les éléments vont dans les emplacements), soit `content:` (rangées et grilles, dessinées par-dessus l'image en partant du coin haut gauche). Les deux ensemble sont une erreur.
+- [P] Dans un emplacement, l'image de l'item **remplit** l'emplacement (le plus petit côté pour un rectangle) ; son texte (compteur, étape) et sa marque sont dessinés **par-dessus le bas de l'emplacement**, pour garder le dessin du fond. Un autre nœud (note, hints, colonne…) prend la taille de l'emplacement.
+- [P] Un layout avec un fond a la **taille de l'image** et se redimensionne toujours en `scale` : `resize: reflow` avec un fond est une erreur.
+- Erreurs : fond, image ou emplacement inconnu (avec suggestion), deux éléments dans le même emplacement, emplacement qui sort de l'image. Avertissement : emplacement laissé vide.
+
 ---
 
 ## 7. Thèmes : `themes/<id>.yaml` [P]
@@ -404,15 +450,22 @@ item:
   gap: 4
   missing: { opacity: 0.5, grayscale: true }   # item pas obtenu
   max_color: "#00FF00"                          # compteur ou étapes au maximum
+  text: { file: fonts/visitor1.ttf, size: 18 }  # [P] police du compteur et du texte des étapes (sinon `font`)
+  mark: { file: fonts/visitor1.ttf, size: 14 } # [P] police des labels de marque (sinon `font` en `mark_color`)
   rendering: smooth                             # ou pixelated
 
 styles:
   big:     { size: 48 }
   title:   { font: { size: 14 }, color: "#FFD200" }
-  go-mode: { glow: images/glow.png }
+  counter: { font: { file: fonts/visitor1.ttf, size: 18 } }   # [P] une police par style
+  go-mode: { glow: glow }                                     # [P] une image (par son nom) dessinée derrière l'item obtenu
 ```
 
 Un layout sans thème utilise le thème par défaut du tracker. Un style peut redéfinir n'importe quelle propriété du thème pour un nœud.
+
+[P] Le `glow` se dessine à la taille de son image, centré sur l'item, par-dessus les items voisins mais sous l'item lui-même, et tourne lentement (un tour en 8 s), comme dans LinSoTracker.
+
+[P] Une police que le navigateur refuse de lire n'empêche pas l'affichage : le texte prend la police système et une erreur apparaît dans la console. (`cmd.ttf` du modèle OoT 64 est dans ce cas : le pack officiel utilise `visitor1.ttf` pour les labels.)
 
 ---
 

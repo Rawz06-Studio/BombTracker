@@ -50,6 +50,14 @@ impl Diagnostic {
         }
     }
 
+    pub fn warning(position: Position, message: String) -> Diagnostic {
+        Diagnostic {
+            severity: Severity::Warning,
+            location: Location::At(position),
+            message,
+        }
+    }
+
     pub fn file_error(file: String, message: String) -> Diagnostic {
         Diagnostic {
             severity: Severity::Error,
@@ -122,6 +130,10 @@ impl Diagnostics {
 
     pub fn error(&mut self, position: &Position, message: String) {
         self.0.push(Diagnostic::error(position.clone(), message));
+    }
+
+    pub fn warning(&mut self, position: &Position, message: String) {
+        self.0.push(Diagnostic::warning(position.clone(), message));
     }
 
     pub fn has_errors(&self) -> bool {

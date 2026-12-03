@@ -155,6 +155,20 @@ pub enum ViewKind {
         /// keeps its size and automatic grids fill the width.
         scale_to_fit: bool,
     },
+    /// A layout drawn over a background image of `width` x `height`
+    /// pixels; its children are `Slot`s.
+    Board {
+        image: AssetRef,
+        width: u32,
+        height: u32,
+    },
+    /// A rectangle of a board, in pixels of its image; its only child fills it.
+    Slot {
+        x: u32,
+        y: u32,
+        width: u32,
+        height: u32,
+    },
     /// Nothing to show, with the reason.
     Empty {
         message: String,
@@ -223,10 +237,14 @@ pub struct ItemView {
     pub image: AssetRef,
     pub text: Option<String>,
     pub text_look: TextLook,
-    /// The label of the item's first mark, unless it is on its first value
-    /// ("nothing yet"), such as "FOR" under a medallion.
+    /// The label of the current value of the item's first mark, when it is
+    /// not empty, such as "FOR" under a medallion.
     pub mark: Option<String>,
     pub mark_look: TextLook,
+    /// The image of the current value of the first mark, drawn over the item.
+    pub mark_image: Option<AssetRef>,
+    /// An image drawn behind the item while it is obtained.
+    pub glow: Option<AssetRef>,
     /// What each input does; the renderer sends it back as is.
     pub actions: ActionsView,
     pub size: u32,

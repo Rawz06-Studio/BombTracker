@@ -17,7 +17,7 @@
       "items": {
         "$ref": "#/$defs/identifier"
       },
-      "description": "Other files of this folder to read, without .yaml: items, sheets\u2026"
+      "description": "Other files of this folder to read, without .yaml: items, sheets…"
     },
     "lists": {
       "type": "object",
@@ -117,7 +117,11 @@
               },
               "label": {
                 "type": "string",
-                "description": "Short text shown under the item."
+                "description": "Short text shown under the item; the id if absent (and no image), nothing if empty."
+              },
+              "image": {
+                "type": "string",
+                "description": "An image drawn over the item while this value is chosen. Without a label, nothing is written."
               }
             }
           }

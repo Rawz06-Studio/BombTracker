@@ -32,7 +32,33 @@
         },
         "max_color": { "$ref": "#/$defs/color" },
         "mark_color": { "$ref": "#/$defs/color" },
-        "rendering": { "enum": ["smooth", "pixelated"] }
+        "rendering": { "enum": ["smooth", "pixelated"] },
+        "text": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "file": {
+              "type": "string",
+              "description": "A font file of the pack: TTF, OTF or WOFF2."
+            },
+            "size": { "type": "integer", "minimum": 1 },
+            "color": { "$ref": "#/$defs/color" }
+          },
+          "description": "Font of an item's counter and step text; the theme font if absent."
+        },
+        "mark": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "file": {
+              "type": "string",
+              "description": "A font file of the pack: TTF, OTF or WOFF2."
+            },
+            "size": { "type": "integer", "minimum": 1 },
+            "color": { "$ref": "#/$defs/color" }
+          },
+          "description": "Font of an item's mark label; the theme font in the mark color if absent."
+        }
       }
     },
     "styles": {
@@ -47,13 +73,21 @@
           "font": {
             "type": "object",
             "additionalProperties": false,
-            "properties": { "size": { "type": "integer", "minimum": 1 } }
+            "properties": {
+              "size": { "type": "integer", "minimum": 1 },
+              "file": {
+                "type": "string",
+                "description": "A font file of the pack: TTF, OTF or WOFF2."
+              }
+            }
+          },
+          "glow": {
+            "type": "string",
+            "description": "An image of the pack's images/ folder, drawn behind the item while it is obtained."
           }
         }
       }
     }
   },
-  "$defs": {
-    "color": { "type": "string", "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$" }
-  }
+  "$defs": { "color": { "type": "string", "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$" } }
 }

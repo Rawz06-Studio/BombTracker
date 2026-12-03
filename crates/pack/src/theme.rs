@@ -3,10 +3,12 @@
 
 use crate::diagnostic::{Diagnostics, Position};
 use crate::files::PackFiles;
+use crate::game::find_item_image;
+use crate::images::{ImageSource, Sheets};
 use crate::read::{self, MapReader};
 use crate::yaml::{Node, Value};
 use std::collections::BTreeMap;
-use tracker_domain::asset::AssetPath;
+use tracker_domain::asset::{AssetPath, Image};
 use tracker_domain::id::{Identifier, PackId};
 use tracker_domain::theme::{Color, Font, Rendering, Style, Theme};
 
@@ -28,10 +30,10 @@ pub fn read_theme(
         read_font(value, pack, files, &mut theme.font, diagnostics);
     }
     if let Some(value) = map.optional("item") {
-        read_item_look(value, &mut theme, diagnostics);
+        read_item_look(value, pack, files, &mut theme, diagnostics);
     }
     if let Some(value) = map.optional("styles") {
-        theme.styles = read_styles(value, diagnostics);
+        theme.styles = read_styles(value, pack, files, diagnostics);
     }
     map.finish(diagnostics);
     Some(theme)
@@ -48,13 +50,9 @@ fn read_font(
         return;
     };
     if let Some(value) = map.optional("file")
-        && let Some(path) = read::text(value, diagnostics)
+        && let Some(path) = font_file(value, pack, files, diagnostics)
     {
-        if files.contains(&path) {
-            font.file = Some(AssetPath::new(pack.clone(), path));
-        } else {
-            diagnostics.error(&value.position, format!("the file `{path}` does not exist"));
-        }
+        font.file = Some(path);
     }
     if let Some(size) = map
         .optional("size")
@@ -70,8 +68,31 @@ fn read_font(
     map.finish(diagnostics);
 }
 
-/// `item:` holds the size, the gap and the look of missing items.
-fn read_item_look(node: &Node, theme: &mut Theme, diagnostics: &mut Diagnostics) {
+/// A font file of the pack, by its path.
+fn font_file(
+    node: &Node,
+    pack: &PackId,
+    files: &PackFiles,
+    diagnostics: &mut Diagnostics,
+) -> Option<AssetPath> {
+    let path: String = read::text(node, diagnostics)?;
+    if files.contains(&path) {
+        Some(AssetPath::new(pack.clone(), path))
+    } else {
+        diagnostics.error(&node.position, format!("the file `{path}` does not exist"));
+        None
+    }
+}
+
+/// `item:` holds the size, the gap, the look of missing items and the fonts
+/// of the texts drawn over items.
+fn read_item_look(
+    node: &Node,
+    pack: &PackId,
+    files: &PackFiles,
+    theme: &mut Theme,
+    diagnostics: &mut Diagnostics,
+) {
     let Some(mut map) = MapReader::of(node, "`item`", diagnostics) else {
         return;
     };
@@ -105,6 +126,20 @@ fn read_item_look(node: &Node, theme: &mut Theme, diagnostics: &mut Diagnostics)
     {
         theme.rendering = rendering;
     }
+    // Read last: they start from the theme font and the mark color.
+    if let Some(value) = map.optional("text") {
+        let mut text_font: Font = theme.font.clone();
+        read_font(value, pack, files, &mut text_font, diagnostics);
+        theme.item_text = Some(text_font);
+    }
+    if let Some(value) = map.optional("mark") {
+        let mut mark_font: Font = Font {
+            color: theme.mark_color.clone(),
+            ..theme.font.clone()
+        };
+        read_font(value, pack, files, &mut mark_font, diagnostics);
+        theme.item_mark = Some(mark_font);
+    }
     map.finish(diagnostics);
 }
 
@@ -133,7 +168,12 @@ fn read_missing(node: &Node, theme: &mut Theme, diagnostics: &mut Diagnostics) {
     map.finish(diagnostics);
 }
 
-fn read_styles(node: &Node, diagnostics: &mut Diagnostics) -> BTreeMap<Identifier, Style> {
+fn read_styles(
+    node: &Node,
+    pack: &PackId,
+    files: &PackFiles,
+    diagnostics: &mut Diagnostics,
+) -> BTreeMap<Identifier, Style> {
     let mut styles: BTreeMap<Identifier, Style> = BTreeMap::new();
     let Value::Map(entries) = &node.value else {
         diagnostics.error(
@@ -159,14 +199,13 @@ fn read_styles(node: &Node, diagnostics: &mut Diagnostics) -> BTreeMap<Identifie
         let style_color: Option<Color> = map
             .optional("color")
             .and_then(|color_node| color(color_node, diagnostics));
-        let font_size: Option<u32> = map.optional("font").and_then(|font_node| {
-            let mut font_map: MapReader<'_> = MapReader::of(font_node, "`font`", diagnostics)?;
-            let font_size: Option<u32> = font_map
-                .optional("size")
-                .and_then(|size_node| read::unsigned(size_node, diagnostics));
-            font_map.finish(diagnostics);
-            font_size
-        });
+        let (font_size, font_file): (Option<u32>, Option<AssetPath>) = map
+            .optional("font")
+            .map(|font_node| style_font(font_node, pack, files, diagnostics))
+            .unwrap_or((None, None));
+        let glow: Option<Image> = map
+            .optional("glow")
+            .and_then(|glow_node| decor_image(glow_node, pack, files, diagnostics));
         map.finish(diagnostics);
         styles.insert(
             name,
@@ -174,10 +213,50 @@ fn read_styles(node: &Node, diagnostics: &mut Diagnostics) -> BTreeMap<Identifie
                 size,
                 color: style_color,
                 font_size,
+                font_file,
+                glow,
             },
         );
     }
     styles
+}
+
+/// `font: { file, size }` of a style.
+fn style_font(
+    node: &Node,
+    pack: &PackId,
+    files: &PackFiles,
+    diagnostics: &mut Diagnostics,
+) -> (Option<u32>, Option<AssetPath>) {
+    let Some(mut map) = MapReader::of(node, "`font`", diagnostics) else {
+        return (None, None);
+    };
+    let size: Option<u32> = map
+        .optional("size")
+        .and_then(|size_node| read::unsigned(size_node, diagnostics));
+    let file: Option<AssetPath> = map
+        .optional("file")
+        .and_then(|file_node| font_file(file_node, pack, files, diagnostics));
+    map.finish(diagnostics);
+    (size, file)
+}
+
+/// An image of the pack's `images/` folder, by its name.
+fn decor_image(
+    node: &Node,
+    pack: &PackId,
+    files: &PackFiles,
+    diagnostics: &mut Diagnostics,
+) -> Option<Image> {
+    let name: String = read::text(node, diagnostics)?;
+    let sheets: Sheets = Sheets::new();
+    let source: ImageSource<'_> = ImageSource {
+        pack,
+        game: None,
+        files,
+        sheets: &sheets,
+    };
+    find_item_image(&name, &node.position, &source, diagnostics)
 }
 
 fn color(node: &Node, diagnostics: &mut Diagnostics) -> Option<Color> {

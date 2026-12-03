@@ -1,5 +1,6 @@
 //! `layouts/<id>.yaml` and the fragments they include (docs/05-format-packs.md §6).
 
+use crate::background::{BackgroundFile, NamedSlot};
 use crate::diagnostic::{Diagnostics, Position};
 use crate::files::PackFiles;
 use crate::game::{find_item_image, load};
@@ -14,7 +15,8 @@ use tracker_domain::id::{GameId, Identifier, ItemId, LayoutId, PackId};
 use tracker_domain::item::ItemDefinition;
 use tracker_domain::layout::{
     Action, Condition, Container, Grid, GridColumns, HintLines, HintsNode, ImageNode, ItemActions,
-    ItemNode, Layout, LayoutNode, LinkLabel, LinkNode, NoteNode, PopupNode, Resize, TextNode,
+    ItemNode, Layout, LayoutBody, LayoutNode, LinkLabel, LinkNode, NoteNode, Place, PopupNode,
+    Resize, TextNode,
 };
 
 /// What reading a layout needs to know: the items, styles and files it may use.
@@ -28,6 +30,54 @@ pub struct LayoutContext<'a> {
     /// To read the fragments the layout includes and find its images.
     pub files: &'a PackFiles,
     pub pack: &'a PackId,
+    /// The background the layout asks for, already read (`None` when it
+    /// asks for none, or when it could not be read).
+    pub background: Option<&'a BackgroundFile>,
+}
+
+/// The slot of an entry without `slot:`: the name of its item.
+fn default_slot(
+    node: &LayoutNode,
+    position: &Position,
+    diagnostics: &mut Diagnostics,
+) -> Option<Identifier> {
+    match node {
+        LayoutNode::Item(item) => Some(item.item.name().clone()),
+        LayoutNode::When(_, inner) => default_slot(inner, position, diagnostics),
+        LayoutNode::Row(_)
+        | LayoutNode::Column(_)
+        | LayoutNode::Grid(_)
+        | LayoutNode::Text(_)
+        | LayoutNode::Spacer(_)
+        | LayoutNode::Image(_)
+        | LayoutNode::Link(_)
+        | LayoutNode::Note(_)
+        | LayoutNode::Popup(_)
+        | LayoutNode::Hints(_) => {
+            diagnostics.error(
+                position,
+                "only an item goes in the slot of its name: add `slot:`".to_string(),
+            );
+            None
+        }
+    }
+}
+
+/// A slot left empty is allowed, but may be a forgotten line.
+fn warn_about_empty_slots(
+    slots: &[NamedSlot],
+    places: &[Place],
+    position: &Position,
+    diagnostics: &mut Diagnostics,
+) {
+    for slot in slots {
+        if !places.iter().any(|place| place.slot == slot.name) {
+            diagnostics.warning(
+                position,
+                format!("the slot `{}` of the background is left empty", slot.name),
+            );
+        }
+    }
 }
 
 /// Every node key, for suggestions.
@@ -73,6 +123,16 @@ pub fn theme_of(node: &Node, diagnostics: &mut Diagnostics) -> Option<Identifier
     read::identifier(value, diagnostics)
 }
 
+/// The background a layout file asks for, with where it is written, read
+/// before the layout itself so that its slots are known.
+pub fn background_of(node: &Node, diagnostics: &mut Diagnostics) -> Option<(Identifier, Position)> {
+    let Value::Map(entries) = &node.value else {
+        return None;
+    };
+    let (_, value) = entries.iter().find(|(key, _)| key.text == "background")?;
+    read::identifier(value, diagnostics).map(|name| (name, value.position.clone()))
+}
+
 /// Reads a whole layout file.
 pub fn read_layout(
     id: LayoutId,
@@ -100,20 +160,69 @@ pub fn read_layout(
                 .to_string(),
         );
     }
-    let content_node: Option<&Node> = map.required("content", state.diagnostics);
+    // Read by `background_of` before the layout; marked as known here.
+    let background_node: Option<&Node> = map.optional("background");
+    let content_node: Option<&Node> = map.optional("content");
+    let place_node: Option<&Node> = map.optional("place");
     map.finish(state.diagnostics);
 
     let reader: NodeReader<'_> = NodeReader {
         default_game: default_game.as_ref(),
         context,
     };
-    let content: Vec<LayoutNode> = reader.children(content_node?, state);
+    let resize: Resize = resize.unwrap_or(Resize::Scale);
+    if let (Some(background), Resize::Reflow) = (background_node, resize) {
+        state.diagnostics.error(
+            &background.position,
+            "a layout with a background has the size of its image: remove `resize: reflow`"
+                .to_string(),
+        );
+    }
+    let body: LayoutBody = match (content_node, place_node) {
+        (Some(content), None) => LayoutBody::Flow {
+            background: context
+                .background
+                .map(|background| background.background.clone()),
+            content: reader.children(content, state),
+        },
+        (None, Some(place)) => {
+            let Some(background) = context.background else {
+                if background_node.is_none() {
+                    state.diagnostics.error(
+                        &place.position,
+                        "`place` puts nodes in the slots of a background: add `background:`"
+                            .to_string(),
+                    );
+                }
+                return None;
+            };
+            LayoutBody::Placed {
+                background: background.background.clone(),
+                places: reader.places(place, background, state),
+            }
+        }
+        (Some(content), Some(_)) => {
+            state.diagnostics.error(
+                &content.position,
+                "a layout has `content` or `place`, not both".to_string(),
+            );
+            return None;
+        }
+        (None, None) => {
+            state.diagnostics.error(
+                &node.position,
+                "a layout needs `content` (rows and grids) or `place` (the slots of its background)"
+                    .to_string(),
+            );
+            return None;
+        }
+    };
     Some(Layout {
         id,
         name: name?,
         theme: context.theme.cloned(),
-        resize: resize.unwrap_or(Resize::Scale),
-        content,
+        resize,
+        body,
     })
 }
 
@@ -165,6 +274,117 @@ impl<'a> NodeOptions<'a> {
 }
 
 impl NodeReader<'_> {
+    /// `place:`: each entry goes in a slot of the background
+    /// (docs/05-format-packs.md §6.6).
+    fn places(
+        &self,
+        node: &Node,
+        background: &BackgroundFile,
+        state: &mut ReadState<'_>,
+    ) -> Vec<Place> {
+        let Some(entries) = read::list(node, state.diagnostics) else {
+            return Vec::new();
+        };
+        let mut places: Vec<Place> = Vec::new();
+        for entry in entries {
+            let Some((slot_name, slot_position, placed)) = self.place(entry, state) else {
+                continue;
+            };
+            let Some(slot) = background.slot(&slot_name) else {
+                let message: String = with_suggestion(
+                    format!("the background has no slot `{slot_name}`"),
+                    slot_name.as_str(),
+                    background.slots.iter().map(|slot| slot.name.as_str()),
+                );
+                state.diagnostics.error(&slot_position, message);
+                continue;
+            };
+            if places.iter().any(|place| place.slot == slot_name) {
+                state.diagnostics.error(
+                    &slot_position,
+                    format!("the slot `{slot_name}` is already used"),
+                );
+                continue;
+            }
+            places.push(Place {
+                slot: slot_name,
+                area: slot.area,
+                node: placed,
+            });
+        }
+        warn_about_empty_slots(
+            &background.slots,
+            &places,
+            &node.position,
+            state.diagnostics,
+        );
+        places
+    }
+
+    /// One entry of `place:`: `hookshot`, `{ slot: bottle-1, item: bottle }`
+    /// or `{ slot: notes, content: [...] }`. Returns the slot, where it is
+    /// written and the node to put in it.
+    fn place(
+        &self,
+        entry: &Node,
+        state: &mut ReadState<'_>,
+    ) -> Option<(Identifier, Position, LayoutNode)> {
+        let Value::Map(entries) = &entry.value else {
+            let placed: LayoutNode = self.single(entry, state)?;
+            let slot: Identifier = default_slot(&placed, &entry.position, state.diagnostics)?;
+            return Some((slot, entry.position.clone(), placed));
+        };
+        let slot_entry: Option<&(Key, Node)> = entries.iter().find(|(key, _)| key.text == "slot");
+        let rest: Vec<(Key, Node)> = entries
+            .iter()
+            .filter(|(key, _)| key.text != "slot")
+            .cloned()
+            .collect();
+        let placed: LayoutNode = match rest.first() {
+            Some((key, content)) if key.text == "content" => {
+                if let Some((extra, _)) = rest.get(1) {
+                    state.diagnostics.error(
+                        &extra.position,
+                        format!("unknown key `{}` next to `content`", extra.text),
+                    );
+                }
+                LayoutNode::Column(Container {
+                    gap: None,
+                    children: self.children(content, state),
+                })
+            }
+            Some(_) | None => {
+                let without_slot: Node = Node {
+                    value: Value::Map(rest),
+                    position: entry.position.clone(),
+                };
+                self.single(&without_slot, state)?
+            }
+        };
+        match slot_entry {
+            Some((_, slot_node)) => {
+                let slot: Identifier = read::identifier(slot_node, state.diagnostics)?;
+                Some((slot, slot_node.position.clone(), placed))
+            }
+            None => {
+                let slot: Identifier = default_slot(&placed, &entry.position, state.diagnostics)?;
+                Some((slot, entry.position.clone(), placed))
+            }
+        }
+    }
+
+    /// A node that must stay a single node: an `include` may give several.
+    fn single(&self, node: &Node, state: &mut ReadState<'_>) -> Option<LayoutNode> {
+        let mut nodes: Vec<LayoutNode> = self.node(node, state);
+        if nodes.len() > 1 {
+            return Some(LayoutNode::Column(Container {
+                gap: None,
+                children: nodes,
+            }));
+        }
+        nodes.pop()
+    }
+
     /// A list of nodes. An `include` adds every node of its fragment.
     fn children(&self, node: &Node, state: &mut ReadState<'_>) -> Vec<LayoutNode> {
         let Some(entries) = read::list(node, state.diagnostics) else {

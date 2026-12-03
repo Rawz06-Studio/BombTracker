@@ -15,12 +15,13 @@ use tracker_domain::asset::{AssetPath, Image};
 use tracker_domain::composition::{Arrangement, Direction};
 use tracker_domain::hint::{Hint, HintCatalog, HintField, HintSlot, HintValue};
 use tracker_domain::id::{Identifier, ItemId, LayoutId};
-use tracker_domain::item::{ItemDefinition, ItemState, Progression};
+use tracker_domain::item::{ItemDefinition, ItemState, MarkValue, Progression};
 use tracker_domain::layout::{
-    Action, GridColumns, HintLines, HintsNode, ImageNode, ItemActions, ItemNode, Layout,
-    LayoutNode, LinkLabel, LinkNode, NoteNode, PopupNode, Resize, TextNode,
+    Action, Background, GridColumns, HintLines, HintsNode, ImageNode, ItemActions, ItemNode,
+    Layout, LayoutBody, LayoutNode, LinkLabel, LinkNode, NoteNode, Place, PopupNode, Resize,
+    SlotArea, TextNode,
 };
-use tracker_domain::theme::{Rendering, Style, Theme};
+use tracker_domain::theme::{Font, Rendering, Style, Theme};
 use tracker_domain::tracker::Tracker;
 
 /// The font family name given to a pack font, unique per file.
@@ -169,7 +170,7 @@ fn pane_node(session: &Session, layout_id: &LayoutId, fonts: &mut Vec<FontFace>)
         };
     };
     let theme: &Theme = &themed.theme;
-    if let Some(file) = &theme.font.file {
+    for file in theme_fonts(theme) {
         let face: FontFace = FontFace {
             family: font_family(file),
             file: asset_ref(file),
@@ -198,6 +199,22 @@ fn pane_node(session: &Session, layout_id: &LayoutId, fonts: &mut Vec<FontFace>)
     }
 }
 
+/// Every font file a theme uses: its font, the item fonts and the styles'.
+fn theme_fonts(theme: &Theme) -> Vec<&AssetPath> {
+    [&theme.font]
+        .into_iter()
+        .chain(theme.item_text.as_ref())
+        .chain(theme.item_mark.as_ref())
+        .filter_map(|font| font.file.as_ref())
+        .chain(
+            theme
+                .styles
+                .values()
+                .filter_map(|style| style.font_file.as_ref()),
+        )
+        .collect()
+}
+
 /// How a hint value is written in the view and sent back by the editor.
 fn hint_value_text(value: &HintValue) -> String {
     match value {
@@ -220,13 +237,68 @@ pub fn build_layout(
         tracker,
         theme,
         open_popup,
+        slot_size: None,
     };
     let key: String = format!("{key_prefix}/layout");
-    let children: Vec<ViewNode> = builder.children(&layout.content, &key);
+    match &layout.body {
+        LayoutBody::Flow {
+            background: None,
+            content,
+        } => ViewNode {
+            children: builder.children(content, &key),
+            key,
+            kind: ViewKind::Column { gap: theme.gap },
+        },
+        // Rows and grids start from the top left corner of the image.
+        LayoutBody::Flow {
+            background: Some(background),
+            content,
+        } => {
+            let whole: SlotArea = SlotArea {
+                x: 0,
+                y: 0,
+                width: background.width,
+                height: background.height,
+            };
+            let column: ViewNode = ViewNode {
+                key: format!("{key}.content"),
+                kind: ViewKind::Column { gap: theme.gap },
+                children: builder.children(content, &key),
+            };
+            board(background, vec![slot_node(&whole, column)], key)
+        }
+        LayoutBody::Placed { background, places } => {
+            let slots: Vec<ViewNode> = places
+                .iter()
+                .filter_map(|place| builder.place(place, &key))
+                .collect();
+            board(background, slots, key)
+        }
+    }
+}
+
+fn board(background: &Background, slots: Vec<ViewNode>, key: String) -> ViewNode {
     ViewNode {
         key,
-        kind: ViewKind::Column { gap: theme.gap },
-        children,
+        kind: ViewKind::Board {
+            image: image_ref(&background.image),
+            width: background.width,
+            height: background.height,
+        },
+        children: slots,
+    }
+}
+
+fn slot_node(area: &SlotArea, child: ViewNode) -> ViewNode {
+    ViewNode {
+        key: format!("{}.slot", child.key),
+        kind: ViewKind::Slot {
+            x: area.x,
+            y: area.y,
+            width: area.width,
+            height: area.height,
+        },
+        children: vec![child],
     }
 }
 
@@ -234,9 +306,23 @@ struct Builder<'a> {
     tracker: &'a Tracker,
     theme: &'a Theme,
     open_popup: Option<&'a ItemId>,
+    /// Inside a slot, items take its size (docs/05-format-packs.md §6.6).
+    slot_size: Option<u32>,
 }
 
 impl Builder<'_> {
+    /// What a slot holds, placed in it; nothing when it is hidden.
+    fn place(&self, place: &Place, parent_key: &str) -> Option<ViewNode> {
+        let in_slot: Builder<'_> = Builder {
+            tracker: self.tracker,
+            theme: self.theme,
+            open_popup: self.open_popup,
+            slot_size: Some(place.area.width.min(place.area.height)),
+        };
+        let child: ViewNode = in_slot.node(&place.node, &format!("{parent_key}.{}", place.slot))?;
+        Some(slot_node(&place.area, child))
+    }
+
     fn children(&self, nodes: &[LayoutNode], parent_key: &str) -> Vec<ViewNode> {
         nodes
             .iter()
@@ -300,18 +386,24 @@ impl Builder<'_> {
 
     /// The theme font, with the size and color of `style` if it sets them.
     fn text_look(&self, style: Option<&Style>, color: Option<String>) -> TextLook {
+        self.look_of(&self.theme.font, style, color)
+    }
+
+    /// `font`, overridden by `style`, then by `color`.
+    fn look_of(&self, font: &Font, style: Option<&Style>, color: Option<String>) -> TextLook {
         TextLook {
-            family: self.theme.font.file.as_ref().map(font_family),
-            size: style
-                .and_then(|found| found.font_size)
-                .unwrap_or(self.theme.font.size),
+            family: style
+                .and_then(|found| found.font_file.as_ref())
+                .or(font.file.as_ref())
+                .map(font_family),
+            size: style.and_then(|found| found.font_size).unwrap_or(font.size),
             color: color
                 .or_else(|| {
                     style
                         .and_then(|found| found.color.as_ref())
                         .map(|found| found.as_str().to_string())
                 })
-                .unwrap_or_else(|| self.theme.font.color.as_str().to_string()),
+                .unwrap_or_else(|| font.color.as_str().to_string()),
         }
     }
 
@@ -546,23 +638,34 @@ impl Builder<'_> {
         };
         let max_color: Option<String> =
             (at_max && obtained).then(|| self.theme.max_color.as_str().to_string());
-        let mark: Option<String> = state
-            .marks
-            .first()
-            .filter(|value| **value > 0)
-            .and_then(|_| definition.mark_value(&state, 0))
-            .map(|value| value.label.clone());
+        let mark_value: Option<&MarkValue> = definition.mark_value(&state, 0);
+        let mark: Option<String> = mark_value
+            .map(|value| value.label.clone())
+            .filter(|label| !label.is_empty());
+        let text_font: &Font = self.theme.item_text.as_ref().unwrap_or(&self.theme.font);
+        let mark_look: TextLook = match &self.theme.item_mark {
+            Some(font) => self.look_of(font, style, None),
+            None => self.text_look(style, Some(self.theme.mark_color.as_str().to_string())),
+        };
         Some(ItemView {
             item: id.to_string(),
             name,
             image: image_ref(image),
             text,
-            text_look: self.text_look(style, max_color),
+            text_look: self.look_of(text_font, style, max_color),
             mark,
-            mark_look: self.text_look(style, Some(self.theme.mark_color.as_str().to_string())),
+            mark_look,
+            mark_image: mark_value
+                .and_then(|value| value.image.as_ref())
+                .map(image_ref),
+            glow: style
+                .and_then(|found| found.glow.as_ref())
+                .filter(|_| obtained)
+                .map(image_ref),
             actions: actions_view(&node.actions),
-            size: style
-                .and_then(|found| found.size)
+            size: self
+                .slot_size
+                .or_else(|| style.and_then(|found| found.size))
                 .unwrap_or(self.theme.item_size),
             opacity: if obtained {
                 1.0
@@ -659,14 +762,21 @@ mod tests {
             name: "Compact".to_string(),
             theme: None,
             resize: Resize::Scale,
-            content: vec![LayoutNode::Row(Container {
+            body: flow(vec![LayoutNode::Row(Container {
                 gap: Some(8),
                 children: vec![
                     item_node("bow"),
                     item_node("bomb-bag"),
                     item_node("gold-skulltula"),
                 ],
-            })],
+            })]),
+        }
+    }
+
+    fn flow(content: Vec<LayoutNode>) -> LayoutBody {
+        LayoutBody::Flow {
+            background: None,
+            content,
         }
     }
 
@@ -688,6 +798,8 @@ mod tests {
                 | ViewKind::Split { .. }
                 | ViewKind::Pane { .. }
                 | ViewKind::Empty { .. }
+                | ViewKind::Board { .. }
+                | ViewKind::Slot { .. }
                 | ViewKind::Hints { .. } => None,
             })
             .collect()
@@ -763,14 +875,16 @@ mod tests {
                 size: Some(48),
                 color: None,
                 font_size: None,
+                font_file: None,
+                glow: None,
             },
         );
         let mut layout = layout();
-        layout.content = vec![LayoutNode::Item(ItemNode {
+        layout.body = flow(vec![LayoutNode::Item(ItemNode {
             item: item_id("bow"),
             style: Some(big),
             actions: ItemActions::standard(),
-        })];
+        })]);
 
         let tree = build_layout(&tracker(), &layout, &theme, None, "pane");
 
@@ -781,16 +895,48 @@ mod tests {
     }
 
     #[test]
+    fn placed_items_take_the_size_of_their_slot() {
+        let mut layout = layout();
+        layout.body = LayoutBody::Placed {
+            background: Background {
+                image: image("board"),
+                width: 200,
+                height: 100,
+            },
+            places: vec![Place {
+                slot: identifier("bow"),
+                area: SlotArea {
+                    x: 10,
+                    y: 20,
+                    width: 40,
+                    height: 30,
+                },
+                node: item_node("bow"),
+            }],
+        };
+
+        let tree = build_layout(&tracker(), &layout, &Theme::standard(), None, "pane");
+
+        assert!(matches!(tree.kind, ViewKind::Board { width: 200, .. }));
+        let slot = &tree.children[0];
+        assert!(matches!(slot.kind, ViewKind::Slot { x: 10, y: 20, .. }));
+        let ViewKind::Item(bow) = &slot.children[0].kind else {
+            panic!("the slot holds the bow");
+        };
+        assert_eq!(bow.size, 30);
+    }
+
+    #[test]
     fn a_node_is_shown_only_while_its_condition_holds() {
         let mut tracker = tracker();
         let mut layout = layout();
-        layout.content = vec![LayoutNode::When(
+        layout.body = flow(vec![LayoutNode::When(
             Box::new(Condition::Item {
                 item: item_id("bow"),
                 at_least: None,
             }),
             Box::new(item_node("bomb-bag")),
-        )];
+        )]);
 
         let hidden = build_layout(&tracker, &layout, &Theme::standard(), None, "pane");
         tracker.apply(Command::Advance(item_id("bow"))).unwrap();

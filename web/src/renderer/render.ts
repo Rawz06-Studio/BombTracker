@@ -118,6 +118,8 @@ function hasChildren(kind: ViewKind): boolean {
     case "popup":
     case "split":
     case "pane":
+    case "board":
+    case "slot":
       return true;
     case "item":
     case "text":
@@ -241,6 +243,21 @@ function applyKind(element: HTMLElement, kind: ViewKind, context: RenderContext)
       hide.dataset.hideLayout = kind.layout;
       return;
     }
+    case "board":
+      // The background is the element's own, so that the slots stay its only children.
+      element.className = "node-board";
+      style.width = `${kind.width}px`;
+      style.height = `${kind.height}px`;
+      style.backgroundImage = `url("${context.assetUrl(kind.image)}")`;
+      style.backgroundSize = `${kind.width}px ${kind.height}px`;
+      return;
+    case "slot":
+      element.className = "node-slot";
+      style.left = `${kind.x}px`;
+      style.top = `${kind.y}px`;
+      style.width = `${kind.width}px`;
+      style.height = `${kind.height}px`;
+      return;
     case "empty":
       element.className = "node-empty";
       element.textContent = kind.message;
@@ -297,10 +314,28 @@ function applyItem(element: HTMLElement, item: ItemView, context: RenderContext)
   element.style.width = `${item.size}px`;
   element.style.height = `${item.size}px`;
 
+  const glow = childOfClass(element, "img", "item-glow");
+  element.classList.toggle("has-glow", item.glow !== undefined && item.glow !== null);
+  glow.hidden = item.glow === undefined || item.glow === null;
+  if (item.glow !== undefined && item.glow !== null) {
+    const source = context.assetUrl(item.glow);
+    if (glow.getAttribute("src") !== source) {
+      glow.setAttribute("src", source);
+    }
+  }
+  glow.alt = "";
+  glow.draggable = false;
+
   const frame = childOfClass(element, "div", "item-frame");
   frame.style.opacity = String(item.opacity);
   frame.style.filter = item.grayscale ? "grayscale(1)" : "";
   applyImage(frame, item.image, item.size, item.name, context);
+
+  const markFrame = childOfClass(element, "div", "item-mark-image");
+  markFrame.hidden = item.markImage === undefined || item.markImage === null;
+  if (item.markImage !== undefined && item.markImage !== null) {
+    applyImage(markFrame, item.markImage, item.size, "", context);
+  }
 
   const mark = childOfClass(element, "span", "item-mark");
   mark.textContent = item.mark ?? "";

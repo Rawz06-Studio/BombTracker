@@ -379,6 +379,85 @@ body {
   pointer-events: none;
 }
 
+/* A layout over a background image: slots are placed in its pixels. */
+.node-board {
+  position: relative;
+  background-repeat: no-repeat;
+}
+
+.node-slot {
+  position: absolute;
+  display: flex;
+}
+
+.node-slot > * {
+  flex: 1 1 auto;
+}
+
+/* Inside a slot, texts stay over the bottom of the slot. */
+.node-slot > .node-item {
+  flex: none;
+}
+
+.node-slot .item-text {
+  right: 0;
+  bottom: 0;
+}
+
+.node-slot .item-mark {
+  bottom: 0;
+}
+
+/* The glow turns slowly behind the item, over its neighbours. */
+.node-item.has-glow {
+  z-index: 1;
+}
+
+.item-glow {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  max-width: none;
+  pointer-events: none;
+  translate: -50% -50%;
+  animation: item-glow-turn 8s linear infinite;
+}
+
+/* Whatever order they were created in: glow, item, mark image, texts. */
+.node-item > .item-frame {
+  z-index: 1;
+}
+
+.node-item > .item-mark-image {
+  z-index: 2;
+}
+
+.node-item > .item-text,
+.node-item > .item-mark {
+  z-index: 3;
+}
+
+.item-glow[hidden] {
+  display: none;
+}
+
+@keyframes item-glow-turn {
+  to {
+    rotate: 1turn;
+  }
+}
+
+.item-mark-image {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.item-mark-image[hidden] {
+  display: none;
+}
+
 .node-image {
   position: relative;
 }

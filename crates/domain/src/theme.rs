@@ -1,6 +1,6 @@
 //! Themes: the look of a layout, defined once and shared (docs/05-format-packs.md §7).
 
-use crate::asset::AssetPath;
+use crate::asset::{AssetPath, Image};
 use crate::id::Identifier;
 use std::collections::BTreeMap;
 use std::fmt;
@@ -77,6 +77,11 @@ pub struct Style {
     pub color: Option<Color>,
     /// The font size of a text.
     pub font_size: Option<u32>,
+    /// The font file of a text.
+    pub font_file: Option<AssetPath>,
+    /// An image drawn behind an item while it is obtained, such as the
+    /// light behind Go Mode.
+    pub glow: Option<Image>,
 }
 
 /// Sizes, colors and fonts of a layout.
@@ -84,6 +89,10 @@ pub struct Style {
 pub struct Theme {
     pub background: Color,
     pub font: Font,
+    /// The font of an item's counter and step text; `font` if absent.
+    pub item_text: Option<Font>,
+    /// The font of an item's mark label; `font` and `mark_color` if absent.
+    pub item_mark: Option<Font>,
     /// Width and height of an item, in logical units.
     pub item_size: u32,
     /// Space between children, in logical units.
@@ -109,6 +118,8 @@ impl Theme {
                 size: 11,
                 color: Color::from_constant("#FFFFFF"),
             },
+            item_text: None,
+            item_mark: None,
             item_size: 32,
             gap: 4,
             missing_opacity: 0.5,

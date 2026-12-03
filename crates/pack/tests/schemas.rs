@@ -41,6 +41,8 @@ fn schema_for(relative: &str) -> &'static str {
         "preset.schema.json"
     } else if relative.starts_with("themes/") {
         "theme.schema.json"
+    } else if relative.starts_with("backgrounds/") {
+        "background.schema.json"
     } else if relative.ends_with("/game.yaml") {
         "game.schema.json"
     } else {

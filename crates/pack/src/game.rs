@@ -41,10 +41,8 @@ pub fn read_game(
         Some(value) => read::identifiers(value, diagnostics),
         None => Vec::new(),
     };
-    let lists: Lists = match map.optional("lists") {
-        Some(value) => read_lists(value, diagnostics),
-        None => Lists::new(),
-    };
+    // Read after the sheets: a list value may show an image.
+    let lists_node: Option<&Node> = map.optional("lists");
     let hint_nodes: HintNodes<'_> = HintNodes {
         zones: map.optional("zones"),
         goals: map.optional("goals"),
@@ -87,6 +85,10 @@ pub fn read_game(
         game: Some(&game_id),
         files: context.files,
         sheets: &sheets,
+    };
+    let lists: Lists = match lists_node {
+        Some(value) => read_lists(value, &source, diagnostics),
+        None => Lists::new(),
     };
     let mut items: Vec<ItemDefinition> = Vec::new();
     for items_node in item_nodes {
@@ -134,8 +136,8 @@ pub fn load(
 }
 
 /// `lists:` maps a name to a list of values, each written `forest` or
-/// `{ id: forest, label: FOR }`.
-fn read_lists(node: &Node, diagnostics: &mut Diagnostics) -> Lists {
+/// `{ id: forest, label: FOR, image: forest-mark }`.
+fn read_lists(node: &Node, source: &ImageSource<'_>, diagnostics: &mut Diagnostics) -> Lists {
     let mut lists: Lists = Lists::new();
     let Value::Map(entries) = &node.value else {
         diagnostics.error(
@@ -148,14 +150,18 @@ fn read_lists(node: &Node, diagnostics: &mut Diagnostics) -> Lists {
         let Some(name) = read::identifier_from(&key.text, &key.position, diagnostics) else {
             continue;
         };
-        if let Some(values) = read_mark_values(value, diagnostics) {
+        if let Some(values) = read_mark_values(value, source, diagnostics) {
             lists.insert(name, values);
         }
     }
     lists
 }
 
-fn read_mark_values(node: &Node, diagnostics: &mut Diagnostics) -> Option<Vec<MarkValue>> {
+fn read_mark_values(
+    node: &Node,
+    source: &ImageSource<'_>,
+    diagnostics: &mut Diagnostics,
+) -> Option<Vec<MarkValue>> {
     let entries: &[Node] = read::list(node, diagnostics)?;
     let mut values: Vec<MarkValue> = Vec::new();
     for entry in entries {
@@ -168,10 +174,20 @@ fn read_mark_values(node: &Node, diagnostics: &mut Diagnostics) -> Option<Vec<Ma
                 let label: Option<String> = map
                     .optional("label")
                     .and_then(|value| read::text(value, diagnostics));
+                let image: Option<Image> = map.optional("image").and_then(|value| {
+                    let image_name: String = read::text(value, diagnostics)?;
+                    find_item_image(&image_name, &value.position, source, diagnostics)
+                });
                 map.finish(diagnostics);
+                // Without a label, the id is written, unless an image shows the value.
                 id.map(|identifier| MarkValue {
-                    label: label.unwrap_or_else(|| identifier.as_str().to_string()),
+                    label: match (label, &image) {
+                        (Some(written), _) => written,
+                        (None, Some(_)) => String::new(),
+                        (None, None) => identifier.as_str().to_string(),
+                    },
                     id: identifier,
+                    image,
                 })
             }
             Value::Null
@@ -182,6 +198,7 @@ fn read_mark_values(node: &Node, diagnostics: &mut Diagnostics) -> Option<Vec<Ma
             | Value::List(_) => read::identifier(entry, diagnostics).map(|identifier| MarkValue {
                 label: identifier.as_str().to_string(),
                 id: identifier,
+                image: None,
             }),
         };
         values.extend(value);
@@ -197,7 +214,12 @@ fn read_mark_values(node: &Node, diagnostics: &mut Diagnostics) -> Option<Vec<Ma
 }
 
 /// `marks:` maps a mark name to a list name of game.yaml, or to its values.
-fn read_marks(node: &Node, lists: &Lists, diagnostics: &mut Diagnostics) -> Option<Vec<Mark>> {
+fn read_marks(
+    node: &Node,
+    lists: &Lists,
+    source: &ImageSource<'_>,
+    diagnostics: &mut Diagnostics,
+) -> Option<Vec<Mark>> {
     let Value::Map(entries) = &node.value else {
         diagnostics.error(
             &node.position,
@@ -229,7 +251,7 @@ fn read_marks(node: &Node, lists: &Lists, diagnostics: &mut Diagnostics) -> Opti
             | Value::Integer(_)
             | Value::Float(_)
             | Value::List(_)
-            | Value::Map(_) => read_mark_values(value, diagnostics),
+            | Value::Map(_) => read_mark_values(value, source, diagnostics),
         };
         if let (Some(name), Some(values)) = (name, values) {
             match Mark::new(name, values) {
@@ -299,7 +321,7 @@ fn read_item(
     let counter_node: Option<&Node> = map.optional("counter");
     let default_node: Option<&Node> = map.optional("default");
     let marks: Option<Vec<Mark>> = match map.optional("marks") {
-        Some(value) => read_marks(value, lists, diagnostics),
+        Some(value) => read_marks(value, lists, source, diagnostics),
         None => Some(Vec::new()),
     };
     map.finish(diagnostics);

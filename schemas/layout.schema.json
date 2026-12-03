@@ -4,9 +4,6 @@
   "title": "RawZTracker layout or fragment (layouts/<id>.yaml)",
   "type": "object",
   "additionalProperties": false,
-  "required": [
-    "content"
-  ],
   "properties": {
     "name": {
       "type": "string",
@@ -25,7 +22,8 @@
       "description": "This file is a fragment: it is only used with `include:`."
     },
     "content": {
-      "$ref": "#/$defs/nodes"
+      "$ref": "#/$defs/nodes",
+      "description": "Rows and grids, drawn over the background if there is one. A layout has content or place."
     },
     "resize": {
       "enum": [
@@ -33,6 +31,17 @@
         "reflow"
       ],
       "description": "scale (default): the layout grows with the window. reflow: items keep their size and automatic grids fill the width."
+    },
+    "background": {
+      "$ref": "#/$defs/identifier",
+      "description": "A file of backgrounds/, without .yaml: the image drawn behind the layout and its named slots."
+    },
+    "place": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/place"
+      },
+      "description": "What goes in each slot of the background. A layout has content or place."
     }
   },
   "$defs": {
@@ -347,6 +356,199 @@
           "additionalProperties": false
         }
       ]
+    },
+    "place": {
+      "description": "An item name (it goes in the slot of the same name), or a node with `slot:`.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/itemReference"
+        },
+        {
+          "type": "object",
+          "minProperties": 1,
+          "properties": {
+            "row": {
+              "$ref": "#/$defs/container",
+              "description": "Children side by side."
+            },
+            "column": {
+              "$ref": "#/$defs/container",
+              "description": "Children one under the other."
+            },
+            "grid": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "columns"
+              ],
+              "properties": {
+                "columns": {
+                  "oneOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    {
+                      "const": "auto"
+                    }
+                  ],
+                  "description": "A number, or auto to fill the width in reflow mode."
+                },
+                "gap": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "items": {
+                  "$ref": "#/$defs/nodes"
+                },
+                "content": {
+                  "$ref": "#/$defs/nodes"
+                }
+              }
+            },
+            "item": {
+              "$ref": "#/$defs/itemReference"
+            },
+            "text": {
+              "type": [
+                "string",
+                "integer"
+              ]
+            },
+            "spacer": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "image": {
+              "type": "string",
+              "description": "An image of the pack, by name."
+            },
+            "link": {
+              "type": "string",
+              "pattern": "^https?://",
+              "description": "Web page opened by the link."
+            },
+            "note": {
+              "$ref": "#/$defs/identifier",
+              "description": "Name of the note in the saved state."
+            },
+            "popup": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "trigger",
+                "content"
+              ],
+              "properties": {
+                "trigger": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/$defs/itemReference"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "item"
+                      ],
+                      "properties": {
+                        "item": {
+                          "$ref": "#/$defs/itemReference"
+                        },
+                        "style": {
+                          "$ref": "#/$defs/identifier"
+                        },
+                        "on": {
+                          "$ref": "#/$defs/actions"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "content": {
+                  "$ref": "#/$defs/nodes"
+                }
+              }
+            },
+            "include": {
+              "$ref": "#/$defs/identifier",
+              "description": "A fragment of layouts/, without .yaml."
+            },
+            "style": {
+              "$ref": "#/$defs/identifier",
+              "description": "A style of the layout's theme."
+            },
+            "on": {
+              "$ref": "#/$defs/actions"
+            },
+            "visible_if": {
+              "$ref": "#/$defs/condition"
+            },
+            "size": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "lines": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "hints": {
+              "description": "A hint list: [kinds] or { list, kinds, max, locations }.",
+              "oneOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/identifier"
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "kinds"
+                  ],
+                  "properties": {
+                    "list": {
+                      "$ref": "#/$defs/identifier"
+                    },
+                    "kinds": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/identifier"
+                      }
+                    },
+                    "max": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "locations": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/identifier"
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "slot": {
+              "$ref": "#/$defs/identifier",
+              "description": "A slot of the background; the item's name if absent."
+            },
+            "content": {
+              "$ref": "#/$defs/nodes",
+              "description": "Nodes put in the slot, one under the other."
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
     }
+  },
+  "not": {
+    "required": [
+      "content",
+      "place"
+    ]
   }
 }

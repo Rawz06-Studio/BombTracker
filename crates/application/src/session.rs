@@ -342,7 +342,7 @@ mod tests {
     use tracker_domain::hint::HintCatalog;
     use tracker_domain::id::{GameId, PackId};
     use tracker_domain::item::{ItemDefinition, Progression};
-    use tracker_domain::layout::{ItemActions, ItemNode, Layout, LayoutNode, Resize};
+    use tracker_domain::layout::{ItemActions, ItemNode, Layout, LayoutBody, LayoutNode, Resize};
     use tracker_domain::theme::Theme;
 
     fn identifier(text: &str) -> Identifier {
@@ -364,11 +364,14 @@ mod tests {
                 name: name.to_string(),
                 theme: None,
                 resize: Resize::Scale,
-                content: vec![LayoutNode::Item(ItemNode {
-                    item: bow(),
-                    style: None,
-                    actions: ItemActions::standard(),
-                })],
+                body: LayoutBody::Flow {
+                    background: None,
+                    content: vec![LayoutNode::Item(ItemNode {
+                        item: bow(),
+                        style: None,
+                        actions: ItemActions::standard(),
+                    })],
+                },
             },
             theme: Theme::standard(),
         }

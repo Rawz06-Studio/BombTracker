@@ -66,7 +66,10 @@ impl Steps {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MarkValue {
     pub id: Identifier,
+    /// Shown under the item unless empty.
     pub label: String,
+    /// Drawn over the item, such as a check mark.
+    pub image: Option<Image>,
 }
 
 /// Extra information that cycles through a list of values, such as the
@@ -558,10 +561,12 @@ mod tests {
                 MarkValue {
                     id: Identifier::parse("vanilla").unwrap(),
                     label: "vanilla".to_string(),
+                    image: None,
                 },
                 MarkValue {
                     id: Identifier::parse("mq").unwrap(),
                     label: "MQ".to_string(),
+                    image: None,
                 },
             ],
         )
@@ -594,10 +599,12 @@ mod tests {
                 MarkValue {
                     id: Identifier::parse("mq").unwrap(),
                     label: "MQ".to_string(),
+                    image: None,
                 },
                 MarkValue {
                     id: Identifier::parse("vanilla").unwrap(),
                     label: "vanilla".to_string(),
+                    image: None,
                 },
             ],
         )
@@ -630,10 +637,12 @@ mod tests {
                 MarkValue {
                     id: Identifier::parse("unknown").unwrap(),
                     label: "?".to_string(),
+                    image: None,
                 },
                 MarkValue {
                     id: Identifier::parse("forest").unwrap(),
                     label: "FOR".to_string(),
+                    image: None,
                 },
             ],
         )

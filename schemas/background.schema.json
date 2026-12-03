@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "background.schema.json",
+  "title": "RawZTracker background (backgrounds/<id>.yaml)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["image", "size", "slots"],
+  "properties": {
+    "image": { "type": "string", "description": "An image of the pack's images/ folder, by name." },
+    "size": {
+      "type": "string",
+      "pattern": "^[0-9]+x[0-9]+$",
+      "description": "The size of the image, such as 335x433: the size of the layout."
+    },
+    "slots": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/identifier" },
+      "additionalProperties": { "$ref": "#/$defs/slot" },
+      "description": "Named places of the image, in its pixels."
+    }
+  },
+  "$defs": {
+    "identifier": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "slot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y"],
+      "properties": {
+        "x": { "type": "integer", "minimum": 0 },
+        "y": { "type": "integer", "minimum": 0 },
+        "size": { "type": "integer", "minimum": 1, "description": "A square." },
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 }
+      },
+      "oneOf": [
+        {
+          "required": ["size"],
+          "not": { "anyOf": [{ "required": ["width"] }, { "required": ["height"] }] }
+        },
+        { "required": ["width", "height"], "not": { "required": ["size"] } }
+      ]
+    }
+  }
+}

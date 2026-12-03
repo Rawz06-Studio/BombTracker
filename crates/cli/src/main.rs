@@ -17,7 +17,7 @@ Usage:
   tracker schema <folder>             Write the JSON schemas of pack files";
 
 /// The JSON schemas, embedded so that the tool works anywhere.
-const SCHEMAS: [(&str, &str); 6] = [
+const SCHEMAS: [(&str, &str); 7] = [
     (
         "pack.schema.json",
         include_str!("../../../schemas/pack.schema.json"),
@@ -41,6 +41,10 @@ const SCHEMAS: [(&str, &str); 6] = [
     (
         "theme.schema.json",
         include_str!("../../../schemas/theme.schema.json"),
+    ),
+    (
+        "background.schema.json",
+        include_str!("../../../schemas/background.schema.json"),
     ),
 ];
 

@@ -16,7 +16,65 @@ pub struct Layout {
     pub theme: Option<Identifier>,
     /// How the layout follows the size of its window.
     pub resize: Resize,
-    pub content: Vec<LayoutNode>,
+    pub body: LayoutBody,
+}
+
+impl Layout {
+    /// Every top-level node: the content, or what the slots hold.
+    pub fn nodes(&self) -> Vec<&LayoutNode> {
+        match &self.body {
+            LayoutBody::Flow { content, .. } => content.iter().collect(),
+            LayoutBody::Placed { places, .. } => places.iter().map(|place| &place.node).collect(),
+        }
+    }
+
+    /// The image drawn behind the layout, if any.
+    pub fn background(&self) -> Option<&Background> {
+        match &self.body {
+            LayoutBody::Flow { background, .. } => background.as_ref(),
+            LayoutBody::Placed { background, .. } => Some(background),
+        }
+    }
+}
+
+/// What a layout shows (docs/05-format-packs.md §6.6).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LayoutBody {
+    /// Rows, columns and grids, drawn over the background image if any.
+    Flow {
+        background: Option<Background>,
+        content: Vec<LayoutNode>,
+    },
+    /// Nodes put in the named slots of a background image.
+    Placed {
+        background: Background,
+        places: Vec<Place>,
+    },
+}
+
+/// An image drawn behind a layout, at its own size.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Background {
+    pub image: Image,
+    pub width: u32,
+    pub height: u32,
+}
+
+/// A rectangle of a background image, in pixels of the image.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SlotArea {
+    pub x: u32,
+    pub y: u32,
+    pub width: u32,
+    pub height: u32,
+}
+
+/// One node put in a named slot of the background.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Place {
+    pub slot: Identifier,
+    pub area: SlotArea,
+    pub node: LayoutNode,
 }
 
 /// How a layout follows the size of its window (docs/05-format-packs.md §6.5).

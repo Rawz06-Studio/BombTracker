@@ -200,7 +200,7 @@ fn sheet_file(
 }
 
 /// `32x32`: the width and height of every cell, in pixels.
-fn cell_size(node: &Node, diagnostics: &mut Diagnostics) -> Option<(u32, u32)> {
+pub fn cell_size(node: &Node, diagnostics: &mut Diagnostics) -> Option<(u32, u32)> {
     let written: String = read::text(node, diagnostics)?;
     let parsed: Option<(u32, u32)> = written.split_once('x').and_then(|(width, height)| {
         let width: u32 = width.trim().parse().ok()?;
@@ -216,7 +216,7 @@ fn cell_size(node: &Node, diagnostics: &mut Diagnostics) -> Option<(u32, u32)> {
 fn report_cell_size(position: &Position, written: &str, diagnostics: &mut Diagnostics) {
     diagnostics.error(
         position,
-        format!("`{written}` is not a cell size: write it like 32x32"),
+        format!("`{written}` is not a size: write it like 32x32"),
     );
 }
 
@@ -366,7 +366,7 @@ mod tests {
 
         assert_eq!(
             diagnostics.as_slice()[0].message,
-            "`big` is not a cell size: write it like 32x32"
+            "`big` is not a size: write it like 32x32"
         );
     }
 }
