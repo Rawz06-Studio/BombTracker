@@ -237,12 +237,10 @@ pub struct ItemView {
     pub image: AssetRef,
     pub text: Option<String>,
     pub text_look: TextLook,
-    /// The label of the current value of the item's first mark, when it is
-    /// not empty, such as "FOR" under a medallion.
-    pub mark: Option<String>,
-    pub mark_look: TextLook,
-    /// The image of the current value of the first mark, drawn over the item.
-    pub mark_image: Option<AssetRef>,
+    /// Where `text` goes.
+    pub text_place: PlaceView,
+    /// Every mark of the item, each at its place.
+    pub marks: Vec<MarkView>,
     /// An image drawn behind the item while it is obtained.
     pub glow: Option<AssetRef>,
     /// What each input does; the renderer sends it back as is.
@@ -250,6 +248,44 @@ pub struct ItemView {
     pub size: u32,
     pub opacity: f32,
     pub grayscale: bool,
+}
+
+/// The current value of one mark of an item.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct MarkView {
+    /// The label, when not empty, such as "FOR" under a medallion.
+    pub label: Option<String>,
+    /// An image drawn at the item's size, such as a check mark.
+    pub image: Option<AssetRef>,
+    pub look: TextLook,
+    pub place: PlaceView,
+}
+
+/// Where a text sticks to the item's box, then how far it moves, in pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaceView {
+    pub anchor: AnchorName,
+    /// Positive goes right.
+    pub x: i32,
+    /// Positive goes down.
+    pub y: i32,
+}
+
+/// The point of the item's box a text sticks to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "kebab-case")]
+pub enum AnchorName {
+    Center,
+    Up,
+    Down,
+    Left,
+    Right,
+    UpLeft,
+    UpRight,
+    DownLeft,
+    DownRight,
 }
 
 /// A file of a pack; the host turns it into a URL.

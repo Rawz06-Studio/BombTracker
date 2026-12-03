@@ -5,6 +5,7 @@
 use crate::asset::Image;
 use crate::id::{GameId, Identifier, ItemId, LayoutId};
 use crate::item::{ItemDefinition, ItemState};
+use crate::placement::Adjustment;
 use crate::tracker::Tracker;
 
 /// A layout of a pack.
@@ -75,6 +76,33 @@ pub struct Place {
     pub slot: Identifier,
     pub area: SlotArea,
     pub node: LayoutNode,
+    /// How the slot fine-tunes the text and marks of the item put in it.
+    pub adjustments: SlotAdjustments,
+}
+
+/// Relative changes a slot makes to the placements of its item
+/// (docs/05-format-packs.md §6.6).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SlotAdjustments {
+    pub text: Option<Adjustment>,
+    /// By mark name.
+    pub marks: Vec<(Identifier, Adjustment)>,
+}
+
+impl SlotAdjustments {
+    pub fn none() -> SlotAdjustments {
+        SlotAdjustments {
+            text: None,
+            marks: Vec::new(),
+        }
+    }
+
+    pub fn for_mark(&self, mark: &Identifier) -> Option<&Adjustment> {
+        self.marks
+            .iter()
+            .find(|(name, _)| name == mark)
+            .map(|(_, adjustment)| adjustment)
+    }
 }
 
 /// How a layout follows the size of its window (docs/05-format-packs.md §6.5).

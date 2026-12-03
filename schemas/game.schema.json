@@ -26,7 +26,26 @@
         "$ref": "#/$defs/identifier"
       },
       "additionalProperties": {
-        "$ref": "#/$defs/values"
+        "oneOf": [
+          {
+            "$ref": "#/$defs/values"
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "values"
+            ],
+            "properties": {
+              "show": {
+                "$ref": "#/$defs/placement"
+              },
+              "values": {
+                "$ref": "#/$defs/values"
+              }
+            }
+          }
+        ]
       }
     },
     "zones": {
@@ -126,6 +145,57 @@
             }
           }
         ]
+      }
+    },
+    "placement": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Where a text or a mark is drawn (docs/05 §4.3).",
+      "properties": {
+        "at": {
+          "enum": [
+            "center",
+            "up",
+            "down",
+            "left",
+            "right",
+            "up-left",
+            "up-right",
+            "down-left",
+            "down-right"
+          ],
+          "description": "The point of the item's box the text sticks to."
+        },
+        "shift": {
+          "$ref": "#/$defs/shift"
+        },
+        "font_size": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "shift": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Pixels from the anchor.",
+      "properties": {
+        "up": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "down": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "left": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "right": {
+          "type": "integer",
+          "minimum": 0
+        }
       }
     }
   }

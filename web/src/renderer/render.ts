@@ -4,7 +4,9 @@
 import type {
   AssetRef,
   ItemView,
+  MarkView,
   FontFace as PackFont,
+  PlaceView,
   TextLook,
   ViewKind,
   ViewNode,
@@ -331,21 +333,52 @@ function applyItem(element: HTMLElement, item: ItemView, context: RenderContext)
   frame.style.filter = item.grayscale ? "grayscale(1)" : "";
   applyImage(frame, item.image, item.size, item.name, context);
 
-  const markFrame = childOfClass(element, "div", "item-mark-image");
-  markFrame.hidden = item.markImage === undefined || item.markImage === null;
-  if (item.markImage !== undefined && item.markImage !== null) {
-    applyImage(markFrame, item.markImage, item.size, "", context);
-  }
-
-  const mark = childOfClass(element, "span", "item-mark");
-  mark.textContent = item.mark ?? "";
-  mark.hidden = item.mark === undefined || item.mark === null;
-  applyLook(mark, item.markLook);
+  const marks = childOfClass(element, "div", "item-marks");
+  marks.replaceChildren(...item.marks.flatMap((mark) => markElements(mark, item.size, context)));
 
   const text = childOfClass(element, "span", "item-text");
   text.textContent = item.text ?? "";
   text.hidden = item.text === undefined || item.text === null;
   applyLook(text, item.textLook);
+  applyPlace(text, item.textPlace);
+}
+
+/** The image and the label of one mark, each at the mark's place. */
+function markElements(mark: MarkView, size: number, context: RenderContext): HTMLElement[] {
+  const elements: HTMLElement[] = [];
+  if (mark.image !== undefined && mark.image !== null) {
+    const frame = document.createElement("div");
+    frame.className = "item-mark-image";
+    frame.style.translate = `${mark.place.x}px ${mark.place.y}px`;
+    applyImage(frame, mark.image, size, "", context);
+    elements.push(frame);
+  }
+  if (mark.label !== undefined && mark.label !== null) {
+    const label = document.createElement("span");
+    label.className = "item-mark";
+    label.textContent = mark.label;
+    applyLook(label, mark.look);
+    applyPlace(label, mark.place);
+    elements.push(label);
+  }
+  return elements;
+}
+
+/** Sticks `element` to a side, a corner or the center of the item, then moves it. */
+function applyPlace(element: HTMLElement, place: PlaceView): void {
+  const anchor = place.anchor;
+  const left = anchor === "left" || anchor === "up-left" || anchor === "down-left";
+  const right = anchor === "right" || anchor === "up-right" || anchor === "down-right";
+  const up = anchor === "up" || anchor === "up-left" || anchor === "up-right";
+  const down = anchor === "down" || anchor === "down-left" || anchor === "down-right";
+  const style = element.style;
+  style.left = left ? "0" : right ? "" : "50%";
+  style.right = right ? "0" : "";
+  style.top = up ? "0" : down ? "" : "50%";
+  style.bottom = down ? "0" : "";
+  const centerX = left || right ? "0px" : "-50%";
+  const centerY = up || down ? "0px" : "-50%";
+  style.translate = `calc(${centerX} + ${place.x}px) calc(${centerY} + ${place.y}px)`;
 }
 
 /** Shows an image, or only one cell of a sprite sheet, at `size`. */

@@ -310,6 +310,7 @@ impl NodeReader<'_> {
                 slot: slot_name,
                 area: slot.area,
                 node: placed,
+                adjustments: slot.adjustments.clone(),
             });
         }
         warn_about_empty_slots(

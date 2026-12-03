@@ -4,7 +4,9 @@ use crate::diagnostic::{Diagnostic, Diagnostics, Position};
 use crate::files::PackFiles;
 use crate::hints::{HintNodes, read_hint_catalog};
 use crate::images::{ImageLookupError, ImageSource, Sheets, find_image, read_sheets};
+use crate::placement::read_placement;
 use crate::read::{self, MapReader};
+use crate::suggest::with_suggestion;
 use crate::yaml::{self, Node, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use tracker_domain::asset::Image;
@@ -12,6 +14,7 @@ use tracker_domain::game::Game;
 use tracker_domain::hint::HintCatalog;
 use tracker_domain::id::{GameId, Identifier, ItemId, PackId};
 use tracker_domain::item::{Counter, ItemDefinition, Mark, MarkValue, Progression, Step, Steps};
+use tracker_domain::placement::Placement;
 
 /// What reading a game needs to know about its pack.
 pub struct GameContext<'a> {
@@ -19,8 +22,15 @@ pub struct GameContext<'a> {
     pub files: &'a PackFiles,
 }
 
+/// A list of game.yaml and where its values are drawn.
+#[derive(Debug, Clone)]
+struct ValueList {
+    values: Vec<MarkValue>,
+    show: Placement,
+}
+
 /// The value lists of a game (`lists:` in game.yaml), by name.
-type Lists = BTreeMap<Identifier, Vec<MarkValue>>;
+type Lists = BTreeMap<Identifier, ValueList>;
 
 /// Reads `games/<id>/game.yaml` and the files it lists. `read_files` receives
 /// every file read, for the "never used" warnings.
@@ -136,7 +146,8 @@ pub fn load(
 }
 
 /// `lists:` maps a name to a list of values, each written `forest` or
-/// `{ id: forest, label: FOR, image: forest-mark }`.
+/// `{ id: forest, label: FOR, image: forest-mark }`, or to
+/// `{ show, values }` to say where the values are drawn.
 fn read_lists(node: &Node, source: &ImageSource<'_>, diagnostics: &mut Diagnostics) -> Lists {
     let mut lists: Lists = Lists::new();
     let Value::Map(entries) = &node.value else {
@@ -150,11 +161,37 @@ fn read_lists(node: &Node, source: &ImageSource<'_>, diagnostics: &mut Diagnosti
         let Some(name) = read::identifier_from(&key.text, &key.position, diagnostics) else {
             continue;
         };
-        if let Some(values) = read_mark_values(value, source, diagnostics) {
-            lists.insert(name, values);
+        if let Some(list) = read_value_list(value, source, diagnostics) {
+            lists.insert(name, list);
         }
     }
     lists
+}
+
+/// One list: its values, or `{ show, values }`.
+fn read_value_list(
+    node: &Node,
+    source: &ImageSource<'_>,
+    diagnostics: &mut Diagnostics,
+) -> Option<ValueList> {
+    let Value::Map(_) = &node.value else {
+        return Some(ValueList {
+            values: read_mark_values(node, source, diagnostics)?,
+            show: Placement::standard_mark(),
+        });
+    };
+    let mut map: MapReader<'_> = MapReader::of(node, "a list", diagnostics)?;
+    let show: Option<&Node> = map.optional("show");
+    let values: Option<&Node> = map.required("values", diagnostics);
+    map.finish(diagnostics);
+    let show: Placement = match show {
+        Some(show_node) => read_placement(show_node, Placement::standard_mark(), diagnostics)?,
+        None => Placement::standard_mark(),
+    };
+    Some(ValueList {
+        values: read_mark_values(values?, source, diagnostics)?,
+        show,
+    })
 }
 
 fn read_mark_values(
@@ -230,37 +267,92 @@ fn read_marks(
     let mut marks: Vec<Mark> = Vec::new();
     for (key, value) in entries {
         let name: Option<Identifier> = read::identifier_from(&key.text, &key.position, diagnostics);
-        let values: Option<Vec<MarkValue>> = match &value.value {
-            Value::Text(list_name) => match Identifier::parse(list_name)
-                .ok()
-                .and_then(|identifier| lists.get(&identifier))
-            {
-                Some(found) => Some(found.clone()),
-                None => {
-                    diagnostics.error(
-                        &value.position,
-                        format!(
-                            "unknown list `{list_name}`: declare it under `lists:` in game.yaml"
-                        ),
-                    );
-                    None
-                }
-            },
-            Value::Null
-            | Value::Boolean(_)
-            | Value::Integer(_)
-            | Value::Float(_)
-            | Value::List(_)
-            | Value::Map(_) => read_mark_values(value, source, diagnostics),
-        };
-        if let (Some(name), Some(values)) = (name, values) {
-            match Mark::new(name, values) {
-                Ok(mark) => marks.push(mark),
+        let list: Option<ValueList> = read_mark(value, lists, source, diagnostics);
+        if let (Some(name), Some(list)) = (name, list) {
+            match Mark::new(name, list.values) {
+                Ok(mark) => marks.push(mark.shown_at(list.show)),
                 Err(_) => diagnostics.error(&value.position, "a mark needs values".to_string()),
             }
         }
     }
     Some(marks)
+}
+
+/// One mark: a list name, its values, or `{ list, show }` / `{ values, show }`.
+fn read_mark(
+    node: &Node,
+    lists: &Lists,
+    source: &ImageSource<'_>,
+    diagnostics: &mut Diagnostics,
+) -> Option<ValueList> {
+    match &node.value {
+        Value::Text(list_name) => find_list(list_name, node, lists, diagnostics),
+        Value::Map(_) => {
+            let mut map: MapReader<'_> = MapReader::of(node, "a mark", diagnostics)?;
+            let list_node: Option<&Node> = map.optional("list");
+            let values_node: Option<&Node> = map.optional("values");
+            let show_node: Option<&Node> = map.optional("show");
+            map.finish(diagnostics);
+            let base: ValueList = match (list_node, values_node) {
+                (Some(list), None) => {
+                    let list_name: String = read::text(list, diagnostics)?;
+                    find_list(&list_name, list, lists, diagnostics)?
+                }
+                (None, Some(values)) => ValueList {
+                    values: read_mark_values(values, source, diagnostics)?,
+                    show: Placement::standard_mark(),
+                },
+                (Some(list), Some(_)) => {
+                    diagnostics.error(
+                        &list.position,
+                        "a mark has `list` or `values`, not both".to_string(),
+                    );
+                    return None;
+                }
+                (None, None) => {
+                    diagnostics.error(
+                        &node.position,
+                        "a mark needs a `list` or its `values`".to_string(),
+                    );
+                    return None;
+                }
+            };
+            let show: Placement = match show_node {
+                Some(show) => read_placement(show, base.show, diagnostics)?,
+                None => base.show,
+            };
+            Some(ValueList {
+                values: base.values,
+                show,
+            })
+        }
+        Value::Null | Value::Boolean(_) | Value::Integer(_) | Value::Float(_) | Value::List(_) => {
+            Some(ValueList {
+                values: read_mark_values(node, source, diagnostics)?,
+                show: Placement::standard_mark(),
+            })
+        }
+    }
+}
+
+fn find_list(
+    list_name: &str,
+    node: &Node,
+    lists: &Lists,
+    diagnostics: &mut Diagnostics,
+) -> Option<ValueList> {
+    let found: Option<&ValueList> = Identifier::parse(list_name)
+        .ok()
+        .and_then(|identifier| lists.get(&identifier));
+    if found.is_none() {
+        let message: String = with_suggestion(
+            format!("unknown list `{list_name}`: declare it under `lists:` in game.yaml"),
+            list_name,
+            lists.keys().map(Identifier::as_str),
+        );
+        diagnostics.error(&node.position, message);
+    }
+    found.cloned()
 }
 
 fn read_items(
@@ -324,6 +416,14 @@ fn read_item(
         Some(value) => read_marks(value, lists, source, diagnostics),
         None => Some(Vec::new()),
     };
+    let text: Option<Placement> = match map.optional("text") {
+        Some(value) => Some(read_placement(
+            value,
+            Placement::standard_text(),
+            diagnostics,
+        )?),
+        None => None,
+    };
     map.finish(diagnostics);
 
     if let (Some(steps), Some(_)) = (steps_node, counter_node) {
@@ -347,14 +447,16 @@ fn read_item(
         (None, Some(counter)) => Progression::Counter(read_counter(counter, &marks, diagnostics)?),
         (None, None) => Progression::Toggle,
     };
-    let item: ItemDefinition =
-        match ItemDefinition::new(id, display_name, image, progression).with_marks(marks) {
-            Ok(item) => item,
-            Err(error) => {
-                diagnostics.error(&node.position, error.to_string());
-                return None;
-            }
-        };
+    let item: ItemDefinition = match ItemDefinition::new(id, display_name, image, progression)
+        .with_text_at(text.unwrap_or(Placement::standard_text()))
+        .with_marks(marks)
+    {
+        Ok(item) => item,
+        Err(error) => {
+            diagnostics.error(&node.position, error.to_string());
+            return None;
+        }
+    };
     match default_node {
         Some(value) => apply_default(item, value, diagnostics),
         None => Some(item),

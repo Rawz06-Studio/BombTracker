@@ -7,8 +7,9 @@
 pub mod tree;
 
 use crate::tree::{
-    ActionName, ActionsView, AssetRef, FontFace, HintKindView, HintRowView, ItemView, LayoutEntry,
-    PresetEntry, Region, SplitDirection, TextLook, ViewKind, ViewNode, ViewTree,
+    ActionName, ActionsView, AnchorName, AssetRef, FontFace, HintKindView, HintRowView, ItemView,
+    LayoutEntry, MarkView, PlaceView, PresetEntry, Region, SplitDirection, TextLook, ViewKind,
+    ViewNode, ViewTree,
 };
 use tracker_application::session::Session;
 use tracker_domain::asset::{AssetPath, Image};
@@ -19,8 +20,9 @@ use tracker_domain::item::{ItemDefinition, ItemState, MarkValue, Progression};
 use tracker_domain::layout::{
     Action, Background, GridColumns, HintLines, HintsNode, ImageNode, ItemActions, ItemNode,
     Layout, LayoutBody, LayoutNode, LinkLabel, LinkNode, NoteNode, Place, PopupNode, Resize,
-    SlotArea, TextNode,
+    SlotAdjustments, SlotArea, TextNode,
 };
+use tracker_domain::placement::{Anchor, Placement};
 use tracker_domain::theme::{Font, Rendering, Style, Theme};
 use tracker_domain::tracker::Tracker;
 
@@ -46,6 +48,32 @@ fn image_ref(image: &Image) -> AssetRef {
         height: region.height,
     });
     reference
+}
+
+fn place_view(placement: Placement) -> PlaceView {
+    PlaceView {
+        anchor: match placement.anchor {
+            Anchor::Center => AnchorName::Center,
+            Anchor::Up => AnchorName::Up,
+            Anchor::Down => AnchorName::Down,
+            Anchor::Left => AnchorName::Left,
+            Anchor::Right => AnchorName::Right,
+            Anchor::UpLeft => AnchorName::UpLeft,
+            Anchor::UpRight => AnchorName::UpRight,
+            Anchor::DownLeft => AnchorName::DownLeft,
+            Anchor::DownRight => AnchorName::DownRight,
+        },
+        x: placement.shift.x,
+        y: placement.shift.y,
+    }
+}
+
+/// `look` in the placement's font size, if it sets one.
+fn sized(look: TextLook, placement: Placement) -> TextLook {
+    TextLook {
+        size: placement.font_size.unwrap_or(look.size),
+        ..look
+    }
 }
 
 fn action_name(action: Action) -> ActionName {
@@ -237,7 +265,7 @@ pub fn build_layout(
         tracker,
         theme,
         open_popup,
-        slot_size: None,
+        slot: None,
     };
     let key: String = format!("{key_prefix}/layout");
     match &layout.body {
@@ -306,8 +334,15 @@ struct Builder<'a> {
     tracker: &'a Tracker,
     theme: &'a Theme,
     open_popup: Option<&'a ItemId>,
-    /// Inside a slot, items take its size (docs/05-format-packs.md §6.6).
-    slot_size: Option<u32>,
+    /// Inside a slot, items take its size and its adjustments
+    /// (docs/05-format-packs.md §6.6).
+    slot: Option<InSlot<'a>>,
+}
+
+#[derive(Clone, Copy)]
+struct InSlot<'a> {
+    size: u32,
+    adjustments: &'a SlotAdjustments,
 }
 
 impl Builder<'_> {
@@ -317,7 +352,10 @@ impl Builder<'_> {
             tracker: self.tracker,
             theme: self.theme,
             open_popup: self.open_popup,
-            slot_size: Some(place.area.width.min(place.area.height)),
+            slot: Some(InSlot {
+                size: place.area.width.min(place.area.height),
+                adjustments: &place.adjustments,
+            }),
         };
         let child: ViewNode = in_slot.node(&place.node, &format!("{parent_key}.{}", place.slot))?;
         Some(slot_node(&place.area, child))
@@ -613,6 +651,40 @@ impl Builder<'_> {
         }
     }
 
+    /// The current value of every mark, each at its place.
+    fn marks(
+        &self,
+        definition: &ItemDefinition,
+        state: &ItemState,
+        style: Option<&Style>,
+    ) -> Vec<MarkView> {
+        let look: TextLook = match &self.theme.item_mark {
+            Some(font) => self.look_of(font, style, None),
+            None => self.text_look(style, Some(self.theme.mark_color.as_str().to_string())),
+        };
+        definition
+            .marks()
+            .iter()
+            .enumerate()
+            .filter_map(|(index, mark)| {
+                let value: &MarkValue = definition.mark_value(state, index)?;
+                let place: Placement = match self
+                    .slot
+                    .and_then(|slot| slot.adjustments.for_mark(mark.name()))
+                {
+                    Some(adjustment) => mark.show().adjusted(adjustment),
+                    None => mark.show(),
+                };
+                Some(MarkView {
+                    label: Some(value.label.clone()).filter(|label| !label.is_empty()),
+                    image: value.image.as_ref().map(image_ref),
+                    look: sized(look.clone(), place),
+                    place: place_view(place),
+                })
+            })
+            .collect()
+    }
+
     /// How an item looks: its current image, its text, dimmed if missing.
     fn item(&self, node: &ItemNode) -> Option<ItemView> {
         let id = &node.item;
@@ -638,33 +710,27 @@ impl Builder<'_> {
         };
         let max_color: Option<String> =
             (at_max && obtained).then(|| self.theme.max_color.as_str().to_string());
-        let mark_value: Option<&MarkValue> = definition.mark_value(&state, 0);
-        let mark: Option<String> = mark_value
-            .map(|value| value.label.clone())
-            .filter(|label| !label.is_empty());
-        let text_font: &Font = self.theme.item_text.as_ref().unwrap_or(&self.theme.font);
-        let mark_look: TextLook = match &self.theme.item_mark {
-            Some(font) => self.look_of(font, style, None),
-            None => self.text_look(style, Some(self.theme.mark_color.as_str().to_string())),
+        let text_place: Placement = match self.slot.and_then(|slot| slot.adjustments.text) {
+            Some(adjustment) => definition.text_placement().adjusted(&adjustment),
+            None => definition.text_placement(),
         };
+        let text_font: &Font = self.theme.item_text.as_ref().unwrap_or(&self.theme.font);
         Some(ItemView {
             item: id.to_string(),
             name,
             image: image_ref(image),
             text,
-            text_look: self.look_of(text_font, style, max_color),
-            mark,
-            mark_look,
-            mark_image: mark_value
-                .and_then(|value| value.image.as_ref())
-                .map(image_ref),
+            text_look: sized(self.look_of(text_font, style, max_color), text_place),
+            text_place: place_view(text_place),
+            marks: self.marks(definition, &state, style),
             glow: style
                 .and_then(|found| found.glow.as_ref())
                 .filter(|_| obtained)
                 .map(image_ref),
             actions: actions_view(&node.actions),
             size: self
-                .slot_size
+                .slot
+                .map(|slot| slot.size)
                 .or_else(|| style.and_then(|found| found.size))
                 .unwrap_or(self.theme.item_size),
             opacity: if obtained {
@@ -687,6 +753,7 @@ mod tests {
     use tracker_domain::id::{GameId, ItemId, LayoutId, PackId};
     use tracker_domain::item::{Counter, Step, Steps};
     use tracker_domain::layout::{Condition, Container};
+    use tracker_domain::placement::{Adjustment, Shift};
     use tracker_domain::tracker::Command;
 
     fn identifier(text: &str) -> Identifier {
@@ -912,6 +979,13 @@ mod tests {
                     height: 30,
                 },
                 node: item_node("bow"),
+                adjustments: SlotAdjustments {
+                    text: Some(Adjustment {
+                        shift: Shift { x: 0, y: -3 },
+                        font_size: Some(16),
+                    }),
+                    marks: Vec::new(),
+                },
             }],
         };
 
@@ -924,6 +998,9 @@ mod tests {
             panic!("the slot holds the bow");
         };
         assert_eq!(bow.size, 30);
+        assert_eq!(bow.text_place.anchor, AnchorName::DownRight);
+        assert_eq!(bow.text_place.y, -3);
+        assert_eq!(bow.text_look.size, 16);
     }
 
     #[test]

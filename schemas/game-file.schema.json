@@ -72,8 +72,25 @@
               "description": "Mark name: a list of game.yaml, or its values.",
               "propertyNames": { "$ref": "#/$defs/identifier" },
               "additionalProperties": {
-                "oneOf": [{ "$ref": "#/$defs/identifier" }, { "type": "array", "items": { "$ref": "#/$defs/identifier" } }]
+                "oneOf": [
+                  { "$ref": "#/$defs/identifier" },
+                  { "type": "array", "items": { "$ref": "#/$defs/identifier" } },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "list": { "$ref": "#/$defs/identifier" },
+                      "values": { "type": "array", "items": { "$ref": "#/$defs/identifier" } },
+                      "show": { "$ref": "#/$defs/placement" }
+                    },
+                    "oneOf": [{ "required": ["list"] }, { "required": ["values"] }]
+                  }
+                ]
               }
+            },
+            "text": {
+              "$ref": "#/$defs/placement",
+              "description": "Where the step or counter text goes; down-right if absent."
             }
           },
           "not": { "required": ["steps", "counter"] }
@@ -86,12 +103,50 @@
       "required": ["file", "cell", "names"],
       "properties": {
         "file": { "type": "string", "description": "Image file, relative to the game folder." },
-        "cell": { "type": "string", "pattern": "^\\d+x\\d+$", "description": "Cell size, such as 32x32." },
+        "cell": {
+          "type": "string",
+          "pattern": "^\\d+x\\d+$",
+          "description": "Cell size, such as 32x32."
+        },
         "names": {
           "type": "array",
           "description": "Cell names, row by row; _ for an empty cell.",
           "items": { "type": "array", "items": { "type": "string" } }
         }
+      }
+    },
+    "placement": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Where a text or a mark is drawn (docs/05 §4.3).",
+      "properties": {
+        "at": {
+          "enum": [
+            "center",
+            "up",
+            "down",
+            "left",
+            "right",
+            "up-left",
+            "up-right",
+            "down-left",
+            "down-right"
+          ],
+          "description": "The point of the item's box the text sticks to."
+        },
+        "shift": { "$ref": "#/$defs/shift" },
+        "font_size": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "shift": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Pixels from the anchor.",
+      "properties": {
+        "up": { "type": "integer", "minimum": 0 },
+        "down": { "type": "integer", "minimum": 0 },
+        "left": { "type": "integer", "minimum": 0 },
+        "right": { "type": "integer", "minimum": 0 }
       }
     }
   }

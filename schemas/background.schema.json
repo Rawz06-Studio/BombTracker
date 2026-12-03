@@ -30,7 +30,17 @@
         "y": { "type": "integer", "minimum": 0 },
         "size": { "type": "integer", "minimum": 1, "description": "A square." },
         "width": { "type": "integer", "minimum": 1 },
-        "height": { "type": "integer", "minimum": 1 }
+        "height": { "type": "integer", "minimum": 1 },
+        "text": {
+          "$ref": "#/$defs/adjustment",
+          "description": "Fine-tunes the text of the item in this slot."
+        },
+        "marks": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/identifier" },
+          "additionalProperties": { "$ref": "#/$defs/adjustment" },
+          "description": "Fine-tunes a mark of the item in this slot, by mark name."
+        }
       },
       "oneOf": [
         {
@@ -39,6 +49,26 @@
         },
         { "required": ["width", "height"], "not": { "required": ["size"] } }
       ]
+    },
+    "shift": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Pixels from the anchor.",
+      "properties": {
+        "up": { "type": "integer", "minimum": 0 },
+        "down": { "type": "integer", "minimum": 0 },
+        "left": { "type": "integer", "minimum": 0 },
+        "right": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "adjustment": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A relative change: the shift adds up, the anchor stays.",
+      "properties": {
+        "shift": { "$ref": "#/$defs/shift" },
+        "font_size": { "type": "integer", "minimum": 1 }
+      }
     }
   }
 }

@@ -2,6 +2,7 @@
 
 use crate::asset::Image;
 use crate::id::{Identifier, ItemId};
+use crate::placement::Placement;
 use std::fmt;
 
 /// The state of one item. It is the same shape for every item, in memory, in
@@ -78,6 +79,8 @@ pub struct MarkValue {
 pub struct Mark {
     name: Identifier,
     values: Vec<MarkValue>,
+    /// Where its label or image is drawn.
+    show: Placement,
 }
 
 /// Why a mark cannot be used.
@@ -91,11 +94,24 @@ impl Mark {
         if values.is_empty() {
             return Err(MarkError::NoValues);
         }
-        Ok(Mark { name, values })
+        Ok(Mark {
+            name,
+            values,
+            show: Placement::standard_mark(),
+        })
+    }
+
+    /// The same mark, drawn at `show`.
+    pub fn shown_at(self, show: Placement) -> Mark {
+        Mark { show, ..self }
     }
 
     pub fn name(&self) -> &Identifier {
         &self.name
+    }
+
+    pub fn show(&self) -> Placement {
+        self.show
     }
 
     pub fn values(&self) -> &[MarkValue] {
@@ -227,6 +243,8 @@ pub struct ItemDefinition {
     progression: Progression,
     marks: Vec<Mark>,
     start: u32,
+    /// Where the step or counter text is drawn.
+    text: Placement,
 }
 
 /// Why an item definition cannot be used.
@@ -272,7 +290,17 @@ impl ItemDefinition {
             progression,
             marks: Vec::new(),
             start,
+            text: Placement::standard_text(),
         }
+    }
+
+    /// The same item, with its text drawn at `text`.
+    pub fn with_text_at(self, text: Placement) -> ItemDefinition {
+        ItemDefinition { text, ..self }
+    }
+
+    pub fn text_placement(&self) -> Placement {
+        self.text
     }
 
     /// The same item, with `marks`.

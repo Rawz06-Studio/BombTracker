@@ -137,8 +137,10 @@ lists:
     - { id: spirit,  label: SPI }
     - { id: free,    label: FREE }
   checked:
-    - { id: no, label: "" }            # [P] label vide et pas d'image : rien ne s'affiche
-    - { id: yes, image: check }        # [P] une image (par son nom) dessinée par-dessus l'item
+    show: { at: up-right, shift: { right: 10, up: 11 } }   # [A] où se dessine la valeur (§4.3)
+    values:
+      - { id: no, label: "" }            # [P] label vide et pas d'image : rien ne s'affiche
+      - { id: yes, image: check }        # [P] une image (par son nom) dessinée par-dessus l'item
 
 # Les lieux du jeu, pour les hints
 zones:
@@ -233,6 +235,17 @@ items:
     marks:
       dungeon: dungeons
 
+  # Une marque placée autrement que sa liste, et le texte des étapes centré en bas (§4.3)
+  wallet:
+    name: Wallet
+    text: { at: down }
+    marks:
+      seen: { list: checked, show: { at: up-left } }
+    steps:
+      - { text: "200" }
+      - { text: "500" }
+      - { text: "999" }
+
   # Counter dont le max dépend d'une marque (vanilla / MQ)
   forest-small-key:
     name: Forest Temple Small Key
@@ -249,11 +262,36 @@ items:
 | `steps` | aucune : sans `steps` ni `counter`, l'item est un `toggle` [A] |
 | `default` | état de départ : `true` / `false` pour un toggle, un numéro d'étape ou une valeur pour `steps` et `counter`. Absent = `false`, étape 0, ou `min` |
 | `counter.min` / `counter.step` | `0` / `1` |
-| `marks` | aucune |
+| `marks` | aucune. Une marque s'écrit avec le nom d'une liste, ses valeurs, ou `{ list, show }` / `{ values, show }` |
+| `text` | le placement du texte des étapes et du compteur (§4.3) ; absent = `{ at: down-right }` |
 | `steps[].image` | l'image de l'item |
 | `steps[].name` | le nom de l'item |
 
 `steps` et `counter` ne peuvent pas être utilisés ensemble.
+
+### 4.3 Placement des textes et des marques [A]
+
+Un item porte sa présentation : le placement de son texte et de chacune de ses marques se déclare **une fois, dans le jeu**, et tout layout qui pose l'item en hérite, avec ou sans fond. Déclarer un médaillon dans un autre tracker suffit : son label est déjà au bon endroit.
+
+```yaml
+show: { at: down, shift: { down: 12 }, font_size: 13 }
+```
+
+- `at` : le point d'ancrage dans la case de l'item, parmi `center`, `up`, `down`, `left`, `right`, `up-left`, `up-right`, `down-left`, `down-right`. Le texte se colle au bord ou au coin nommé, à l'intérieur de la case ; `center` le centre.
+- `shift` : un décalage à partir de l'ancrage, en pixels (de l'image du fond, ou unités logiques sans fond), avec `up`, `down`, `left`, `right`. Un label sous l'item s'écrit `at: down` décalé vers le bas.
+- `font_size` : la taille du texte, à la place de celle du thème.
+- Une valeur de marque avec `image` dessine l'image à la taille de l'item, déplacée de `shift`.
+
+Où se déclare le placement, du plus général au plus précis [A] :
+
+1. par défaut : le texte en `down-right`, les marques en `down`, sans décalage ; les polices et tailles viennent du thème (§7) ;
+2. la liste (`lists.<nom>.show` dans game.yaml) : pour tous les items qui l'utilisent. Une liste avec `show` s'écrit `{ show, values }`, sans `show` elle reste une simple liste de valeurs ;
+3. l'item : `text:` pour son texte, `{ list, show }` ou `{ values, show }` pour une marque ;
+4. l'emplacement d'un fond (§6.6), **seulement en relatif** : un `shift` qui s'ajoute et un `font_size`, pour une case d'un cadre un peu décalée.
+
+[A] Un item affiche **toutes ses marques en même temps**, chacune à son placement (par exemple le donjon sous le médaillon et « MQ » en haut à droite). Les actions `cycle_mark` font tourner la première marque.
+
+Le layout ne contient jamais de pixels.
 
 ---
 
@@ -429,11 +467,17 @@ place:
 ```
 
 - `x`, `y` : le coin haut gauche de l'emplacement dans l'image, en pixels de l'image ; `size` pour un carré, `width` et `height` pour un rectangle.
+- [A] Ajustements relatifs d'une case (§4.3) : `text: { shift, font_size }` pour le texte de l'item posé là, `marks: { <marque>: { shift, font_size } }` pour une marque. Le `shift` s'ajoute à celui de l'item ; l'ancrage ne change pas.
+
+```yaml
+  wallet: { x: 193, y: 236, size: 35, text: { shift: { up: 3 }, font_size: 16 } }
+  forest-medallion: { x: 28, y: 365, size: 35, marks: { dungeon: { shift: { down: 1 } } } }
+```
 - [P] Les images de décor (le fond, le `glow` d'un style) se cherchent par leur nom dans le dossier `images/` du pack.
 - [A] **Nom par défaut** : un élément de `place:` sans `slot:` va dans l'emplacement qui porte le nom de son item, comme les images (§5).
 - [A] **Un emplacement par ligne**, pas de raccourci pour déclarer une rangée : c'est explicite et ça accepte les espacements irréguliers. Un raccourci pourra venir plus tard si c'est pénible.
 - Un layout a soit `place:` (les éléments vont dans les emplacements), soit `content:` (rangées et grilles, dessinées par-dessus l'image en partant du coin haut gauche). Les deux ensemble sont une erreur.
-- [P] Dans un emplacement, l'image de l'item **remplit** l'emplacement (le plus petit côté pour un rectangle) ; son texte (compteur, étape) et sa marque sont dessinés **par-dessus le bas de l'emplacement**, pour garder le dessin du fond. Un autre nœud (note, hints, colonne…) prend la taille de l'emplacement.
+- [P] Dans un emplacement, l'image de l'item **remplit** l'emplacement (le plus petit côté pour un rectangle, en haut à gauche) ; son texte et ses marques se placent par rapport à l'item (§4.3). Un autre nœud (note, hints, colonne…) prend la taille de l'emplacement.
 - [P] Un layout avec un fond a la **taille de l'image** et se redimensionne toujours en `scale` : `resize: reflow` avec un fond est une erreur.
 - Erreurs : fond, image ou emplacement inconnu (avec suggestion), deux éléments dans le même emplacement, emplacement qui sort de l'image. Avertissement : emplacement laissé vide.
 

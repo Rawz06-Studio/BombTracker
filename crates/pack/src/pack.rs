@@ -328,6 +328,7 @@ mod tests {
     use crate::diagnostic::{Location, Position, Severity};
     use tracker_domain::composition::Arrangement;
     use tracker_domain::layout::{Action, GridColumns, LayoutBody, Resize};
+    use tracker_domain::placement::Anchor;
 
     fn pack_files(extra: &[(&str, &str)]) -> PackFiles {
         let mut files = PackFiles::new();
@@ -696,6 +697,33 @@ mod tests {
                     .to_string()
             )
         );
+    }
+
+    #[test]
+    fn placements_come_from_the_list_then_the_item() {
+        let files = pack_files(&[
+            (
+                "games/oot/game.yaml",
+                "name: Ocarina of Time\nfiles: [items]\nlists:\n  dungeons:\n    show: { at: down, shift: { down: 12 } }\n    values: [unknown, forest]\n",
+            ),
+            (
+                "games/oot/items.yaml",
+                "items:\n  fire-arrow:\n    name: Fire Arrow\n    marks:\n      dungeon: dungeons\n      seen: { list: dungeons, show: { at: up-left } }\n  hookshot:\n    name: Hookshot\n    text: { at: down }\n    steps: [{ name: Hookshot }, { name: Longshot, image: longshot }]\n  bomb-bag: Bomb Bag\n  gold-skulltula: Gold Skulltula Token\n  kokiri-sword: Kokiri Sword\n",
+            ),
+        ]);
+
+        let report = read_pack(&files);
+
+        assert_eq!(messages(&report), Vec::<String>::new());
+        let pack = report.pack.unwrap();
+        let items = &pack.games[0].items;
+        let marks = items[0].marks();
+        assert_eq!(marks[0].show().anchor, Anchor::Down);
+        assert_eq!(marks[0].show().shift.y, 12);
+        assert_eq!(marks[1].show().anchor, Anchor::UpLeft);
+        assert_eq!(marks[1].show().shift.y, 12);
+        assert_eq!(items[1].text_placement().anchor, Anchor::Down);
+        assert_eq!(items[2].text_placement().anchor, Anchor::DownRight);
     }
 
     #[test]

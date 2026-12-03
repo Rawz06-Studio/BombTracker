@@ -10,5 +10,6 @@ pub mod hint;
 pub mod id;
 pub mod item;
 pub mod layout;
+pub mod placement;
 pub mod theme;
 pub mod tracker;
