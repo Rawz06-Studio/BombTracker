@@ -8,5 +8,5 @@ description: Item tracker for Ocarina of Time Randomizer races and restreams.
 
 games: [oot]
 layouts: [oot64, keys, notes, hints]
-presets: [standard, hints]
+presets: [standard, keysanity, hints]
 illustration: illustration

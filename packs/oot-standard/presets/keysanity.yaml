@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=../../../schemas/preset.schema.json
+name: Keysanity
+arrangement:
+  row:
+    - oot64: 50%
+    - column:
+        - keys: 25%
+        - notes

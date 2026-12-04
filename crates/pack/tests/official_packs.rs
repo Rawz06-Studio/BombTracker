@@ -37,3 +37,32 @@ fn every_official_pack_loads_without_any_diagnostic() {
     }
     assert!(pack_count >= 1, "no official pack found");
 }
+
+/// The names of the layouts each preset of a pack shows, by preset name.
+fn preset_layouts(folder: &str) -> Vec<(String, Vec<String>)> {
+    let files: PackFiles =
+        read_folder(&packs_folder().join(folder)).expect("the pack folder is readable");
+    let pack = read_pack(&files).pack.expect("the pack loads");
+    pack.presets
+        .iter()
+        .map(|preset| {
+            let layouts: Vec<String> = preset
+                .composition
+                .layouts()
+                .iter()
+                .map(|layout| layout.name().as_str().to_string())
+                .collect();
+            (preset.id.name().as_str().to_string(), layouts)
+        })
+        .collect()
+}
+
+#[test]
+fn the_oot_pack_has_a_standard_and_a_keysanity_preset() {
+    let presets: Vec<(String, Vec<String>)> = preset_layouts("oot-standard");
+
+    let names: Vec<&str> = presets.iter().map(|(name, _)| name.as_str()).collect();
+    assert_eq!(names, vec!["standard", "keysanity", "hints"]);
+    let keysanity: &Vec<String> = &presets[1].1;
+    assert_eq!(keysanity, &vec!["oot64", "keys", "notes"]);
+}
