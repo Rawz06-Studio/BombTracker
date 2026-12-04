@@ -1,12 +1,17 @@
-// Starts the engine, opens the packs and the last session, and keeps the
+// Starts the engine, opens the packs and the home screen, and keeps the
 // screen in sync with the engine. Every tracker rule lives in the engine;
 // this file only wires the pieces.
 import initEngine, {
   type DiagnosticView,
   Engine,
+  engineVersion,
+  forgetSession,
   type HintKindView,
   type HintRowView,
   type InputEvent,
+  type RecentSessions,
+  type RecentSessionView,
+  rememberSession,
   type ShortcutName,
 } from "./engine/tracker_wasm.js";
 import type { Host } from "./host/host.js";
@@ -15,6 +20,7 @@ import { webHost } from "./host/web.js";
 import { listenToArranging } from "./renderer/arrange.js";
 import { showDiagnostics } from "./renderer/diagnostics.js";
 import { closeHintEditor, openHintEditor } from "./renderer/hint-editor.js";
+import { renderHome } from "./renderer/home.js";
 import { listenToInputs } from "./renderer/inputs.js";
 import { fitPanes, render } from "./renderer/render.js";
 import {
@@ -26,7 +32,7 @@ import {
 import { createToolbar } from "./renderer/toolbar.js";
 import { connectRoom, type RoomConnection, roomLink } from "./room.js";
 
-/** The pack opened first, whose first preset is shown, until the home screen (M6). */
+/** The pack loaded first: its first preset is what "New tracker" opens. */
 const DEFAULT_PACK = "oot-standard";
 
 /** Waits this long after a file change, since editors write in several steps. */
@@ -52,6 +58,12 @@ function rememberName(name: string): void {
   } catch {
     // Without storage, the name is asked again next time.
   }
+}
+
+/** A new key for a saved session: only letters, digits and dashes. */
+function newSessionId(): string {
+  const random = Math.floor(Math.random() * 36 ** 4).toString(36);
+  return `s-${Date.now().toString(36)}-${random}`;
 }
 
 function element(selector: string): HTMLElement {
@@ -123,14 +135,37 @@ async function start(): Promise<void> {
   const panel = element("#diagnostics");
   const diagnosticsByPack = new Map<string, DiagnosticView[]>();
 
+  const home = element("#home");
+  const toolbarElement = element("#toolbar");
+
+  // The session on screen is kept under this id; none while on the home screen.
+  let sessionId: string | null = null;
+  let recent: RecentSessions = await host.loadRecent();
+
+  const saveNow = async (): Promise<void> => {
+    const save = engine.saveSession();
+    const title = engine.sessionTitle();
+    if (sessionId === null || save === undefined || save === null || title === undefined) {
+      return;
+    }
+    const id = sessionId;
+    await host.saveSession(id, save);
+    const remembered = rememberSession(recent, {
+      id,
+      title,
+      room: engine.roomStatus().room?.name,
+      savedAt: Date.now(),
+    });
+    recent = { sessions: remembered.sessions };
+    await host.saveRecent(recent);
+    await Promise.all(remembered.forgotten.map((forgotten) => host.deleteSession(forgotten)));
+  };
+
   let saveTimer: number | undefined;
   const saveSoon = (): void => {
     window.clearTimeout(saveTimer);
     saveTimer = window.setTimeout(() => {
-      const save = engine.saveSession();
-      if (save !== undefined && save !== null) {
-        host.saveSession(save).catch((error: unknown) => console.error(error));
-      }
+      saveNow().catch((error: unknown) => console.error(error));
     }, SAVE_DELAY_MS);
   };
 
@@ -166,8 +201,9 @@ async function start(): Promise<void> {
     dialog = openRoomDialog({ room: roomName, password: "", name: rememberedName() }, join);
   };
 
-  const toolbar = createToolbar(element("#toolbar"), {
+  const toolbar = createToolbar(toolbarElement, {
     send: (input) => send(input),
+    home: () => goHome(),
     joinRoom: () => openJoinDialog(engine.roomStatus().room?.name ?? ""),
     leaveRoom: () => {
       room?.leave();
@@ -239,6 +275,9 @@ async function start(): Promise<void> {
     if (event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement) {
       return;
     }
+    if (!home.hidden) {
+      return;
+    }
     const shortcut: ShortcutName | undefined | null = engine.shortcut({
       key: event.key,
       command: event.ctrlKey || event.metaKey,
@@ -264,6 +303,12 @@ async function start(): Promise<void> {
           send({ type: "reset" });
         }
         return;
+      case "home":
+        goHome();
+        return;
+      case "joinRoom":
+        openJoinDialog(engine.roomStatus().room?.name ?? "");
+        return;
       case "escape":
         if (engine.view().tree?.arranging) {
           send({ type: "stopArranging" });
@@ -275,28 +320,115 @@ async function start(): Promise<void> {
     }
   });
 
+  const onHome = (): boolean => !home.hidden;
+
+  const showTracker = (): void => {
+    home.hidden = true;
+    tracker.hidden = false;
+    toolbarElement.hidden = false;
+    redraw();
+    toolbar.updateRoom(engine.roomStatus().room);
+  };
+
+  const showHome = (): void => {
+    tracker.hidden = true;
+    toolbarElement.hidden = true;
+    toolbar.hide();
+    home.hidden = false;
+    document.documentElement.style.background = "";
+    renderHome(
+      home,
+      {
+        version: engineVersion(),
+        recent: recent.sessions,
+        presets: engine.presets().presets,
+      },
+      {
+        openPreset: (id) => startSession(() => engine.startPreset(id)),
+        openRecent: (session) => {
+          openRecent(session).catch((error: unknown) => console.error(error));
+        },
+        forgetRecent: (id) => {
+          recent = forgetSession(recent, id);
+          Promise.all([host.saveRecent(recent), host.deleteSession(id)]).catch((error: unknown) =>
+            console.error(error),
+          );
+          showHome();
+        },
+        newTracker: () => startSession(() => engine.startDefault()),
+        joinRoom: () => {
+          startSession(() => engine.startDefault());
+          openJoinDialog("");
+        },
+        assetUrl: (asset) => host.assetUrl(asset),
+      },
+    );
+  };
+
+  /** Opens a new session; it is saved as soon as something changes. */
+  const startSession = (open: () => void): void => {
+    open();
+    sessionId = newSessionId();
+    showTracker();
+    saveSoon();
+  };
+
+  const openRecent = async (session: RecentSessionView): Promise<void> => {
+    const saved = await host.loadSession(session.id);
+    if (saved === null) {
+      recent = forgetSession(recent, session.id);
+      await host.saveRecent(recent);
+      showHome();
+      return;
+    }
+    engine.restoreSession(saved);
+    sessionId = session.id;
+    showTracker();
+    // A shared session goes back to its room, after the player confirms.
+    if (session.room) {
+      openJoinDialog(session.room);
+    }
+  };
+
+  /** Back to the home screen, leaving the room after the player confirms. */
+  const goHome = (): void => {
+    if (onHome()) {
+      return;
+    }
+    if (room !== null && !window.confirm("Leave the room and go back to the home screen?")) {
+      return;
+    }
+    room?.leave();
+    room = null;
+    window.clearTimeout(saveTimer);
+    saveNow()
+      .catch((error: unknown) => console.error(error))
+      .finally(() => {
+        sessionId = null;
+        showHome();
+      });
+  };
+
   const packs = await host.listPacks();
   if (packs.length === 0) {
     showDiagnostics(panel, [], false, "No pack found.");
     return;
   }
-  // The default pack first: the first pack loaded gives the first screen.
+  // The default pack first: its first preset is what "New tracker" opens.
   const ordered = [...packs].sort((left, right) =>
     left.id === DEFAULT_PACK ? -1 : right.id === DEFAULT_PACK ? 1 : 0,
   );
   for (const pack of ordered) {
     await load(pack.id);
   }
-  const saved = await host.loadSession();
-  if (saved !== null) {
-    engine.restoreSession(saved);
-  }
-  redraw();
-  toolbar.updateRoom(null);
-  // A room link opens the dialog with the room's name (docs/07-interface.md §3.6).
+  // The app always opens on the home screen (docs/07-interface.md §3.1); a
+  // room link opens a tracker and the dialog with the room's name (§3.6).
   const linkedRoom = new URLSearchParams(window.location.search).get("room");
   if (linkedRoom) {
+    startSession(() => engine.startDefault());
     openJoinDialog(linkedRoom);
+  } else {
+    showHome();
   }
 
   const pending = new Map<string, number>();
@@ -308,7 +440,11 @@ async function start(): Promise<void> {
         load(packId)
           .then(() => {
             room?.flush();
-            redraw();
+            if (onHome()) {
+              showHome();
+            } else {
+              redraw();
+            }
           })
           .catch((error: unknown) => console.error(error));
       }, RELOAD_DELAY_MS),

@@ -66,6 +66,10 @@
         "$ref": "#/$defs/identifier"
       },
       "description": "Files of presets/ offered to players."
+    },
+    "illustration": {
+      "type": "string",
+      "description": "Name of an image of images/, without its extension, shown on the home screen behind the pack's presets."
     }
   },
   "$defs": {

@@ -619,3 +619,183 @@ body {
   margin: 0 0 6px;
   font-style: italic;
 }
+
+/* Screens that are not shown, even those with their own display. */
+#home[hidden],
+#tracker[hidden],
+#toolbar[hidden] {
+  display: none;
+}
+
+/* The home screen (docs/07-interface.md §3.1): sober and dark, it adapts to
+   the size of the window. */
+#home {
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
+  user-select: none;
+}
+
+.home-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px clamp(16px, 4vw, 48px);
+  border-bottom: 1px solid rgb(255 255 255 / 12%);
+}
+
+.home-title {
+  margin: 0;
+  font-size: 22px;
+  letter-spacing: 0.02em;
+}
+
+.home-version {
+  color: rgb(231 230 209 / 55%);
+  font-size: 12px;
+}
+
+.home-body {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px clamp(16px, 4vw, 48px) 40px;
+}
+
+.home-heading {
+  margin: 0 0 10px;
+  color: rgb(231 230 209 / 70%);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.home-recent-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-recent {
+  display: flex;
+  gap: 4px;
+}
+
+.home-recent button,
+.home-action {
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 6px;
+  background: rgb(255 255 255 / 5%);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.home-recent button:hover,
+.home-action:hover,
+.home-preset:hover {
+  border-color: #e7bf40;
+}
+
+.home-recent-open {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+  padding: 8px 12px;
+  text-align: left;
+}
+
+.home-recent-title {
+  font-weight: 600;
+}
+
+.home-recent-room {
+  color: #7fc8e0;
+  font-size: 13px;
+}
+
+.home-recent-time {
+  margin-left: auto;
+  color: rgb(231 230 209 / 55%);
+  font-size: 12px;
+}
+
+.home-recent-forget {
+  width: 34px;
+  color: rgb(231 230 209 / 55%);
+}
+
+.home-presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.home-preset {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 8px;
+  background: linear-gradient(135deg, #1d2a2d, #142022);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.home-preset-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: right center;
+}
+
+.home-preset-caption {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 24px 12px 10px;
+  background: linear-gradient(transparent, rgb(10 14 15 / 88%));
+}
+
+.home-preset-name {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.home-preset-pack {
+  color: rgb(231 230 209 / 65%);
+  font-size: 12px;
+}
+
+.home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.home-action {
+  padding: 10px 18px;
+  font-size: 14px;
+}
+
+.home-empty {
+  margin: 0;
+  color: rgb(231 230 209 / 55%);
+}

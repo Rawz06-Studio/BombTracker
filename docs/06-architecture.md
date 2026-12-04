@@ -244,6 +244,8 @@ Une fenêtre détachée (pour OBS) doit montrer le même état que la fenêtre p
 
 Règle : **YAML pour ce qu'un humain écrit, JSON pour ce que la machine écrit.**
 
+[P] Sessions : chaque session est sauvegardée sous son identifiant (lettres, chiffres et tirets seulement), et la liste des sessions récentes à part. Desktop : `sessions/<id>.json` et `recent.json` dans le dossier de données de l'application. Web : les clés `rawztracker.session.<id>` et `rawztracker.recent` du `localStorage`. L'ancienne sauvegarde unique (`session.json`, `rawztracker.session`) n'est pas reprise : on est en pré-alpha (03 §6.0).
+
 ---
 
 ## 8. Store (Should) [P]

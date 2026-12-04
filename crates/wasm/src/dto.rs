@@ -2,7 +2,7 @@
 //! live in the other crates.
 
 use serde::{Deserialize, Serialize};
-use tracker_view::tree::{ActionName, ViewTree};
+use tracker_view::tree::{ActionName, AssetRef, ViewTree};
 use tsify::Tsify;
 
 /// The files of a pack, as the host read them.
@@ -199,6 +199,8 @@ pub enum ShortcutName {
     ToggleArranging,
     Reset,
     Escape,
+    Home,
+    JoinRoom,
 }
 
 /// The shortcut of a key, if any.
@@ -307,4 +309,50 @@ pub struct RoomView {
 #[serde(rename_all = "camelCase")]
 pub struct RoomResult {
     pub room: Option<RoomView>,
+}
+
+/// A preset the home screen offers.
+#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct PresetView {
+    /// `pack/name`, to give back to `startPreset`.
+    pub id: String,
+    pub name: String,
+    pub pack_name: String,
+    /// The artwork of its pack, if it has one.
+    pub illustration: Option<AssetRef>,
+}
+
+/// Every preset of the loaded packs, in the order the packs were loaded.
+#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct PresetsResult {
+    pub presets: Vec<PresetView>,
+}
+
+/// One line of the recent sessions (docs/07-interface.md §3.1).
+#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct RecentSessionView {
+    /// The key under which the host keeps the saved session.
+    pub id: String,
+    pub title: String,
+    pub room: Option<String>,
+    /// Milliseconds since 1970.
+    pub saved_at: u64,
+}
+
+/// The recent sessions, newest first.
+#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct RecentSessions {
+    pub sessions: Vec<RecentSessionView>,
+}
+
+/// The recent sessions after a save, and the saves the host can delete.
+#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct RememberResult {
+    pub sessions: Vec<RecentSessionView>,
+    pub forgotten: Vec<String>,
 }

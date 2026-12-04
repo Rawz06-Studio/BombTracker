@@ -32,13 +32,28 @@ fn read_pack(folders: State<'_, PackFolders>, id: String) -> Result<PackFilesOut
 }
 
 #[tauri::command]
-fn load_session(storage: State<'_, Storage>) -> Result<Option<String>, String> {
-    storage.load_session()
+fn load_recent(storage: State<'_, Storage>) -> Result<Option<String>, String> {
+    storage.load_recent()
 }
 
 #[tauri::command]
-fn save_session(storage: State<'_, Storage>, content: String) -> Result<(), String> {
-    storage.save_session(&content)
+fn save_recent(storage: State<'_, Storage>, content: String) -> Result<(), String> {
+    storage.save_recent(&content)
+}
+
+#[tauri::command]
+fn load_session(storage: State<'_, Storage>, id: String) -> Result<Option<String>, String> {
+    storage.load_session(&id)
+}
+
+#[tauri::command]
+fn save_session(storage: State<'_, Storage>, id: String, content: String) -> Result<(), String> {
+    storage.save_session(&id, &content)
+}
+
+#[tauri::command]
+fn delete_session(storage: State<'_, Storage>, id: String) -> Result<(), String> {
+    storage.delete_session(&id)
 }
 
 #[tauri::command]
@@ -74,8 +89,11 @@ fn main() -> Result<(), tauri::Error> {
         .invoke_handler(tauri::generate_handler![
             list_packs,
             read_pack,
+            load_recent,
+            save_recent,
             load_session,
             save_session,
+            delete_session,
             save_preset
         ])
         // `generate_context!` is Tauri's own macro: it embeds tauri.conf.json,

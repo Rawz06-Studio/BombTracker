@@ -39,7 +39,8 @@ fn asset_ref(asset: &AssetPath) -> AssetRef {
     }
 }
 
-fn image_ref(image: &Image) -> AssetRef {
+/// The file and cell of an image, for the renderer.
+pub fn image_ref(image: &Image) -> AssetRef {
     let mut reference: AssetRef = asset_ref(&image.asset);
     reference.region = image.region.map(|region| Region {
         x: region.x,

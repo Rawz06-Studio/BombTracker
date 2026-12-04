@@ -9,9 +9,10 @@ use crate::layout::{LayoutContext, ReadState, background_of, read_layout, theme_
 use crate::manifest::{MANIFEST_FILE, Manifest, read_manifest};
 use crate::preset::{PresetContext, read_preset};
 use crate::suggest::with_suggestion;
-use crate::theme::read_theme;
+use crate::theme::{decor_image, read_theme};
 use crate::yaml::Node;
 use std::collections::{BTreeMap, BTreeSet};
+use tracker_domain::asset::Image;
 use tracker_domain::composition::Preset;
 use tracker_domain::game::Game;
 use tracker_domain::hint::HintCatalog;
@@ -37,6 +38,8 @@ pub struct LoadedPack {
     pub themes: BTreeMap<Identifier, Theme>,
     /// Ready-made compositions, in the order of `pack.yaml`.
     pub presets: Vec<Preset>,
+    /// The artwork of the pack on the home screen, if it has one.
+    pub illustration: Option<Image>,
 }
 
 /// The result of reading a pack: the pack if it has no error, and every
@@ -163,6 +166,10 @@ fn read_everything(
         presets.extend(read_preset(id, &node, &preset_context, diagnostics));
     }
 
+    let illustration: Option<Image> = manifest
+        .illustration
+        .as_ref()
+        .and_then(|node| decor_image(node, &manifest.id, files, diagnostics));
     Some(LoadedPack {
         id: manifest.id,
         name: manifest.name,
@@ -174,6 +181,7 @@ fn read_everything(
         layouts,
         themes,
         presets,
+        illustration,
     })
 }
 
@@ -240,6 +248,9 @@ fn warn_about_unused_assets(files: &PackFiles, pack: &LoadedPack, diagnostics: &
                 }
             }
         }
+    }
+    if let Some(illustration) = &pack.illustration {
+        used.insert(illustration.asset.path().to_string());
     }
     for layout in &pack.layouts {
         if let Some(background) = layout.background() {
@@ -372,6 +383,27 @@ mod tests {
             .iter()
             .map(|diagnostic| diagnostic.message.clone())
             .collect()
+    }
+
+    #[test]
+    fn the_illustration_is_an_image_of_the_pack() {
+        let manifest: &str = "id: oot-test\nname: OoT Test\nversion: 1.0.0\ntracker: \"0.1\"\ngames: [oot]\nlayouts: [compact]\nillustration: artwork\n";
+        let mut files: PackFiles = pack_files(&[("pack.yaml", manifest)]);
+        files.add_path("images/artwork.png".to_string());
+        let report: PackReport = read_pack(&files);
+        assert_eq!(messages(&report), Vec::<String>::new());
+        let pack: LoadedPack = report.pack.unwrap();
+        assert_eq!(
+            pack.illustration.unwrap().asset.path(),
+            "images/artwork.png"
+        );
+    }
+
+    #[test]
+    fn a_missing_illustration_is_an_error() {
+        let manifest: &str = "id: oot-test\nname: OoT Test\nversion: 1.0.0\ntracker: \"0.1\"\ngames: [oot]\nlayouts: [compact]\nillustration: artwork\n";
+        let report: PackReport = read_pack(&pack_files(&[("pack.yaml", manifest)]));
+        assert!(report.pack.is_none());
     }
 
     #[test]

@@ -6,6 +6,8 @@ import type { InputEvent, RoomView, ViewTree } from "../engine/tracker_wasm.js";
 /** What the toolbar asks the page to do beyond sending inputs. */
 export interface ToolbarActions {
   send(input: InputEvent): void;
+  /** Back to the home screen. */
+  home(): void;
   /** Resets after asking the player. */
   reset(): void;
   /** Asks for a name, then keeps the arrangement as a preset. */
@@ -64,6 +66,7 @@ export interface Toolbar {
 
 export function createToolbar(element: HTMLElement, actions: ToolbarActions): Toolbar {
   let tree: ViewTree | null = null;
+  const home = button("⌂", () => actions.home());
   const undo = button("Undo", () => actions.send({ type: "undo" }));
   const redo = button("Redo", () => actions.send({ type: "redo" }));
   const layouts = menu("Layouts");
@@ -74,11 +77,13 @@ export function createToolbar(element: HTMLElement, actions: ToolbarActions): To
   const reset = button("Reset", () => actions.reset());
   const room = menu("Room");
   room.root.classList.add("room-menu");
+  home.title = "Home (Ctrl+H)";
+  home.setAttribute("aria-label", "Home");
   undo.title = "Undo (Ctrl+Z)";
   redo.title = "Redo (Ctrl+Shift+Z)";
   arrange.title = "Move, resize and hide layouts (Ctrl+E)";
   reset.title = "Every item back to its start (Ctrl+Shift+R)";
-  element.replaceChildren(undo, redo, layouts.root, arrange, presets.root, reset, room.root);
+  element.replaceChildren(home, undo, redo, layouts.root, arrange, presets.root, reset, room.root);
   const roomSummary = room.root.querySelector("summary");
 
   const show = (): void => element.classList.add("visible");

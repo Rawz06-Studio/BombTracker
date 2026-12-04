@@ -9,7 +9,7 @@ use tracker_domain::id::{Identifier, PackId};
 pub const MANIFEST_FILE: &str = "pack.yaml";
 
 /// What `pack.yaml` declares.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Manifest {
     pub id: PackId,
     pub name: String,
@@ -22,6 +22,9 @@ pub struct Manifest {
     pub games: Vec<Identifier>,
     pub layouts: Vec<Identifier>,
     pub presets: Vec<Identifier>,
+    /// The name of the image of `images/` shown on the home screen, as
+    /// written, to be found once the pack's files are known.
+    pub illustration: Option<Node>,
 }
 
 /// Reads the manifest, or `None` if a required field cannot be read.
@@ -58,6 +61,7 @@ pub fn read_manifest(node: &Node, diagnostics: &mut Diagnostics) -> Option<Manif
         Some(value) => read::identifiers(value, diagnostics),
         None => Vec::new(),
     };
+    let illustration: Option<Node> = map.optional("illustration").cloned();
     map.finish(diagnostics);
     Some(Manifest {
         id: PackId::new(id?),
@@ -69,6 +73,7 @@ pub fn read_manifest(node: &Node, diagnostics: &mut Diagnostics) -> Option<Manif
         games,
         layouts,
         presets,
+        illustration,
     })
 }
 

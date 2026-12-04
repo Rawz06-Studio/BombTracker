@@ -1,6 +1,12 @@
 // The web host: reads packs from the server (docs/06-architecture.md §3).
 // While developing, Vite tells it when a pack file changes.
-import type { AssetRef, PackFilesInput, SessionSave, TextFile } from "../engine/tracker_wasm.js";
+import type {
+  AssetRef,
+  PackFilesInput,
+  RecentSessions,
+  SessionSave,
+  TextFile,
+} from "../engine/tracker_wasm.js";
 import type { Host, PackListing } from "./host.js";
 
 /** One pack and its files, as /packs/index.json lists them. */
@@ -16,8 +22,14 @@ async function fetchText(url: string): Promise<string> {
   return response.text();
 }
 
-/** The key of the last session in the browser's storage. */
-const SESSION_KEY = "rawztracker.session";
+/** The keys of the recent sessions in the browser's storage. */
+const RECENT_KEY = "rawztracker.recent";
+const SESSION_KEY_PREFIX = "rawztracker.session.";
+
+function readJson<T>(key: string): T | null {
+  const saved = window.localStorage.getItem(key);
+  return saved === null ? null : (JSON.parse(saved) as T);
+}
 
 async function servedPacks(): Promise<ServedPack[]> {
   return JSON.parse(await fetchText("/packs/index.json")) as ServedPack[];
@@ -52,13 +64,24 @@ export const webHost: Host = {
     });
   },
 
-  async loadSession(): Promise<SessionSave | null> {
-    const saved = window.localStorage.getItem(SESSION_KEY);
-    return saved === null ? null : (JSON.parse(saved) as SessionSave);
+  async loadRecent(): Promise<RecentSessions> {
+    return readJson<RecentSessions>(RECENT_KEY) ?? { sessions: [] };
   },
 
-  async saveSession(save: SessionSave): Promise<void> {
-    window.localStorage.setItem(SESSION_KEY, JSON.stringify(save));
+  async saveRecent(recent: RecentSessions): Promise<void> {
+    window.localStorage.setItem(RECENT_KEY, JSON.stringify(recent));
+  },
+
+  async loadSession(id: string): Promise<SessionSave | null> {
+    return readJson<SessionSave>(SESSION_KEY_PREFIX + id);
+  },
+
+  async saveSession(id: string, save: SessionSave): Promise<void> {
+    window.localStorage.setItem(SESSION_KEY_PREFIX + id, JSON.stringify(save));
+  },
+
+  async deleteSession(id: string): Promise<void> {
+    window.localStorage.removeItem(SESSION_KEY_PREFIX + id);
   },
 
   async savePresetFile(name: string, content: string): Promise<string> {

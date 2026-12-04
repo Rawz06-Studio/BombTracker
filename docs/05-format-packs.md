@@ -100,6 +100,8 @@ requires:               # facultatif
 games: [oot]
 layouts: [compact, keys, hints]
 presets: [keysanity]
+
+illustration: illustration  # facultatif : une image de images/, par son nom
 ```
 
 | Clé | Obligatoire | Défaut |
@@ -108,8 +110,11 @@ presets: [keysanity]
 | `authors`, `description` | non | vide |
 | `requires` | non | aucune dépendance |
 | `games`, `layouts`, `presets` | non | aucun |
+| `illustration` | non | aucune |
 
 Seuls les layouts listés ici sont proposés à l'utilisateur. Les fragments et les thèmes sont chargés parce qu'un layout les référence.
+
+- [P] `illustration` : l'artwork du pack, affiché en fond de chacun de ses presets sur l'accueil (07 §3.1), dans l'esprit du PoC. C'est le nom d'une image du dossier `images/` du pack, comme les autres images de décor ; une image absente est une erreur. Format conseillé : 16:9 (par exemple 1280×720), le sujet à droite, car le nom du preset s'écrit en bas à gauche.
 
 ---
 

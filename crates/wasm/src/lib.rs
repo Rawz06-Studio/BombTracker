@@ -13,12 +13,14 @@ mod save;
 
 use crate::dto::{
     DiagnosticSeverity, DiagnosticView, EdgeName, HintCatalogResult, HintCatalogView, InputEvent,
-    KeyInput, LoadResult, PackFilesInput, RefusalName, RoomResult, RoomStatusName, RoomView,
-    SessionSave, ShortcutName, ShortcutResult, ViewResult,
+    KeyInput, LoadResult, PackFilesInput, PresetView, PresetsResult, RecentSessionView,
+    RecentSessions, RefusalName, RememberResult, RoomResult, RoomStatusName, RoomView, SessionSave,
+    ShortcutName, ShortcutResult, ViewResult,
 };
 use crate::hints::HintParts;
 use crate::room::{Room, RoomStatus};
 use tracker_application::library::{Library, ThemedLayout};
+use tracker_application::recent::{RecentSession, Remembered, forget, remember, session_title};
 use tracker_application::session::Session;
 use tracker_application::shortcuts::{KeyPress, Shortcut, shortcut_for};
 use tracker_domain::composition::{Composition, Edge, Preset};
@@ -31,8 +33,8 @@ use tracker_pack::diagnostic::{Diagnostic, Location, Severity};
 use tracker_pack::files::PackFiles;
 use tracker_pack::pack::{LoadedPack, PackReport, read_pack};
 use tracker_protocol::message::Refusal;
-use tracker_view::build_view;
 use tracker_view::tree::ActionName;
+use tracker_view::{build_view, image_ref};
 use tsify::{Ts, Tsify};
 use wasm_bindgen::JsError;
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -41,6 +43,60 @@ use wasm_bindgen::prelude::wasm_bindgen;
 #[wasm_bindgen(js_name = engineVersion)]
 pub fn engine_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
+}
+
+/// The recent sessions once `saved` was saved: it comes first, and the
+/// oldest sessions are forgotten (docs/07-interface.md §3.1).
+#[wasm_bindgen(js_name = rememberSession)]
+pub fn remember_session(
+    recent: Ts<RecentSessions>,
+    saved: Ts<RecentSessionView>,
+) -> Result<Ts<RememberResult>, JsError> {
+    let recent: RecentSessions = recent.to_rust().map_err(js_error)?;
+    let saved: RecentSessionView = saved.to_rust().map_err(js_error)?;
+    let remembered: Remembered = remember(
+        recent.sessions.into_iter().map(recent_session).collect(),
+        recent_session(saved),
+    );
+    RememberResult {
+        sessions: remembered.sessions.into_iter().map(recent_view).collect(),
+        forgotten: remembered.forgotten,
+    }
+    .into_ts()
+    .map_err(js_error)
+}
+
+/// The recent sessions without the session `id`.
+#[wasm_bindgen(js_name = forgetSession)]
+pub fn forget_session(recent: Ts<RecentSessions>, id: &str) -> Result<Ts<RecentSessions>, JsError> {
+    let recent: RecentSessions = recent.to_rust().map_err(js_error)?;
+    let sessions: Vec<RecentSession> = forget(
+        recent.sessions.into_iter().map(recent_session).collect(),
+        id,
+    );
+    RecentSessions {
+        sessions: sessions.into_iter().map(recent_view).collect(),
+    }
+    .into_ts()
+    .map_err(js_error)
+}
+
+fn recent_session(view: RecentSessionView) -> RecentSession {
+    RecentSession {
+        id: view.id,
+        title: view.title,
+        room: view.room,
+        saved_at: view.saved_at,
+    }
+}
+
+fn recent_view(session: RecentSession) -> RecentSessionView {
+    RecentSessionView {
+        id: session.id,
+        title: session.title,
+        room: session.room,
+        saved_at: session.saved_at,
+    }
 }
 
 /// The engine, as the renderer sees it.
@@ -134,21 +190,70 @@ impl Engine {
         }
     }
 
-    /// Puts a saved session back, once its packs are loaded. What no longer
-    /// exists in the packs is skipped.
+    /// Opens a saved session in place of the one on screen, once its packs
+    /// are loaded. What no longer exists in the packs is skipped.
     #[wasm_bindgen(js_name = restoreSession)]
     pub fn restore_session(&mut self, saved: Ts<SessionSave>) -> Result<(), JsError> {
         let saved: SessionSave = saved.to_rust().map_err(js_error)?;
-        let Some(session) = self.session.as_mut() else {
-            return Err(JsError::new("no pack is open"));
+        let composition: Composition = match save::composition(&saved) {
+            Some(composition) => composition,
+            None => self.first_composition(),
         };
-        if let Some(composition) = save::composition(&saved) {
-            session.use_composition(composition);
-        }
+        let mut session: Session = self.fresh_session(composition)?;
         let states: save::SavedStates = save::states(&saved, session.tracker());
         session.restore(states.items, states.notes, states.hints);
+        self.session = Some(session);
         self.sync_room();
         Ok(())
+    }
+
+    /// Every preset of the loaded packs, for the home screen.
+    pub fn presets(&self) -> Result<Ts<PresetsResult>, JsError> {
+        let presets: Vec<PresetView> = self
+            .packs
+            .iter()
+            .flat_map(|pack| {
+                pack.presets.iter().map(|preset| PresetView {
+                    id: preset.id.to_string(),
+                    name: preset.name.clone(),
+                    pack_name: pack.name.clone(),
+                    illustration: pack.illustration.as_ref().map(image_ref),
+                })
+            })
+            .collect();
+        PresetsResult { presets }.into_ts().map_err(js_error)
+    }
+
+    /// Opens a new session showing the preset `id`, every item at its start.
+    #[wasm_bindgen(js_name = startPreset)]
+    pub fn start_preset(&mut self, id: &str) -> Result<(), JsError> {
+        let composition: Composition = self
+            .packs
+            .iter()
+            .flat_map(|pack| &pack.presets)
+            .find(|preset| preset.id.to_string() == id)
+            .map(|preset| preset.composition.clone())
+            .ok_or_else(|| JsError::new(&format!("no preset called {id}")))?;
+        self.session = Some(self.fresh_session(composition)?);
+        self.sync_room();
+        Ok(())
+    }
+
+    /// Opens a new session with the first preset of the first pack.
+    #[wasm_bindgen(js_name = startDefault)]
+    pub fn start_default(&mut self) -> Result<(), JsError> {
+        let composition: Composition = self.first_composition();
+        self.session = Some(self.fresh_session(composition)?);
+        self.sync_room();
+        Ok(())
+    }
+
+    /// The title of the session on screen, for the recent sessions.
+    #[wasm_bindgen(js_name = sessionTitle)]
+    pub fn session_title(&self) -> Option<String> {
+        self.session
+            .as_ref()
+            .map(|session| session_title(session.library(), session.composition()))
     }
 
     /// The shortcut of a key (docs/07-interface.md §4).
@@ -166,6 +271,8 @@ impl Engine {
             Shortcut::ToggleArranging => ShortcutName::ToggleArranging,
             Shortcut::Reset => ShortcutName::Reset,
             Shortcut::Escape => ShortcutName::Escape,
+            Shortcut::Home => ShortcutName::Home,
+            Shortcut::JoinRoom => ShortcutName::JoinRoom,
         });
         ShortcutResult { shortcut }.into_ts().map_err(js_error)
     }
@@ -248,6 +355,21 @@ impl Engine {
 }
 
 impl Engine {
+    /// A session of the loaded packs showing `composition`, every item at
+    /// its start.
+    fn fresh_session(&self, composition: Composition) -> Result<Session, JsError> {
+        let library: Library = library_of(&self.packs).map_err(js_error)?;
+        Session::open(library, composition).map_err(js_error)
+    }
+
+    /// What the first pack shows when it opens.
+    fn first_composition(&self) -> Composition {
+        match self.packs.first() {
+            Some(pack) => start_composition(pack),
+            None => Composition::empty(),
+        }
+    }
+
     /// Sends to the room what changed in the session.
     fn sync_room(&mut self) {
         if let (Some(room), Some(session)) = (self.room.as_mut(), self.session.as_ref()) {

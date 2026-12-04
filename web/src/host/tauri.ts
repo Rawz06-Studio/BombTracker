@@ -2,7 +2,12 @@
 // watches their folders (docs/06-architecture.md §3 and §5).
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import type { AssetRef, PackFilesInput, SessionSave } from "../engine/tracker_wasm.js";
+import type {
+  AssetRef,
+  PackFilesInput,
+  RecentSessions,
+  SessionSave,
+} from "../engine/tracker_wasm.js";
 import type { Host, PackListing } from "./host.js";
 
 /** A pack folder on the disk, as the `list_packs` command returns it. */
@@ -25,13 +30,26 @@ export const tauriHost: Host = {
     return convertFileSrc(`${asset.pack}/${asset.path}`, "pack");
   },
 
-  async loadSession(): Promise<SessionSave | null> {
-    const saved = await invoke<string | null>("load_session");
+  async loadRecent(): Promise<RecentSessions> {
+    const saved = await invoke<string | null>("load_recent");
+    return saved === null ? { sessions: [] } : (JSON.parse(saved) as RecentSessions);
+  },
+
+  saveRecent(recent: RecentSessions): Promise<void> {
+    return invoke("save_recent", { content: JSON.stringify(recent) });
+  },
+
+  async loadSession(id: string): Promise<SessionSave | null> {
+    const saved = await invoke<string | null>("load_session", { id });
     return saved === null ? null : (JSON.parse(saved) as SessionSave);
   },
 
-  saveSession(save: SessionSave): Promise<void> {
-    return invoke("save_session", { content: JSON.stringify(save) });
+  saveSession(id: string, save: SessionSave): Promise<void> {
+    return invoke("save_session", { id, content: JSON.stringify(save) });
+  },
+
+  deleteSession(id: string): Promise<void> {
+    return invoke("delete_session", { id });
   },
 
   savePresetFile(name: string, content: string): Promise<string> {

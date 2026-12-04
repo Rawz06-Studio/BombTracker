@@ -53,6 +53,13 @@
 - **Presets** : ceux des packs installés et ceux enregistrés par l'utilisateur.
 - **New tracker** ouvre l'écran de composition (§3.2).
 - ⚙ ouvre les réglages (§3.8), ⟳ indique la version et signale une mise à jour disponible.
+- [P] Une session récente garde son titre, sa room éventuelle et l'heure de sa dernière sauvegarde. Titre : le nom du preset dont elle montre exactement les layouts, sinon les noms de ses layouts joints par « + ». La liste garde les **10** dernières sessions, la plus récente en haut ; au-delà, la plus ancienne est oubliée et sa sauvegarde supprimée. ✕ retire une session de la liste. Ces règles sont dans le moteur (`tracker-application`, module `recent`).
+- [P] Rouvrir une session partagée rouvre son état local, puis propose de rejoindre sa room (la fenêtre *Join room*, pré-remplie) : on ne rejoint jamais une room sans le demander.
+- [P] Chaque preset est une carte, avec l'`illustration` de son pack en fond (05 §3) ; la grille de cartes s'adapte à la largeur de la fenêtre.
+- [P] Un clic sur un preset ouvre une **nouvelle** session (tous les items à leur départ), même si une session récente montre déjà ce preset.
+- [P] Tant que l'écran de composition (§3.2) n'existe pas, *New tracker* ouvre le premier preset du premier pack. *Join room* ouvre le même tracker et la fenêtre *Join room* ; la composition de la room remplace ensuite la sienne.
+- [P] ⌂ dans la barre d'outils et `Ctrl+H` ramènent à l'accueil après avoir sauvegardé ; dans une room, on confirme d'abord, car on la quitte.
+- [P] Un lien de room (`?room=…`, §3.6) n'ouvre pas l'accueil mais directement le tracker et la fenêtre *Join room*.
 
 ### 3.2 Composition [P]
 

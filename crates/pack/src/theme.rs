@@ -242,7 +242,7 @@ fn style_font(
 }
 
 /// An image of the pack's `images/` folder, by its name.
-fn decor_image(
+pub(crate) fn decor_image(
     node: &Node,
     pack: &PackId,
     files: &PackFiles,

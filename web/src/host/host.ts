@@ -1,6 +1,11 @@
 // What the engine needs from the platform it runs on (docs/06-architecture.md
 // §3). The web and the desktop each provide one; the engine never knows which.
-import type { AssetRef, PackFilesInput, SessionSave } from "../engine/tracker_wasm.js";
+import type {
+  AssetRef,
+  PackFilesInput,
+  RecentSessions,
+  SessionSave,
+} from "../engine/tracker_wasm.js";
 
 /** A pack the host can open. */
 export interface PackListing {
@@ -16,9 +21,13 @@ export interface Host {
   assetUrl(asset: AssetRef): string;
   /** Calls `changed` with the pack id each time a file of a pack changes. */
   watchPacks(changed: (packId: string) => void): void;
-  /** The last saved session, if any. */
-  loadSession(): Promise<SessionSave | null>;
-  saveSession(save: SessionSave): Promise<void>;
+  /** The list of the home screen; the engine decides what is in it. */
+  loadRecent(): Promise<RecentSessions>;
+  saveRecent(recent: RecentSessions): Promise<void>;
+  /** The session saved under `id`, if it is still there. */
+  loadSession(id: string): Promise<SessionSave | null>;
+  saveSession(id: string, save: SessionSave): Promise<void>;
+  deleteSession(id: string): Promise<void>;
   /** Keeps a preset file; returns where it went, to tell the player. */
   savePresetFile(name: string, content: string): Promise<string>;
 }

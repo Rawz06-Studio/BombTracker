@@ -21,6 +21,10 @@ pub enum Shortcut {
     Reset,
     /// Show or hide the toolbar; close what is open.
     Escape,
+    /// Back to the home screen.
+    Home,
+    /// Open the "Join room" dialog.
+    JoinRoom,
 }
 
 /// The shortcut of `press`, if it has one.
@@ -34,6 +38,8 @@ pub fn shortcut_for(press: &KeyPress) -> Option<Shortcut> {
         (true, true, "z") | (true, false, "y") => Some(Shortcut::Redo),
         (true, false, "e") => Some(Shortcut::ToggleArranging),
         (true, true, "r") => Some(Shortcut::Reset),
+        (true, false, "h") => Some(Shortcut::Home),
+        (true, false, "j") => Some(Shortcut::JoinRoom),
         (false, false, "escape") => Some(Shortcut::Escape),
         _ => None,
     }
@@ -62,6 +68,11 @@ mod tests {
             Some(Shortcut::ToggleArranging)
         );
         assert_eq!(shortcut_for(&press("R", true, true)), Some(Shortcut::Reset));
+        assert_eq!(shortcut_for(&press("h", true, false)), Some(Shortcut::Home));
+        assert_eq!(
+            shortcut_for(&press("j", true, false)),
+            Some(Shortcut::JoinRoom)
+        );
         assert_eq!(
             shortcut_for(&press("Escape", false, false)),
             Some(Shortcut::Escape)
