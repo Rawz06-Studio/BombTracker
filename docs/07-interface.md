@@ -27,6 +27,14 @@
 | Afficher son tracker dans OBS | Capture de la fenêtre, ou lien de la room en source navigateur |
 | Créer un layout | Écrire le YAML dans son éditeur → le tracker se recharge à chaque sauvegarde |
 
+### Retour en arrière [P]
+
+Chaque écran (accueil, composition, réglages, packs, tracker) est une entrée de l'historique du navigateur, avec son adresse (`#/settings`, `#/new`, `#/packs`, `#/tracker` ; l'accueil n'a pas de `#`). Les boutons Précédent et Suivant du navigateur, ou de la souris, passent d'un écran à l'autre, comme le bouton *← Back* des écrans.
+
+- Quitter le tracker ainsi termine la session comme le bouton *Home* : elle est enregistrée dans les sessions récentes, et dans une room il faut confirmer. Si le joueur reste, l'adresse revient sur le tracker.
+- Suivant ne rouvre pas une session terminée : il mène à l'accueil, d'où la session récente la rouvre.
+- Recharger la page ramène toujours à l'accueil (§3.1), quelle que soit l'adresse.
+
 ---
 
 ## 3. Écrans

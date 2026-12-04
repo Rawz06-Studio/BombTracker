@@ -18,6 +18,7 @@ import initEngine, {
 import type { Host, UpdateInfo } from "./host/host.js";
 import { isDesktop, tauriHost } from "./host/tauri.js";
 import { webHost } from "./host/web.js";
+import { Navigation, type Screen } from "./navigation.js";
 import { listenToArranging } from "./renderer/arrange.js";
 import { renderComposition } from "./renderer/composition.js";
 import { showDiagnostics } from "./renderer/diagnostics.js";
@@ -355,13 +356,18 @@ async function start(): Promise<void> {
     toolbar.updateRoom(engine.roomStatus().room);
   };
 
-  const showHome = (): void => {
-    refreshScreen = showHome;
+  /** Hides the tracker for a screen drawn in its place. */
+  const leaveTrackerView = (): void => {
     tracker.hidden = true;
     toolbarElement.hidden = true;
     toolbar.hide();
     home.hidden = false;
     document.documentElement.style.background = "";
+  };
+
+  const showHome = (): void => {
+    refreshScreen = showHome;
+    leaveTrackerView();
     renderHome(
       home,
       {
@@ -382,7 +388,7 @@ async function start(): Promise<void> {
           );
           showHome();
         },
-        newTracker: () => showComposition(),
+        newTracker: () => navigate("new"),
         joinRoom: () => {
           startSession(() => engine.startDefault());
           openJoinDialog("");
@@ -392,12 +398,8 @@ async function start(): Promise<void> {
             offerUpdate(availableUpdate);
           }
         },
-        openSettings: () => {
-          showSettings().catch((error: unknown) => console.error(error));
-        },
-        openPacks: () => {
-          showPacks().catch((error: unknown) => console.error(error));
-        },
+        openSettings: () => navigate("settings"),
+        openPacks: () => navigate("packs"),
         assetUrl: (asset) => host.assetUrl(asset),
       },
     );
@@ -411,7 +413,7 @@ async function start(): Promise<void> {
       home,
       { packs: engine.packStatuses().packs, sources, folder: await host.packsFolder() },
       {
-        back: () => showHome(),
+        back: () => navigation.back(),
         reload: () => {
           loadAll()
             .then(() => showPacks())
@@ -441,7 +443,7 @@ async function start(): Promise<void> {
         version: engineVersion(),
       },
       {
-        back: () => showHome(),
+        back: () => navigation.back(),
         setPlayerName: (name) => {
           engine.setPlayerName(name);
           saveSettings();
@@ -504,7 +506,7 @@ async function start(): Promise<void> {
       home,
       { presets: engine.presets().presets, packs: engine.layoutChoices().packs },
       {
-        back: () => showHome(),
+        back: () => navigation.back(),
         start: (choice) =>
           startSession(() => engine.startComposition(choice.preset, choice.layouts)),
         saveAsPreset: (choice) =>
@@ -531,7 +533,7 @@ async function start(): Promise<void> {
   const startSession = (open: () => void): void => {
     open();
     sessionId = newSessionId();
-    showTracker();
+    navigate("tracker");
     saveSoon();
   };
 
@@ -548,7 +550,7 @@ async function start(): Promise<void> {
     if (session.window && host.window !== null) {
       await host.window.moveTo(session.window);
     }
-    showTracker();
+    await navigation.go("tracker");
     // A shared session goes back to its room, after the player confirms.
     if (session.room) {
       openJoinDialog(session.room);
@@ -574,24 +576,64 @@ async function start(): Promise<void> {
     }, SAVE_DELAY_MS);
   });
 
-  /** Back to the home screen, leaving the room after the player confirms. */
-  const goHome = (): void => {
-    if (onHome()) {
-      return;
-    }
+  /**
+   * Ends the session on screen before another screen, leaving the room after
+   * the player confirms. Returns false when the player stays.
+   */
+  const leaveTracker = async (): Promise<boolean> => {
     if (room !== null && !window.confirm("Leave the room and go back to the home screen?")) {
-      return;
+      return false;
     }
     room?.leave();
     room = null;
     window.clearTimeout(saveTimer);
-    saveNow()
-      .catch((error: unknown) => console.error(error))
-      .finally(() => {
-        sessionId = null;
-        showHome();
-      });
+    try {
+      await saveNow();
+    } catch (error: unknown) {
+      console.error(error);
+    }
+    sessionId = null;
+    return true;
   };
+
+  /** Draws a screen for the history (docs/07-interface.md §2). */
+  const showScreen = async (screen: Screen): Promise<Screen | null> => {
+    const onTracker = !tracker.hidden;
+    if (screen === "tracker") {
+      // A session ended by going home cannot come back with Forward.
+      if (sessionId === null) {
+        showHome();
+        return "home";
+      }
+      showTracker();
+      return "tracker";
+    }
+    if (onTracker && sessionId !== null && !(await leaveTracker())) {
+      return null;
+    }
+    leaveTrackerView();
+    switch (screen) {
+      case "home":
+        showHome();
+        break;
+      case "new":
+        showComposition();
+        break;
+      case "settings":
+        await showSettings();
+        break;
+      case "packs":
+        await showPacks();
+        break;
+    }
+    return screen;
+  };
+  const navigation = new Navigation(showScreen);
+  const navigate = (screen: Screen): void => {
+    navigation.go(screen).catch((error: unknown) => console.error(error));
+  };
+  /** The Home button and shortcut. */
+  const goHome = (): void => navigate("home");
 
   const sources = new Map<string, "official" | "user">();
   /** Reads every pack of the host, the default pack first: its first preset
@@ -615,10 +657,11 @@ async function start(): Promise<void> {
   // room link opens a tracker and the dialog with the room's name (§3.6).
   const linkedRoom = new URLSearchParams(window.location.search).get("room");
   if (linkedRoom) {
+    await navigation.start("home");
     startSession(() => engine.startDefault());
     openJoinDialog(linkedRoom);
   } else {
-    showHome();
+    await navigation.start("home");
   }
   // The desktop app looks for a newer version when it starts (docs/06-architecture.md §9);
   // a failure, such as being offline, is only logged.
