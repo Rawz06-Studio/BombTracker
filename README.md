@@ -58,7 +58,8 @@ Prerequisites:
 
 ## Documentation
 
-See [`docs/README.md`](docs/README.md).
+- [Writing a pack](PACKS.md): the guide for pack authors.
+- [`docs/README.md`](docs/README.md): the full specification (in French).
 
 ## Contributing
 
