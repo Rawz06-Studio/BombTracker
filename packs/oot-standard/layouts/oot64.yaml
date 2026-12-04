@@ -56,27 +56,6 @@ place:
   - scale
   - strength
 
-  # Dungeon rewards: a right click chooses the dungeon.
-  - { item: kokiri-emerald, on: { right_click: cycle_mark } }
-  - { item: goron-ruby, on: { right_click: cycle_mark } }
-  - { item: zora-sapphire, on: { right_click: cycle_mark } }
-  - { item: forest-medallion, on: { right_click: cycle_mark } }
-  - { item: fire-medallion, on: { right_click: cycle_mark } }
-  - { item: water-medallion, on: { right_click: cycle_mark } }
-  - { item: shadow-medallion, on: { right_click: cycle_mark } }
-  - { item: spirit-medallion, on: { right_click: cycle_mark } }
-  - { item: light-medallion, on: { right_click: cycle_mark } }
-
-  # Songs: a right click checks the song's location.
-  - { item: zeldas-lullaby, on: { right_click: cycle_mark } }
-  - { item: eponas-song, on: { right_click: cycle_mark } }
-  - { item: sarias-song, on: { right_click: cycle_mark } }
-  - { item: suns-song, on: { right_click: cycle_mark } }
-  - { item: song-of-time, on: { right_click: cycle_mark } }
-  - { item: song-of-storms, on: { right_click: cycle_mark } }
-  - { item: minuet-of-forest, on: { right_click: cycle_mark } }
-  - { item: bolero-of-fire, on: { right_click: cycle_mark } }
-  - { item: serenade-of-water, on: { right_click: cycle_mark } }
-  - { item: requiem-of-spirit, on: { right_click: cycle_mark } }
-  - { item: nocturne-of-shadow, on: { right_click: cycle_mark } }
-  - { item: prelude-of-light, on: { right_click: cycle_mark } }
+  # Dungeon rewards and songs, shared with the Compact layouts.
+  - include: dungeon-rewards
+  - include: songs

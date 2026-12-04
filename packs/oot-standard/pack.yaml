@@ -7,6 +7,6 @@ authors: [RawZ06]
 description: Item tracker for Ocarina of Time Randomizer races and restreams.
 
 games: [oot]
-layouts: [oot64, keys, notes, hints]
+layouts: [oot64, compact, compact-franco, compact-rsl, compact-rot, keys, notes, hints]
 presets: [standard, keysanity, hints]
 illustration: illustration

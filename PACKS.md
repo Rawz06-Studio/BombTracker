@@ -522,6 +522,10 @@ place:
 - A slot can shift the item's text (`text: { shift, font_size }`) or a mark
   (`marks: { dungeon: { shift: { down: 1 } } }`). The shift adds to the item's
   own.
+- A fragment can have `place:` instead of `content:`. `- include: equipment`
+  in `place:` adds its entries, which go into the slots of the including
+  layout's background. Backgrounds that name their slots the same way share
+  their lists this way; only the positions differ.
 - A layout has either `place:` or `content:` (drawn over the image from the top
   left corner), not both. It always scales: `resize: reflow` is refused.
 - An empty slot gives a warning.

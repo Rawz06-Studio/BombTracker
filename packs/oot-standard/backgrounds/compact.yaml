@@ -1,0 +1,58 @@
+# yaml-language-server: $schema=../../../schemas/background.schema.json
+# The frame of the Compact tracker of LinSoTracker, and where each item goes.
+image: compact-background
+size: 386x271
+slots:
+  bomb-bag:                       { x: 205, y: 5, size: 35 }
+  bow:                            { x: 250, y: 5, size: 35 }
+  fire-arrow:                     { x: 297, y: 5, size: 35 }
+  dins-fire:                      { x: 340, y: 5, size: 35 }
+  slingshot:                      { x: 160, y: 5, size: 35 }
+  bombchus:                       { x: 205, y: 40, size: 35 }
+  hookshot:                       { x: 250, y: 40, size: 35 }
+  ice-arrow:                      { x: 297, y: 40, size: 35 }
+  farores-wind:                   { x: 340, y: 40, size: 35 }
+  boomerang:                      { x: 160, y: 40, size: 35 }
+  lens-of-truth:                  { x: 340, y: 75, size: 35 }
+  megaton-hammer:                 { x: 250, y: 75, size: 35 }
+  light-arrow:                    { x: 297, y: 75, size: 35 }
+  bottles:                        { x: 205, y: 75, size: 35 }
+  rutos-letter:                   { x: 160, y: 75, size: 35 }
+  adult-trade:                    { x: 45, y: 150, size: 35 }
+  child-trade:                    { x: 5, y: 150, size: 35 }
+  magic-bean:                     { x: 5, y: 175, size: 35 }
+  gerudo-card:                    { x: 45, y: 175, size: 35 }
+  kokiri-sword:                   { x: 5, y: 5, size: 35 }
+  biggoron-sword:                 { x: 45, y: 5, size: 35 }
+  hylian-shield:                  { x: 5, y: 40, size: 35 }
+  mirror-shield:                  { x: 45, y: 40, size: 35 }
+  goron-tunic:                    { x: 5, y: 75, size: 35 }
+  zora-tunic:                     { x: 45, y: 75, size: 35 }
+  iron-boots:                     { x: 45, y: 110, size: 35 }
+  hover-boots:                    { x: 5, y: 110, size: 35 }
+  gold-skulltula:                 { x: 90, y: 165, size: 35 }
+  kokiri-emerald:                 { x: 5, y: 215, size: 35 }
+  goron-ruby:                     { x: 46, y: 215, size: 35 }
+  zora-sapphire:                  { x: 87, y: 215, size: 35 }
+  magic:                          { x: 85, y: 110, size: 35 }
+  scale:                          { x: 85, y: 40, size: 35 }
+  strength:                       { x: 85, y: 5, size: 35 }
+  wallet:                         { x: 85, y: 75, size: 35 }
+  forest-medallion:               { x: 132, y: 215, size: 35 }
+  fire-medallion:                 { x: 175, y: 215, size: 35 }
+  water-medallion:                { x: 218, y: 215, size: 35 }
+  shadow-medallion:               { x: 261, y: 215, size: 35 }
+  spirit-medallion:               { x: 304, y: 215, size: 35 }
+  light-medallion:                { x: 347, y: 215, size: 35 }
+  zeldas-lullaby:                 { x: 166, y: 140, size: 35 }
+  eponas-song:                    { x: 202, y: 140, size: 35 }
+  sarias-song:                    { x: 238, y: 140, size: 35 }
+  suns-song:                      { x: 274, y: 140, size: 35 }
+  song-of-time:                   { x: 314, y: 140, size: 35 }
+  song-of-storms:                 { x: 346, y: 140, size: 35 }
+  minuet-of-forest:               { x: 166, y: 175, size: 35 }
+  bolero-of-fire:                 { x: 202, y: 175, size: 35 }
+  serenade-of-water:              { x: 238, y: 175, size: 35 }
+  requiem-of-spirit:              { x: 310, y: 175, size: 35 }
+  nocturne-of-shadow:             { x: 274, y: 175, size: 35 }
+  prelude-of-light:               { x: 346, y: 175, size: 35 }

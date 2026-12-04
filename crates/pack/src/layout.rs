@@ -231,6 +231,33 @@ struct NodeReader<'a> {
     context: &'a LayoutContext<'a>,
 }
 
+/// What a layout expects from a fragment it includes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum FragmentBody {
+    /// Nodes, included in `content:`.
+    Content,
+    /// Entries of `place:`, included in `place:`.
+    Place,
+}
+
+/// A fragment read for an include.
+struct Fragment {
+    name: Identifier,
+    game: Option<GameId>,
+    body: Node,
+}
+
+/// The fragment named by an entry written `- include: name`, if it is one.
+fn included_fragment(entry: &Node) -> Option<&Node> {
+    let Value::Map(entries) = &entry.value else {
+        return None;
+    };
+    match entries.as_slice() {
+        [(key, value)] if key.text == "include" => Some(value),
+        _ => None,
+    }
+}
+
 /// The keys written next to the node key, such as `style:` after `item:`.
 struct NodeOptions<'a> {
     entries: &'a [(Key, Node)],
@@ -286,7 +313,30 @@ impl NodeReader<'_> {
             return Vec::new();
         };
         let mut places: Vec<Place> = Vec::new();
+        self.fill_places(entries, background, &mut places, state);
+        warn_about_empty_slots(
+            &background.slots,
+            &places,
+            &node.position,
+            state.diagnostics,
+        );
+        places
+    }
+
+    /// Adds the entries of a `place:` list, and those of the fragments it
+    /// includes, to `places`.
+    fn fill_places(
+        &self,
+        entries: &[Node],
+        background: &BackgroundFile,
+        places: &mut Vec<Place>,
+        state: &mut ReadState<'_>,
+    ) {
         for entry in entries {
+            if let Some(included) = included_fragment(entry) {
+                self.include_places(included, background, places, state);
+                continue;
+            }
             let Some((slot_name, slot_position, placed)) = self.place(entry, state) else {
                 continue;
             };
@@ -313,13 +363,30 @@ impl NodeReader<'_> {
                 adjustments: slot.adjustments.clone(),
             });
         }
-        warn_about_empty_slots(
-            &background.slots,
-            &places,
-            &node.position,
-            state.diagnostics,
-        );
-        places
+    }
+
+    /// `- include: equipment` in `place:` adds the `place:` entries of a
+    /// fragment (docs/05-format-packs.md §6.6).
+    fn include_places(
+        &self,
+        value: &Node,
+        background: &BackgroundFile,
+        places: &mut Vec<Place>,
+        state: &mut ReadState<'_>,
+    ) {
+        let Some(fragment) = self.fragment(value, FragmentBody::Place, state) else {
+            return;
+        };
+        let Some(entries) = read::list(&fragment.body, state.diagnostics) else {
+            return;
+        };
+        let reader: NodeReader<'_> = NodeReader {
+            default_game: fragment.game.as_ref().or(self.default_game),
+            context: self.context,
+        };
+        state.include_stack.push(fragment.name);
+        reader.fill_places(entries, background, places, state);
+        state.include_stack.pop();
     }
 
     /// One entry of `place:`: `hookshot`, `{ slot: bottle-1, item: bottle }`
@@ -763,9 +830,29 @@ impl NodeReader<'_> {
     /// `include: medallions` adds the nodes of `layouts/medallions.yaml`,
     /// which starts with `fragment: true`.
     fn include(&self, value: &Node, state: &mut ReadState<'_>) -> Vec<LayoutNode> {
-        let Some(name) = read::identifier(value, state.diagnostics) else {
+        let Some(fragment) = self.fragment(value, FragmentBody::Content, state) else {
             return Vec::new();
         };
+        // The fragment uses its own default game, or the one of the includer.
+        let reader: NodeReader<'_> = NodeReader {
+            default_game: fragment.game.as_ref().or(self.default_game),
+            context: self.context,
+        };
+        state.include_stack.push(fragment.name);
+        let nodes: Vec<LayoutNode> = reader.children(&fragment.body, state);
+        state.include_stack.pop();
+        nodes
+    }
+
+    /// Reads the fragment named by `value`: its default game and the body the
+    /// includer expects, `content:` or `place:`.
+    fn fragment(
+        &self,
+        value: &Node,
+        expected: FragmentBody,
+        state: &mut ReadState<'_>,
+    ) -> Option<Fragment> {
+        let name: Identifier = read::identifier(value, state.diagnostics)?;
         if state.include_stack.contains(&name) {
             let chain: Vec<&str> = state
                 .include_stack
@@ -777,20 +864,16 @@ impl NodeReader<'_> {
                 &value.position,
                 format!("these fragments include each other: {}", chain.join(" → ")),
             );
-            return Vec::new();
+            return None;
         }
         let path: String = format!("layouts/{name}.yaml");
-        let Some(fragment) = load(
+        let file: Node = load(
             &path,
             self.context.files,
             state.read_files,
             state.diagnostics,
-        ) else {
-            return Vec::new();
-        };
-        let Some(mut map) = MapReader::of(&fragment, &path, state.diagnostics) else {
-            return Vec::new();
-        };
+        )?;
+        let mut map: MapReader<'_> = MapReader::of(&file, &path, state.diagnostics)?;
         let is_fragment: bool = map
             .optional("fragment")
             .is_some_and(|flag| flag.value == Value::Boolean(true));
@@ -798,27 +881,54 @@ impl NodeReader<'_> {
             .optional("game")
             .and_then(|game_node| read::identifier(game_node, state.diagnostics))
             .map(GameId::new);
-        let content: Option<&Node> = map.required("content", state.diagnostics);
+        let content: Option<&Node> = map.optional("content");
+        let place: Option<&Node> = map.optional("place");
         map.finish(state.diagnostics);
         if !is_fragment {
             state.diagnostics.error(
                 &value.position,
                 format!("`{name}` is not a fragment: start {path} with `fragment: true`"),
             );
-            return Vec::new();
+            return None;
         }
-        let Some(content) = content else {
-            return Vec::new();
+        let body: &Node = match (expected, content, place) {
+            (FragmentBody::Content, Some(body), None) | (FragmentBody::Place, None, Some(body)) => {
+                body
+            }
+            (FragmentBody::Content, None, Some(_)) => {
+                state.diagnostics.error(
+                    &value.position,
+                    format!("`{name}` fills the slots of a background: include it in `place:`"),
+                );
+                return None;
+            }
+            (FragmentBody::Place, Some(_), None) => {
+                state.diagnostics.error(
+                    &value.position,
+                    format!("`{name}` has `content`, not `place`: include it in `content:`"),
+                );
+                return None;
+            }
+            (FragmentBody::Content | FragmentBody::Place, Some(_), Some(_)) => {
+                state.diagnostics.error(
+                    &value.position,
+                    format!("{path} has `content` or `place`, not both"),
+                );
+                return None;
+            }
+            (FragmentBody::Content | FragmentBody::Place, None, None) => {
+                state.diagnostics.error(
+                    &value.position,
+                    format!("{path} needs `content` or `place`"),
+                );
+                return None;
+            }
         };
-        // The fragment uses its own default game, or the one of the includer.
-        let reader: NodeReader<'_> = NodeReader {
-            default_game: game.as_ref().or(self.default_game),
-            context: self.context,
-        };
-        state.include_stack.push(name);
-        let nodes: Vec<LayoutNode> = reader.children(content, state);
-        state.include_stack.pop();
-        nodes
+        Some(Fragment {
+            name,
+            game,
+            body: body.clone(),
+        })
     }
 
     /// `visible_if:` (docs/05-format-packs.md §6.3).

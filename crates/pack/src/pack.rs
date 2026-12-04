@@ -735,6 +735,45 @@ mod tests {
     }
 
     #[test]
+    fn a_fragment_of_places_fills_slots_of_the_including_layout() {
+        let mut files = files_with_board(
+            "name: Board\ngame: oot\nbackground: board\nplace:\n  - include: arrows\n  - { slot: bottle-1, item: hookshot }\n  - slot: notes\n    content: [{ note: notes }]\n",
+        );
+        files.add_text(
+            "layouts/arrows.yaml".to_string(),
+            "fragment: true\nplace:\n  - fire-arrow\n".to_string(),
+        );
+
+        let report = read_pack(&files);
+
+        assert_eq!(messages(&report), Vec::<String>::new());
+        let pack = report.pack.unwrap();
+        let LayoutBody::Placed { places, .. } = &pack.layouts[0].body else {
+            panic!("the layout is placed");
+        };
+        let slots: Vec<&str> = places.iter().map(|place| place.slot.as_str()).collect();
+        assert_eq!(slots, vec!["fire-arrow", "bottle-1", "notes"]);
+    }
+
+    #[test]
+    fn a_fragment_goes_where_its_body_belongs() {
+        let mut files = files_with_board(
+            "name: Board\ngame: oot\nbackground: board\nplace:\n  - include: arrows\n",
+        );
+        files.add_text(
+            "layouts/arrows.yaml".to_string(),
+            "fragment: true\ncontent: [fire-arrow]\n".to_string(),
+        );
+
+        let report = read_pack(&files);
+
+        assert_eq!(
+            messages(&report)[0],
+            "`arrows` has `content`, not `place`: include it in `content:`"
+        );
+    }
+
+    #[test]
     fn wrong_slots_are_reported() {
         let files = files_with_board(
             "name: Board\ngame: oot\nbackground: board\nplace:\n  - fire-arrow\n  - { slot: fire-arrow, item: hookshot }\n  - { slot: botle-1, item: bomb-bag }\n",

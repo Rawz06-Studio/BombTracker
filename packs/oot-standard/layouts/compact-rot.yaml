@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=../../../schemas/layout.schema.json
+# The Compact tracker of LinSoTracker for the Rupees of Time tournament: keys,
+# ocarina buttons, silver rupees and Triforce pieces.
+name: Compact Rupees of Time
+game: oot
+theme: oot64
+background: compact-rot
+
+place:
+  - include: compact-items
+  - include: compact-combined
+  - include: dungeon-rewards
+  - include: songs
+  - include: dungeon-keys
+  - include: ocarina-buttons
+  - shadow-silver-rupees
+  - spirit-silver-rupees
+  - ice-silver-rupees
+  - gtg-silver-rupees
+  - ganon-silver-rupees
+  - { item: triforce-piece, style: counter }

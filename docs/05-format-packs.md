@@ -314,6 +314,8 @@ Un nom trouvé à deux endroits est une **erreur** (ambiguïté), pas un choix s
 
 Il suffit de déposer `images/hookshot.png` : l'item `hookshot` l'utilise sans rien écrire.
 
+[A] **Une seule image par item pour tout le pack** : tous les layouts montrent la même image d'un item (ou de son étape). Un layout ne remplace pas l'image d'un item ; pour un autre dessin, on crée un autre item.
+
 ### Planches de sprites : `sheets.yaml`
 
 Les cases sont **nommées**, ligne par ligne :
@@ -483,6 +485,7 @@ place:
 ```
 - [P] Les images de décor (le fond, le `glow` d'un style) se cherchent par leur nom dans le dossier `images/` du pack.
 - [A] **Nom par défaut** : un élément de `place:` sans `slot:` va dans l'emplacement qui porte le nom de son item, comme les images (§5).
+- [P] **Fragments d'emplacements** : un fragment peut avoir `place:` au lieu de `content:`. `- include: equipement` dans `place:` ajoute ses entrées, qui vont dans les emplacements du fond du layout qui l'inclut. Plusieurs fonds qui nomment leurs emplacements pareil (les variantes « Compact ») partagent ainsi leurs listes ; seules les positions changent, dans chaque `backgrounds/<id>.yaml`. Un fragment `place:` inclus dans `content:` (ou l'inverse) est une erreur.
 - [A] **Un emplacement par ligne**, pas de raccourci pour déclarer une rangée : c'est explicite et ça accepte les espacements irréguliers. Un raccourci pourra venir plus tard si c'est pénible.
 - Un layout a soit `place:` (les éléments vont dans les emplacements), soit `content:` (rangées et grilles, dessinées par-dessus l'image en partant du coin haut gauche). Les deux ensemble sont une erreur.
 - [P] Dans un emplacement, l'image de l'item **remplit** l'emplacement (le plus petit côté pour un rectangle, en haut à gauche) ; son texte et ses marques se placent par rapport à l'item (§4.3). Un autre nœud (note, hints, colonne…) prend la taille de l'emplacement.

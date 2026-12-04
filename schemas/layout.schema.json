@@ -23,7 +23,7 @@
     },
     "content": {
       "$ref": "#/$defs/nodes",
-      "description": "Rows and grids, drawn over the background if there is one. A layout has content or place."
+      "description": "Rows and grids, drawn over the background if there is one. A layout or a fragment has content or place."
     },
     "resize": {
       "enum": [
@@ -41,7 +41,7 @@
       "items": {
         "$ref": "#/$defs/place"
       },
-      "description": "What goes in each slot of the background. A layout has content or place."
+      "description": "What goes in each slot of the background. A layout or a fragment has content or place; a fragment with place is included in place."
     }
   },
   "$defs": {
@@ -366,7 +366,7 @@
       ]
     },
     "place": {
-      "description": "An item name (it goes in the slot of the same name), or a node with `slot:`.",
+      "description": "An item name (it goes in the slot of the same name), a node with `slot:`, or `include:` a fragment whose `place:` entries are added.",
       "oneOf": [
         {
           "$ref": "#/$defs/itemReference"

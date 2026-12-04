@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=../../../schemas/layout.schema.json
+# The Compact tracker of LinSoTracker for the Franco tournament: keys and
+# ocarina buttons.
+name: Compact Franco
+game: oot
+theme: oot64
+background: compact-franco
+
+place:
+  - include: compact-items
+  - include: compact-combined
+  - include: dungeon-rewards
+  - include: songs
+  - include: dungeon-keys
+  - include: ocarina-buttons

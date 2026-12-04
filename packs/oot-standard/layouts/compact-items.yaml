@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=../../../schemas/layout.schema.json
+# What every Compact tracker shows, apart from the rewards and the songs.
+fragment: true
+game: oot
+place:
+  # Inventory
+  - slingshot
+  - bomb-bag
+  - bow
+  - fire-arrow
+  - dins-fire
+  - boomerang
+  - bombchus
+  - hookshot
+  - ice-arrow
+  - farores-wind
+  - megaton-hammer
+  - light-arrow
+
+  # Equipment and upgrades
+  - kokiri-sword
+  - biggoron-sword
+  - mirror-shield
+  - goron-tunic
+  - zora-tunic
+  - hover-boots
+  - iron-boots
+  - strength
+  - scale
+  - { item: wallet, style: counter }
+  - magic
+
+  # Trade sequences and quest items
+  - child-trade
+  - adult-trade
+  - magic-bean
+  - gerudo-card
+  - { item: gold-skulltula, style: counter }

@@ -60,8 +60,31 @@ items:
   megaton-hammer: Megaton Hammer
   light-arrow: Light Arrow
   nayrus-love: Nayru's Love
+  # Lens of Truth and Nayru's Love in one box, for the Compact layouts. Not
+  # synchronised with the two separate items (docs/04-modele-domaine.md §3.1).
+  lens-and-nayru:
+    name: Lens of Truth and Nayru's Love
+    steps:
+      - { name: Lens of Truth }
+      - { name: Nayru's Love, image: lens-and-nayru-nayru }
+      - { name: Lens of Truth and Nayru's Love, image: lens-and-nayru-both }
 
   # Bottles and trade sequences
+  # How many bottles, and Ruto's bottle on its own, for the Compact layouts.
+  bottles:
+    name: Bottles
+    image: empty-bottle
+    steps:
+      - { name: Bottle }
+      - { name: Bottles, text: "2" }
+      - { name: Bottles, text: "3" }
+  rutos-letter: Ruto's Letter
+  rutos-bottle:
+    name: Ruto's Bottle
+    steps:
+      - { name: Bottle }
+      - { name: Ruto's Letter, image: rutos-bottle-letter }
+      - { name: Ruto's Letter delivered, image: rutos-bottle-delivered }
   bottle-1:
     name: Bottle 1
     image: empty-bottle
@@ -169,6 +192,13 @@ items:
   deku-shield: Deku Shield
   hylian-shield: Hylian Shield
   mirror-shield: Mirror Shield
+  # Both shields in one box, for the Compact layouts.
+  deku-and-hylian-shield:
+    name: Deku and Hylian Shields
+    steps:
+      - { name: Hylian Shield }
+      - { name: Deku Shield, image: deku-and-hylian-shield-deku }
+      - { name: Deku and Hylian Shields, image: deku-and-hylian-shield-both }
   kokiri-tunic:
     name: Kokiri Tunic
     default: true

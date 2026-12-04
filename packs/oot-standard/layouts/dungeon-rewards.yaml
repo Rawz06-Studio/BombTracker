@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=../../../schemas/layout.schema.json
+# The stones and medallions, in the slots of the same name of any background.
+# A right click chooses the dungeon.
+fragment: true
+game: oot
+place:
+  - { item: kokiri-emerald, on: { right_click: cycle_mark } }
+  - { item: goron-ruby, on: { right_click: cycle_mark } }
+  - { item: zora-sapphire, on: { right_click: cycle_mark } }
+  - { item: forest-medallion, on: { right_click: cycle_mark } }
+  - { item: fire-medallion, on: { right_click: cycle_mark } }
+  - { item: water-medallion, on: { right_click: cycle_mark } }
+  - { item: shadow-medallion, on: { right_click: cycle_mark } }
+  - { item: spirit-medallion, on: { right_click: cycle_mark } }
+  - { item: light-medallion, on: { right_click: cycle_mark } }

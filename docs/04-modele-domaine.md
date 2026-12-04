@@ -78,6 +78,8 @@ Chaque item a :
 | --- | --- | --- |
 | liste de valeurs cyclique | la première est « rien » | Donjon d'un médaillon (`?`, `deku`, `dodongo`, `jabu`, `forest`…), coche « terminé », « MQ / vanilla » |
 
+[A] **Deux objets réunis dans une case** (la Lentille de vérité et l'Amour de Nayru, les boucliers Mojo et Hylien, dans les trackers « Compact ») sont un **item distinct** du jeu, en `steps` (`lens-and-nayru` : Lentille → Nayru → les deux), à côté des items séparés. Un layout utilise l'un ou l'autre ; dans une même room, l'item réuni et les items séparés ne se synchronisent pas.
+
 ### 3.2 Correspondance avec les anciens types (pour vérifier la couverture)
 
 L'ancien format n'influence pas la conception (02, B-F10). Ce tableau sert seulement à vérifier qu'aucun besoin réel n'est perdu.
