@@ -2,6 +2,7 @@
 // only carries texts: the engine writes and reads every message, and decides
 // what the room's state is.
 import type { Engine } from "./engine/tracker_wasm.js";
+import { roomPath } from "./navigation.js";
 
 /** Waits between reconnection attempts, in milliseconds. */
 const RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 15000];
@@ -28,7 +29,7 @@ export function roomServerUrl(setting: string | null | undefined): string {
 export function roomLink(room: string, server: string): string {
   const address = new URL(server);
   const origin = `${address.protocol === "wss:" ? "https:" : "http:"}//${address.host}`;
-  return `${origin}/?room=${encodeURIComponent(room)}`;
+  return `${origin}${roomPath(room)}`;
 }
 
 export interface RoomConnection {

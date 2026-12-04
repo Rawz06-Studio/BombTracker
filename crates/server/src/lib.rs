@@ -26,7 +26,13 @@ const MAX_MESSAGE_SIZE: usize = 256 * 1024;
 /// The addresses of the screens of the web app, other than `/`
 /// (docs/07-interface.md §2). A reload there gets the app, which opens the
 /// screen; any other missing file stays a 404.
-const SCREEN_PATHS: [&str; 4] = ["/new", "/settings", "/packs", "/tracker"];
+const SCREEN_PATHS: [&str; 5] = [
+    "/new",
+    "/settings",
+    "/packs",
+    "/tracker/{session}",
+    "/room/{room}",
+];
 
 /// The routes: `/ws` for rooms, and the web app if `web_dir` is given.
 pub fn app(hub: Arc<Hub>, web_dir: Option<&Path>) -> Router {

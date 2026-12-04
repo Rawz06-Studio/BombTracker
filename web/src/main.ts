@@ -18,7 +18,14 @@ import initEngine, {
 import type { Host, UpdateInfo } from "./host/host.js";
 import { isDesktop, tauriHost } from "./host/tauri.js";
 import { webHost } from "./host/web.js";
-import { Navigation, type Screen, screenAtAddress } from "./navigation.js";
+import {
+  HOME,
+  Navigation,
+  type Place,
+  placeAtAddress,
+  screenPlace,
+  trackerOf,
+} from "./navigation.js";
 import { listenToArranging } from "./renderer/arrange.js";
 import { renderComposition } from "./renderer/composition.js";
 import { showDiagnostics } from "./renderer/diagnostics.js";
@@ -200,6 +207,10 @@ async function start(): Promise<void> {
       return;
     }
     if (view?.status === "connected") {
+      // In a room, the address is the room's link (docs/07-interface.md §2).
+      if (sessionId !== null) {
+        navigation.replace(trackerOf(sessionId, view.name));
+      }
       dialog.close();
       dialog = null;
     } else if (view?.status === "refused") {
@@ -242,6 +253,9 @@ async function start(): Promise<void> {
     leaveRoom: () => {
       room?.leave();
       room = null;
+      if (sessionId !== null) {
+        navigation.replace(trackerOf(sessionId, null));
+      }
     },
     copyRoomLink: () => {
       const name = engine.roomStatus().room?.name;
@@ -388,7 +402,7 @@ async function start(): Promise<void> {
           );
           showHome();
         },
-        newTracker: () => navigate("new"),
+        newTracker: () => navigate(screenPlace("new")),
         joinRoom: () => {
           startSession(() => engine.startDefault());
           openJoinDialog("");
@@ -398,8 +412,8 @@ async function start(): Promise<void> {
             offerUpdate(availableUpdate);
           }
         },
-        openSettings: () => navigate("settings"),
-        openPacks: () => navigate("packs"),
+        openSettings: () => navigate(screenPlace("settings")),
+        openPacks: () => navigate(screenPlace("packs")),
         assetUrl: (asset) => host.assetUrl(asset),
       },
     );
@@ -533,28 +547,54 @@ async function start(): Promise<void> {
   const startSession = (open: () => void): void => {
     open();
     sessionId = newSessionId();
-    navigate("tracker");
+    navigate(trackerOf(sessionId, null));
     saveSoon();
   };
 
   const openRecent = async (session: RecentSessionView): Promise<void> => {
-    const saved = await host.loadSession(session.id);
-    if (saved === null) {
-      recent = forgetSession(recent, session.id);
-      await host.saveRecent(recent);
-      showHome();
-      return;
-    }
-    engine.restoreSession(saved);
-    sessionId = session.id;
     if (session.window && host.window !== null) {
       await host.window.moveTo(session.window);
     }
-    await navigation.go("tracker");
-    // A shared session goes back to its room, after the player confirms.
-    if (session.room) {
-      openJoinDialog(session.room);
+    await navigation.go(trackerOf(session.id, session.room ?? null));
+  };
+
+  /** Opens a saved session again; null when it is no longer saved. */
+  const reopenSession = async (id: string): Promise<Place | null> => {
+    const saved = await host.loadSession(id);
+    if (saved === null) {
+      recent = forgetSession(recent, id);
+      await host.saveRecent(recent);
+      return null;
     }
+    engine.restoreSession(saved);
+    sessionId = id;
+    showTracker();
+    // A shared session goes back to its room, after the player confirms.
+    const sharedRoom: string | null =
+      recent.sessions.find((known) => known.id === id)?.room ?? null;
+    if (sharedRoom !== null) {
+      openJoinDialog(sharedRoom);
+    }
+    return trackerOf(id, sharedRoom);
+  };
+
+  /**
+   * Opens the link of a room: the session already shared in it if there is
+   * one, else a new session, then the Join room dialog (§3.6).
+   */
+  const openRoomLink = async (roomName: string): Promise<Place> => {
+    const known = recent.sessions.find((session) => session.room === roomName);
+    const reopened = known === undefined ? null : await reopenSession(known.id);
+    if (reopened !== null) {
+      return reopened;
+    }
+    engine.startDefault();
+    const id: string = newSessionId();
+    sessionId = id;
+    showTracker();
+    saveSoon();
+    openJoinDialog(roomName);
+    return trackerOf(id, roomName);
   };
 
   // The window remembers where it is, for the next launch and for the
@@ -596,44 +636,60 @@ async function start(): Promise<void> {
     return true;
   };
 
-  /** Draws a screen for the history (docs/07-interface.md §2). */
-  const showScreen = async (screen: Screen): Promise<Screen | null> => {
-    const onTracker = !tracker.hidden;
-    if (screen === "tracker") {
-      // A session ended by going home cannot come back with Forward.
-      if (sessionId === null) {
-        showHome();
-        return "home";
-      }
-      showTracker();
-      return "tracker";
+  /** Opens the tracker of a place: its saved session, or a room link. */
+  const openTracker = async (place: Place): Promise<Place | null> => {
+    if (place.session !== null) {
+      return reopenSession(place.session);
     }
+    if (place.room !== null) {
+      return openRoomLink(place.room);
+    }
+    return null;
+  };
+
+  /** Draws a place for the addresses and the history (docs/07-interface.md §2). */
+  const showPlace = async (place: Place): Promise<Place | null> => {
+    if (place.screen === "tracker" && place.session !== null && place.session === sessionId) {
+      showTracker();
+      return place;
+    }
+    const onTracker = !tracker.hidden;
     if (onTracker && sessionId !== null && !(await leaveTracker())) {
       return null;
     }
-    leaveTrackerView();
-    switch (screen) {
+    switch (place.screen) {
+      case "tracker": {
+        const opened = await openTracker(place);
+        if (opened === null) {
+          showHome();
+          return HOME;
+        }
+        return opened;
+      }
       case "home":
         showHome();
         break;
       case "new":
+        leaveTrackerView();
         showComposition();
         break;
       case "settings":
+        leaveTrackerView();
         await showSettings();
         break;
       case "packs":
+        leaveTrackerView();
         await showPacks();
         break;
     }
-    return screen;
+    return place;
   };
-  const navigation = new Navigation(showScreen);
-  const navigate = (screen: Screen): void => {
-    navigation.go(screen).catch((error: unknown) => console.error(error));
+  const navigation = new Navigation(showPlace);
+  const navigate = (place: Place): void => {
+    navigation.go(place).catch((error: unknown) => console.error(error));
   };
   /** The Home button and shortcut. */
-  const goHome = (): void => navigate("home");
+  const goHome = (): void => navigate(HOME);
 
   const sources = new Map<string, "official" | "user">();
   /** Reads every pack of the host, the default pack first: its first preset
@@ -653,17 +709,10 @@ async function start(): Promise<void> {
     showDiagnostics(panel, [], false, "No pack found.");
     return;
   }
-  // The app opens on the screen of its address, home by default
-  // (docs/07-interface.md §2, §3.1); a room link opens a tracker and the
-  // dialog with the room's name (§3.6).
-  const linkedRoom = new URLSearchParams(window.location.search).get("room");
-  if (linkedRoom) {
-    await navigation.start("home");
-    startSession(() => engine.startDefault());
-    openJoinDialog(linkedRoom);
-  } else {
-    await navigation.start(screenAtAddress());
-  }
+  // The app opens on the place of its address, home by default; a room link
+  // opens a tracker and the dialog with the room's name (docs/07-interface.md
+  // §2, §3.1, §3.6).
+  await navigation.start(placeAtAddress());
   // The desktop app looks for a newer version when it starts (docs/06-architecture.md §9);
   // a failure, such as being offline, is only logged.
   if (host.updates !== null && (engine.settingsSave().checkUpdates ?? true)) {

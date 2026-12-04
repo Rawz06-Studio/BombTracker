@@ -48,7 +48,15 @@ async fn get(address: &str, path: &str) -> (String, String) {
 async fn every_screen_address_gets_the_app() {
     let address = start_server(web_folder()).await;
 
-    for path in ["/", "/new", "/settings", "/packs", "/tracker"] {
+    for path in [
+        "/",
+        "/new",
+        "/settings",
+        "/packs",
+        "/tracker/s-abc-12",
+        "/room/zelda-cup",
+        "/room/zelda%20cup",
+    ] {
         let (status, body) = get(&address, path).await;
         assert!(status.contains("200"), "{path}: {status}");
         assert_eq!(body, "the app", "{path}");

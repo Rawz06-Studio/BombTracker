@@ -27,13 +27,26 @@
 | Afficher son tracker dans OBS | Capture de la fenêtre, ou lien de la room en source navigateur |
 | Créer un layout | Écrire le YAML dans son éditeur → le tracker se recharge à chaque sauvegarde |
 
-### Retour en arrière [P]
+### Adresses et retour en arrière [P]
 
-Chaque écran est une entrée de l'historique du navigateur, avec sa propre adresse [A] : `/` (accueil), `/new` (composition), `/settings`, `/packs` et `/tracker`, sans `#`. Le serveur répond à ces adresses avec l'application ; un autre fichier absent reste une erreur 404. Les boutons Précédent et Suivant du navigateur, ou de la souris, passent d'un écran à l'autre, comme le bouton *← Back* des écrans.
+[A] Chaque endroit de l'application a sa propre adresse, sans `#`, qui dit ce qu'on regarde : la recharger, la remettre en favori ou la partager rouvre le même endroit.
 
+| Adresse | Endroit |
+| --- | --- |
+| `/` | Accueil |
+| `/new` | Composition (§3.2) |
+| `/settings` | Réglages (§3.8) |
+| `/packs` | Packs (§3.9) |
+| `/tracker/<session>` | Tracker d'une session seule, par l'identifiant de sa sauvegarde |
+| `/room/<nom>` | Tracker d'une session dans une room : c'est le **lien de la room** (§3.6) |
+
+- [P] L'adresse d'une session est celle de sa sauvegarde locale : elle rouvre la session sur cet appareil, pas sur un autre. Une session qui n'est plus sauvegardée (oubliée, autre navigateur) mène à l'accueil.
+- [P] Quand la session rejoint une room, l'adresse devient `/room/<nom>` ; quand elle la quitte, elle redevient `/tracker/<session>`. L'adresse affichée est donc toujours le lien à copier, et celui à mettre comme source navigateur dans OBS (§3.7).
+- [P] Ouvrir `/room/<nom>` rouvre la session récente déjà partagée dans cette room s'il y en a une, sinon une nouvelle session ; puis la fenêtre *Join room* pré-remplie : on ne rejoint jamais une room sans le demander. Les anciens liens `/?room=<nom>` mènent au même endroit.
+- [P] Une adresse inconnue, `/tracker` ou `/room` sans nom, mène à l'accueil. Le serveur répond aux adresses du tableau avec l'application ; un autre fichier absent reste une erreur 404.
+- Chaque endroit affiché est une entrée de l'historique du navigateur : Précédent et Suivant, du navigateur ou de la souris, passent de l'un à l'autre, comme le bouton *← Back* des écrans.
 - Quitter le tracker ainsi termine la session comme le bouton *Home* : elle est enregistrée dans les sessions récentes, et dans une room il faut confirmer. Si le joueur reste, l'adresse revient sur le tracker.
-- Suivant ne rouvre pas une session terminée : il mène à l'accueil, d'où la session récente la rouvre.
-- [A] Recharger la page rouvre l'écran de son adresse. `/tracker` mène à l'accueil : une session ne se rouvre que depuis les sessions récentes. Une adresse inconnue mène à l'accueil.
+- [P] Suivant vers un tracker quitté rouvre sa session sauvegardée, comme les sessions récentes.
 
 ---
 
@@ -56,7 +69,7 @@ Chaque écran est une entrée de l'historique du navigateur, avec sa propre adre
 └──────────────────────────────────────────────────────────────┘
 ```
 
-- [A] L'application **s'ouvre sur l'accueil**. Dans le navigateur, une adresse d'écran (`/settings`…) rouvre cet écran (§2) ; `/tracker` ouvre l'accueil.
+- [A] L'application **s'ouvre sur l'accueil**. Dans le navigateur, son adresse (`/settings`, `/tracker/<session>`, `/room/<nom>`…) rouvre cet endroit (§2).
 - **Sessions récentes** : une session = une composition + son état. Un clic la rouvre telle quelle.
 - **Presets** : ceux des packs installés et ceux enregistrés par l'utilisateur.
 - **New tracker** ouvre l'écran de composition (§3.2).
@@ -67,7 +80,7 @@ Chaque écran est une entrée de l'historique du navigateur, avec sa propre adre
 - [P] Un clic sur un preset ouvre une **nouvelle** session (tous les items à leur départ), même si une session récente montre déjà ce preset.
 - [P] *Join room* ouvre le premier preset du premier pack et la fenêtre *Join room* ; la composition de la room remplace ensuite la sienne.
 - [P] ⌂ dans la barre d'outils et `Ctrl+H` ramènent à l'accueil après avoir sauvegardé ; dans une room, on confirme d'abord, car on la quitte.
-- [P] Un lien de room (`?room=…`, §3.6) n'ouvre pas l'accueil mais directement le tracker et la fenêtre *Join room*.
+- [P] Un lien de room (`/room/<nom>`, §2, §3.6) n'ouvre pas l'accueil mais directement le tracker et la fenêtre *Join room*.
 
 ### 3.2 Composition [P]
 
@@ -188,7 +201,7 @@ Un clic sur une case de hint ouvre une petite fenêtre de saisie, à côté de l
 - Pack manquant : message clair (« This room needs oot-standard 1.2 ») ; avec le store (Should), bouton pour l'installer.
 - [P] Choix faits pour la première version (M5), à confirmer par RawZ06 :
   - la confirmation est le bouton *Join* lui-même : la fenêtre prévient que l'état de la room remplace le sien s'il existe ;
-  - le lien de la room est `https://<serveur>/?room=<nom>` ; l'ouvrir affiche cette fenêtre avec le nom rempli ;
+  - le lien de la room est `https://<serveur>/room/<nom>`, l'adresse du tracker pendant la partie (§2) ; l'ouvrir affiche cette fenêtre avec le nom rempli ;
   - le nom affiché est retenu dans le navigateur (`localStorage`) en attendant les réglages (M6) ;
   - un nom aléatoire est de la forme `golden-ocarina-42` ;
   - adresse du serveur : la version web parle au serveur qui l'a servie (`/ws`), `pnpm dev` relaie `/ws` vers `localhost:3000`, l'application de bureau utilise `ws://localhost:3000/ws` (ou `VITE_ROOM_SERVER` à la compilation) en attendant l'adresse officielle ([?] nom de domaine) et le réglage (§3.8).
