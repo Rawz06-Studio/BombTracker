@@ -282,6 +282,11 @@ Sur macOS, `Cmd` remplace `Ctrl`. Toutes ces touches se changent dans les régla
 - Taille et position **mémorisées par session**.
 - Option **toujours au premier plan** (pratique quand le jeu tourne sur le même écran).
 - Le contenu se redimensionne avec la fenêtre selon le mode de chaque layout (`scale` ou `reflow`, 05 §6.5).
+- [P] Chaque session récente garde la place et la taille de la fenêtre à sa dernière sauvegarde ; la rouvrir remet la fenêtre ainsi. Une nouvelle session garde la fenêtre telle qu'elle est.
+- [P] L'application rouvre aussi la fenêtre là où elle était au dernier lancement (gardé dans les réglages). Une place dont le haut de la fenêtre ne tombe sur aucun écran (écran débranché) n'est pas reprise : la fenêtre est centrée, avec sa taille.
+- [P] Taille de la première ouverture : 960×680, pour que l'accueil soit lisible ; le minimum reste 200×150.
+- [P] *Always on top* est dans les réglages, section *General* (§3.8), desktop seulement : le navigateur ne laisse pas une page passer au premier plan.
+- [P] La fenêtre est pilotée par des commandes de l'application desktop (`tracker-desktop`, module `window`), sans permission Tauri supplémentaire.
 
 ---
 

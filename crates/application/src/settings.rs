@@ -51,6 +51,16 @@ impl ServerAddress {
     }
 }
 
+/// Where the desktop window is on the screen and how big it is, in pixels of
+/// the screen (docs/07-interface.md §5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WindowPlace {
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+}
+
 /// The longest name shown in rooms, in characters.
 pub const MAX_PLAYER_NAME: usize = 32;
 
@@ -62,6 +72,10 @@ pub struct Settings {
     /// A self-hosted room server, or `None` for the official one.
     pub server: Option<ServerAddress>,
     pub bindings: Bindings,
+    /// Whether the desktop window stays above the others.
+    pub always_on_top: bool,
+    /// Where the desktop window was last, to open it there again.
+    pub window: Option<WindowPlace>,
 }
 
 impl Settings {
@@ -71,6 +85,8 @@ impl Settings {
             player_name: String::new(),
             server: None,
             bindings: Bindings::standard(),
+            always_on_top: false,
+            window: None,
         }
     }
 

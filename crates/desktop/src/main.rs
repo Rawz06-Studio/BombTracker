@@ -10,16 +10,36 @@
 mod packs;
 mod protocol;
 mod storage;
+mod window;
 
 use crate::packs::{PackEntry, PackFilesOutput, PackFolders};
 use crate::storage::Storage;
+use crate::window::WindowPlace;
 use notify::{Event, RecursiveMode, Watcher};
 use std::fs;
 use std::path::PathBuf;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State, Window, WindowEvent};
 
 /// The event sent to the web app when a file of a pack changes.
 const PACKS_CHANGED: &str = "packs-changed";
+
+/// The event sent to the web app when the window moves or is resized.
+const WINDOW_CHANGED: &str = "window-changed";
+
+#[tauri::command]
+fn window_place(window: Window) -> Result<WindowPlace, String> {
+    window::place_of(&window)
+}
+
+#[tauri::command]
+fn move_window(window: Window, place: WindowPlace) -> Result<(), String> {
+    window::move_to(&window, place)
+}
+
+#[tauri::command]
+fn set_always_on_top(window: Window, on_top: bool) -> Result<(), String> {
+    window::set_on_top(&window, on_top)
+}
 
 #[tauri::command]
 fn list_packs(folders: State<'_, PackFolders>) -> Vec<PackEntry> {
@@ -107,7 +127,17 @@ fn main() -> Result<(), tauri::Error> {
             });
             Ok(())
         })
+        .on_window_event(|window, event| {
+            // Tauri's event list is open to additions: only these two matter.
+            if matches!(event, WindowEvent::Moved(_) | WindowEvent::Resized(_)) {
+                // A failed emit only means the web app does not listen yet.
+                let _ignored = window.emit(WINDOW_CHANGED, ());
+            }
+        })
         .invoke_handler(tauri::generate_handler![
+            window_place,
+            move_window,
+            set_always_on_top,
             list_packs,
             read_pack,
             packs_folder,

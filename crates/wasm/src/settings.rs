@@ -1,7 +1,9 @@
 //! Converts the settings to their saved form and back (docs/07-interface.md §3.8).
 
-use crate::dto::{KeyInput, SettingsSave, ShortcutEntryView, ShortcutKeySave, ShortcutName};
-use tracker_application::settings::{ServerAddress, Settings};
+use crate::dto::{
+    KeyInput, SettingsSave, ShortcutEntryView, ShortcutKeySave, ShortcutName, WindowPlaceView,
+};
+use tracker_application::settings::{ServerAddress, Settings, WindowPlace};
 use tracker_application::shortcuts::{ALL_SHORTCUTS, Bindings, KeyPress, Shortcut};
 
 /// The version of the settings format; increase it when the format changes.
@@ -24,6 +26,26 @@ pub fn save(settings: &Settings) -> SettingsSave {
                 key: key_input(key),
             })
             .collect(),
+        always_on_top: settings.always_on_top,
+        window: settings.window.map(window_view),
+    }
+}
+
+pub fn window_view(place: WindowPlace) -> WindowPlaceView {
+    WindowPlaceView {
+        x: place.x,
+        y: place.y,
+        width: place.width,
+        height: place.height,
+    }
+}
+
+pub fn window_place(view: WindowPlaceView) -> WindowPlace {
+    WindowPlace {
+        x: view.x,
+        y: view.y,
+        width: view.width,
+        height: view.height,
     }
 }
 
@@ -41,6 +63,8 @@ pub fn settings(saved: SettingsSave) -> Settings {
             .map(|entry| (shortcut(entry.shortcut), key_press(entry.key)))
             .collect(),
     );
+    settings.always_on_top = saved.always_on_top;
+    settings.window = saved.window.map(window_place);
     settings
 }
 
@@ -118,6 +142,13 @@ mod tests {
             alt: false,
         };
         original.bindings.bind(Shortcut::Home, &home).unwrap();
+        original.always_on_top = true;
+        original.window = Some(WindowPlace {
+            x: -20,
+            y: 40,
+            width: 300,
+            height: 320,
+        });
         assert_eq!(settings(save(&original)), original);
     }
 

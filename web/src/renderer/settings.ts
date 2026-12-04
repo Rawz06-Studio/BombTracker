@@ -10,6 +10,8 @@ export interface SettingsContent {
   officialServer: string;
   /** The folder where the player adds packs, where there is one. */
   packsFolder: string | null;
+  /** Whether the window stays on top; null where the app has no window. */
+  alwaysOnTop: boolean | null;
 }
 
 export interface SettingsActions {
@@ -23,6 +25,7 @@ export interface SettingsActions {
   resetShortcuts(): void;
   openPacksFolder(): void;
   reloadPacks(): void;
+  setAlwaysOnTop(onTop: boolean): void;
 }
 
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.userAgent);
@@ -81,13 +84,21 @@ function textInput(value: string, placeholder: string): HTMLInputElement {
   return input;
 }
 
-function generalSection(): HTMLElement {
+function generalSection(content: SettingsContent, actions: SettingsActions): HTMLElement {
   const language = create("select", "settings-input");
   language.append(create("option", "", "English"));
   language.disabled = true;
   language.title = "Only English for now";
   const section = create("section", "home-section");
   section.append(create("h2", "home-heading", "General"), field("Language", language));
+  if (content.alwaysOnTop !== null) {
+    const onTop = create("input", "");
+    onTop.type = "checkbox";
+    onTop.checked = content.alwaysOnTop;
+    onTop.addEventListener("change", () => actions.setAlwaysOnTop(onTop.checked));
+    const help = create("span", "settings-help", "Keeps the tracker above the game.");
+    section.append(field("Always on top", onTop, help));
+  }
   return section;
 }
 
@@ -224,7 +235,7 @@ export function renderSettings(
 
   const body = create("div", "home-body settings-body");
   body.append(
-    generalSection(),
+    generalSection(content, actions),
     packsSection(content, actions),
     onlineSection(content, actions),
     shortcutsSection(actions),

@@ -342,6 +342,19 @@ pub struct RecentSessionView {
     pub room: Option<String>,
     /// Milliseconds since 1970.
     pub saved_at: u64,
+    /// Where the desktop window was.
+    #[serde(default)]
+    pub window: Option<WindowPlaceView>,
+}
+
+/// The place and size of the desktop window, in pixels of the screen.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct WindowPlaceView {
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
 }
 
 /// The recent sessions, newest first.
@@ -393,6 +406,11 @@ pub struct SettingsSave {
     pub server: Option<String>,
     /// Every key of every shortcut.
     pub shortcuts: Vec<ShortcutKeySave>,
+    #[serde(default)]
+    pub always_on_top: bool,
+    /// Where the desktop window was last.
+    #[serde(default)]
+    pub window: Option<WindowPlaceView>,
 }
 
 /// One key of a shortcut.

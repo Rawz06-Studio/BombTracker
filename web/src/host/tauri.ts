@@ -8,15 +8,38 @@ import type {
   RecentSessions,
   SessionSave,
   SettingsSave,
+  WindowPlaceView,
 } from "../engine/tracker_wasm.js";
-import type { Host, PackListing } from "./host.js";
+import type { Host, PackListing, WindowControl } from "./host.js";
 
 /** A pack folder on the disk, as the `list_packs` command returns it. */
 interface DiskPack extends PackListing {
   root: string;
 }
 
+const tauriWindow: WindowControl = {
+  place(): Promise<WindowPlaceView> {
+    return invoke<WindowPlaceView>("window_place");
+  },
+
+  moveTo(place: WindowPlaceView): Promise<void> {
+    return invoke("move_window", { place });
+  },
+
+  setAlwaysOnTop(onTop: boolean): Promise<void> {
+    return invoke("set_always_on_top", { onTop });
+  },
+
+  onChange(changed: () => void): void {
+    listen("window-changed", () => changed()).catch((error: unknown) => {
+      console.error("Cannot follow the window", error);
+    });
+  },
+};
+
 export const tauriHost: Host = {
+  window: tauriWindow,
+
   async listPacks(): Promise<PackListing[]> {
     return invoke<DiskPack[]>("list_packs");
   },

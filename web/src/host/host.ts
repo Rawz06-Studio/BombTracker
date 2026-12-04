@@ -6,6 +6,7 @@ import type {
   RecentSessions,
   SessionSave,
   SettingsSave,
+  WindowPlaceView,
 } from "../engine/tracker_wasm.js";
 
 /** A pack the host can open. */
@@ -15,7 +16,19 @@ export interface PackListing {
   source: "official" | "user";
 }
 
+/** The app's own window, on the desktop (docs/07-interface.md §5). */
+export interface WindowControl {
+  place(): Promise<WindowPlaceView>;
+  /** Moves and resizes the window; a place out of every screen is not used. */
+  moveTo(place: WindowPlaceView): Promise<void>;
+  setAlwaysOnTop(onTop: boolean): Promise<void>;
+  /** Calls `changed` each time the window moves or is resized. */
+  onChange(changed: () => void): void;
+}
+
 export interface Host {
+  /** The window, where the host has one of its own. */
+  window: WindowControl | null;
   /** The packs the player can open. */
   listPacks(): Promise<PackListing[]>;
   /** Every file name of a pack, with the content of its YAML files. */

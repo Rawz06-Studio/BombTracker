@@ -5,6 +5,7 @@
 //! lists, in which order, and which ones can be forgotten.
 
 use crate::library::Library;
+use crate::settings::WindowPlace;
 use std::collections::BTreeSet;
 use tracker_domain::composition::{Composition, Preset};
 use tracker_domain::id::LayoutId;
@@ -23,6 +24,8 @@ pub struct RecentSession {
     pub room: Option<String>,
     /// When it was last saved, in milliseconds since 1970.
     pub saved_at: u64,
+    /// Where the desktop window was, to put it back when the session opens.
+    pub window: Option<WindowPlace>,
 }
 
 /// The recent sessions after one was saved.
@@ -164,6 +167,7 @@ mod tests {
             title: format!("Session {id}"),
             room: None,
             saved_at,
+            window: None,
         }
     }
 

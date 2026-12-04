@@ -18,7 +18,7 @@ use crate::dto::{
     PackLayoutsView, PackStatusResult, PackStatusView, PresetView, PresetsResult,
     RecentSessionView, RecentSessions, RefusalName, RememberResult, RoomResult, RoomStatusName,
     RoomView, SessionSave, SettingsSave, ShortcutListResult, ShortcutName, ShortcutResult,
-    ViewResult,
+    ViewResult, WindowPlaceView,
 };
 use crate::hints::HintParts;
 use crate::room::{Room, RoomStatus};
@@ -91,6 +91,7 @@ fn recent_session(view: RecentSessionView) -> RecentSession {
         title: view.title,
         room: view.room,
         saved_at: view.saved_at,
+        window: view.window.map(settings::window_place),
     }
 }
 
@@ -100,6 +101,7 @@ fn recent_view(session: RecentSession) -> RecentSessionView {
         title: session.title,
         room: session.room,
         saved_at: session.saved_at,
+        window: session.window.map(settings::window_view),
     }
 }
 
@@ -382,6 +384,20 @@ impl Engine {
     #[wasm_bindgen(js_name = resetShortcuts)]
     pub fn reset_shortcuts(&mut self) {
         self.settings.bindings = Settings::standard().bindings;
+    }
+
+    /// Whether the desktop window stays above the others.
+    #[wasm_bindgen(js_name = setAlwaysOnTop)]
+    pub fn set_always_on_top(&mut self, on_top: bool) {
+        self.settings.always_on_top = on_top;
+    }
+
+    /// Where the desktop window is now, to open it there next time.
+    #[wasm_bindgen(js_name = setWindowPlace)]
+    pub fn set_window_place(&mut self, place: Ts<WindowPlaceView>) -> Result<(), JsError> {
+        let place: WindowPlaceView = place.to_rust().map_err(js_error)?;
+        self.settings.window = Some(settings::window_place(place));
+        Ok(())
     }
 
     /// The name shown in rooms.

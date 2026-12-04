@@ -39,6 +39,9 @@ async function servedPacks(): Promise<ServedPack[]> {
 }
 
 export const webHost: Host = {
+  // The browser's window belongs to the player.
+  window: null,
+
   async listPacks(): Promise<PackListing[]> {
     // The packs of the web version are the ones its server offers.
     return (await servedPacks()).map((pack) => ({ id: pack.id, source: "official" }));

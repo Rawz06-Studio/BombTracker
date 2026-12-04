@@ -12,6 +12,7 @@ import initEngine, {
   type RecentSessions,
   type RecentSessionView,
   rememberSession,
+  type SettingsSave,
   type ShortcutName,
 } from "./engine/tracker_wasm.js";
 import type { Host } from "./host/host.js";
@@ -46,6 +47,21 @@ const SAVE_DELAY_MS = 400;
 
 /** Where the web version kept the name shown in rooms before the settings. */
 const OLD_PLAYER_NAME_KEY = "rawztracker.playerName";
+
+/** Puts the desktop window where it was last, and above the others if asked. */
+async function placeWindow(host: Host, settings: SettingsSave): Promise<void> {
+  if (host.window === null) {
+    return;
+  }
+  try {
+    if (settings.window) {
+      await host.window.moveTo(settings.window);
+    }
+    await host.window.setAlwaysOnTop(settings.alwaysOnTop ?? false);
+  } catch (error: unknown) {
+    console.error("Cannot place the window", error);
+  }
+}
 
 /** A new key for a saved session: only letters, digits and dashes. */
 function newSessionId(): string {
@@ -142,6 +158,7 @@ async function start(): Promise<void> {
       title,
       room: engine.roomStatus().room?.name,
       savedAt: Date.now(),
+      window: host.window === null ? undefined : await host.window.place(),
     });
     recent = { sessions: remembered.sessions };
     await host.saveRecent(recent);
@@ -166,6 +183,7 @@ async function start(): Promise<void> {
   } else {
     engine.setPlayerName(window.localStorage.getItem(OLD_PLAYER_NAME_KEY) ?? "");
   }
+  await placeWindow(host, engine.settingsSave());
 
   let room: RoomConnection | null = null;
   let dialog: RoomDialog | null = null;
@@ -410,6 +428,7 @@ async function start(): Promise<void> {
         server: saved.server ?? "",
         officialServer: roomServerUrl(null),
         packsFolder: await host.packsFolder(),
+        alwaysOnTop: host.window === null ? null : (saved.alwaysOnTop ?? false),
       },
       {
         back: () => showHome(),
@@ -439,6 +458,11 @@ async function start(): Promise<void> {
         },
         reloadPacks: () => {
           loadAll().catch((error: unknown) => console.error(error));
+        },
+        setAlwaysOnTop: (onTop) => {
+          engine.setAlwaysOnTop(onTop);
+          saveSettings();
+          host.window?.setAlwaysOnTop(onTop).catch((error: unknown) => console.error(error));
         },
       },
     );
@@ -478,12 +502,34 @@ async function start(): Promise<void> {
     }
     engine.restoreSession(saved);
     sessionId = session.id;
+    if (session.window && host.window !== null) {
+      await host.window.moveTo(session.window);
+    }
     showTracker();
     // A shared session goes back to its room, after the player confirms.
     if (session.room) {
       openJoinDialog(session.room);
     }
   };
+
+  // The window remembers where it is, for the next launch and for the
+  // session on screen (docs/07-interface.md §5).
+  let windowTimer: number | undefined;
+  host.window?.onChange(() => {
+    window.clearTimeout(windowTimer);
+    windowTimer = window.setTimeout(() => {
+      host.window
+        ?.place()
+        .then((place) => {
+          engine.setWindowPlace(place);
+          saveSettings();
+          if (sessionId !== null) {
+            saveSoon();
+          }
+        })
+        .catch((error: unknown) => console.error(error));
+    }, SAVE_DELAY_MS);
+  });
 
   /** Back to the home screen, leaving the room after the player confirms. */
   const goHome = (): void => {
