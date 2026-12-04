@@ -329,7 +329,19 @@ pub struct TextNode {
 pub struct Container {
     /// Space between children, in logical units; `None` takes the theme's.
     pub gap: Option<u32>,
+    /// Where children sit across the container; `None` takes the default:
+    /// centred in a row, at the start of a column.
+    pub align: Option<Align>,
     pub children: Vec<LayoutNode>,
+}
+
+/// Where the children of a row or a column sit across it: vertically in a
+/// row, horizontally in a column.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Align {
+    Start,
+    Center,
+    End,
 }
 
 /// The children of a grid.

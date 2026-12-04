@@ -14,9 +14,9 @@ use tracker_domain::hint::{HintCatalog, HintField};
 use tracker_domain::id::{GameId, Identifier, ItemId, LayoutId, PackId};
 use tracker_domain::item::ItemDefinition;
 use tracker_domain::layout::{
-    Action, Condition, Container, Grid, GridColumns, HintLines, HintsNode, ImageNode, ItemActions,
-    ItemNode, Layout, LayoutBody, LayoutNode, LinkLabel, LinkNode, NoteNode, Place, PopupNode,
-    Resize, TextNode,
+    Action, Align, Condition, Container, Grid, GridColumns, HintLines, HintsNode, ImageNode,
+    ItemActions, ItemNode, Layout, LayoutBody, LayoutNode, LinkLabel, LinkNode, NoteNode, Place,
+    PopupNode, Resize, TextNode,
 };
 
 /// What reading a layout needs to know: the items, styles and files it may use.
@@ -351,6 +351,7 @@ impl NodeReader<'_> {
                 }
                 LayoutNode::Column(Container {
                     gap: None,
+                    align: None,
                     children: self.children(content, state),
                 })
             }
@@ -380,6 +381,7 @@ impl NodeReader<'_> {
         if nodes.len() > 1 {
             return Some(LayoutNode::Column(Container {
                 gap: None,
+                align: None,
                 children: nodes,
             }));
         }
@@ -691,11 +693,12 @@ impl NodeReader<'_> {
         })
     }
 
-    /// `row: [a, b]` or `row: { gap: 8, content: [...] }`.
+    /// `row: [a, b]` or `row: { gap: 8, align: center, content: [...] }`.
     fn container(&self, node: &Node, state: &mut ReadState<'_>) -> Option<Container> {
         if let Value::List(_) = node.value {
             return Some(Container {
                 gap: None,
+                align: None,
                 children: self.children(node, state),
             });
         }
@@ -703,10 +706,14 @@ impl NodeReader<'_> {
         let gap: Option<u32> = map
             .optional("gap")
             .and_then(|value| read::unsigned(value, state.diagnostics));
+        let align: Option<Align> = map
+            .optional("align")
+            .and_then(|value| read_align(value, state.diagnostics));
         let content: Option<&Node> = map.required("content", state.diagnostics);
         map.finish(state.diagnostics);
         Some(Container {
             gap,
+            align,
             children: self.children(content?, state),
         })
     }
@@ -1065,6 +1072,27 @@ fn grid_columns(node: &Node, diagnostics: &mut Diagnostics) -> Option<GridColumn
         return Some(GridColumns::Automatic);
     }
     read::unsigned(node, diagnostics).map(GridColumns::Fixed)
+}
+
+/// `align: start`, `center` or `end`.
+fn read_align(node: &Node, diagnostics: &mut Diagnostics) -> Option<Align> {
+    let written: String = read::text(node, diagnostics)?;
+    match written.as_str() {
+        "start" => Some(Align::Start),
+        "center" => Some(Align::Center),
+        "end" => Some(Align::End),
+        other => {
+            diagnostics.error(
+                &node.position,
+                with_suggestion(
+                    format!("unknown align `{other}`: expected start, center or end"),
+                    other,
+                    ["start", "center", "end"],
+                ),
+            );
+            None
+        }
+    }
 }
 
 /// `resize: scale` (the default) or `resize: reflow`.

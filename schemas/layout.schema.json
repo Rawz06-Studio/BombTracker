@@ -105,6 +105,14 @@
               "type": "integer",
               "minimum": 0
             },
+            "align": {
+              "enum": [
+                "start",
+                "center",
+                "end"
+              ],
+              "description": "Where children sit across the container: vertically in a row (default center), horizontally in a column (default start)."
+            },
             "content": {
               "$ref": "#/$defs/nodes"
             }

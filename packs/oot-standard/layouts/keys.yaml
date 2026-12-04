@@ -1,0 +1,67 @@
+# yaml-language-server: $schema=../../../schemas/layout.schema.json
+# The keys of every dungeon, to add to oot64 for keysanity: one column per
+# dungeon, its small keys then its boss key. Middle click: vanilla or MQ.
+name: Keys
+game: oot
+theme: dark
+resize: scale
+
+content:
+  - row:
+      gap: 6
+      align: start
+      content:
+        - column:
+            align: center
+            content:
+              - text: Forest
+              - forest-small-key
+              - forest-boss-key
+        - column:
+            align: center
+            content:
+              - text: Fire
+              - fire-small-key
+              - fire-boss-key
+        - column:
+            align: center
+            content:
+              - text: Water
+              - water-small-key
+              - water-boss-key
+        - column:
+            align: center
+            content:
+              - text: Shadow
+              - shadow-small-key
+              - shadow-boss-key
+        - column:
+            align: center
+            content:
+              - text: Spirit
+              - spirit-small-key
+              - spirit-boss-key
+        - column:
+            align: center
+            content:
+              - text: Well
+              - well-small-key
+              - spacer: 32
+        - column:
+            align: center
+            content:
+              - text: GTG
+              - gtg-small-key
+              - spacer: 32
+        - column:
+            align: center
+            content:
+              - text: Ganon
+              - ganon-small-key
+              - ganon-boss-key
+        - column:
+            align: center
+            content:
+              - text: Hideout
+              - hideout-small-key
+              - spacer: 32

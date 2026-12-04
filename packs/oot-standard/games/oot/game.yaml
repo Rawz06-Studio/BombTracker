@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=../../../../schemas/game.schema.json
 name: Ocarina of Time
-files: [items, sheets]
+files: [items, keys, sheets]
 
 lists:
   # The dungeon is written under the item.
@@ -17,6 +17,12 @@ lists:
       - { id: water, label: WATER }
       - { id: shadow, label: SHADOW }
       - { id: spirit, label: SPIRIT }
+  # Vanilla or Master Quest dungeon: changes how many small keys it has.
+  modes:
+    show: { at: up-left }
+    values:
+      - { id: vanilla, label: "" }
+      - { id: mq, label: MQ }
   # The check sits above the right corner of the song.
   checked:
     show: { at: up-right, shift: { right: 10, up: 11 } }

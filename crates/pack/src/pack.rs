@@ -338,7 +338,7 @@ mod tests {
     use super::*;
     use crate::diagnostic::{Location, Position, Severity};
     use tracker_domain::composition::Arrangement;
-    use tracker_domain::layout::{Action, GridColumns, LayoutBody, Resize};
+    use tracker_domain::layout::{Action, Align, GridColumns, LayoutBody, LayoutNode, Resize};
     use tracker_domain::placement::Anchor;
 
     fn pack_files(extra: &[(&str, &str)]) -> PackFiles {
@@ -656,6 +656,46 @@ mod tests {
                 "`red` is not a color: write it like \"#1C2E31\"",
                 "unknown key `colour`"
             ]
+        );
+    }
+
+    #[test]
+    fn rows_and_columns_read_their_alignment() {
+        let files = pack_files(&[(
+            "layouts/compact.yaml",
+            "name: Compact\ngame: oot\ncontent:\n  - column:\n      align: center\n      content: [hookshot]\n  - row: [fire-arrow]\n",
+        )]);
+
+        let report = read_pack(&files);
+
+        assert_eq!(messages(&report), Vec::<String>::new());
+        let pack = report.pack.unwrap();
+        let aligns: Vec<Option<Align>> = pack.layouts[0]
+            .nodes()
+            .iter()
+            .filter_map(|node| {
+                if let LayoutNode::Column(container) | LayoutNode::Row(container) = node {
+                    Some(container.align)
+                } else {
+                    None
+                }
+            })
+            .collect();
+        assert_eq!(aligns, vec![Some(Align::Center), None]);
+    }
+
+    #[test]
+    fn an_unknown_alignment_suggests_the_closest() {
+        let files = pack_files(&[(
+            "layouts/compact.yaml",
+            "name: Compact\ngame: oot\ncontent:\n  - row:\n      align: centre\n      content: [hookshot]\n",
+        )]);
+
+        let report = read_pack(&files);
+
+        assert_eq!(
+            messages(&report),
+            vec!["unknown align `centre`: expected start, center or end: did you mean `center`?"]
         );
     }
 

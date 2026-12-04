@@ -1,0 +1,68 @@
+# yaml-language-server: $schema=../../../../schemas/game-file.schema.json
+# Dungeon keys, for keysanity (docs/08-plan.md, ticket 7.2). A middle click
+# switches a dungeon between vanilla and Master Quest, which changes how many
+# small keys it has. Counts to check against the OoTR version used in races.
+items:
+  forest-small-key:
+    name: Forest Temple Small Keys
+    image: small-key
+    marks: { mode: modes }
+    counter: { max: { vanilla: 5, mq: 6 } }
+  fire-small-key:
+    name: Fire Temple Small Keys
+    image: small-key
+    marks: { mode: modes }
+    counter: { max: { vanilla: 8, mq: 5 } }
+  water-small-key:
+    name: Water Temple Small Keys
+    image: small-key
+    marks: { mode: modes }
+    counter: { max: { vanilla: 6, mq: 2 } }
+  shadow-small-key:
+    name: Shadow Temple Small Keys
+    image: small-key
+    marks: { mode: modes }
+    counter: { max: { vanilla: 5, mq: 6 } }
+  spirit-small-key:
+    name: Spirit Temple Small Keys
+    image: small-key
+    marks: { mode: modes }
+    counter: { max: { vanilla: 5, mq: 7 } }
+  well-small-key:
+    name: Bottom of the Well Small Keys
+    image: small-key
+    marks: { mode: modes }
+    counter: { max: { vanilla: 3, mq: 2 } }
+  gtg-small-key:
+    name: Gerudo Training Ground Small Keys
+    image: small-key
+    marks: { mode: modes }
+    counter: { max: { vanilla: 9, mq: 3 } }
+  ganon-small-key:
+    name: Ganon's Castle Small Keys
+    image: small-key
+    marks: { mode: modes }
+    counter: { max: { vanilla: 2, mq: 3 } }
+  hideout-small-key:
+    name: Thieves' Hideout Keys
+    image: small-key
+    counter: { max: 4 }
+
+  forest-boss-key:
+    name: Forest Temple Boss Key
+    image: boss-key
+  fire-boss-key:
+    name: Fire Temple Boss Key
+    image: boss-key
+  water-boss-key:
+    name: Water Temple Boss Key
+    image: boss-key
+  shadow-boss-key:
+    name: Shadow Temple Boss Key
+    image: boss-key
+  spirit-boss-key:
+    name: Spirit Temple Boss Key
+    image: boss-key
+  ganon-boss-key:
+    name: Ganon's Castle Boss Key
+    image: boss-key

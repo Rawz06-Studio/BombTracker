@@ -378,6 +378,8 @@ Chaque entrée de `content` est un nœud. Une **liste de noms** est la forme cou
 | `spacer` | `spacer: 8` | taille |
 | `include` | `include: medallions` | un fragment (§6.4) |
 
+`align` place les enfants en travers du conteneur : `start`, `center` ou `end`. Par défaut, centrés en hauteur dans une ligne, au début (à gauche) dans une colonne. **[P]**
+
 Exemple de forme longue :
 
 ```yaml

@@ -7,9 +7,9 @@
 pub mod tree;
 
 use crate::tree::{
-    ActionName, ActionsView, AnchorName, AssetRef, FontFace, HintKindView, HintRowView, ItemView,
-    LayoutEntry, MarkView, PlaceView, PresetEntry, Region, SplitDirection, TextLook, ViewKind,
-    ViewNode, ViewTree,
+    ActionName, ActionsView, Align, AnchorName, AssetRef, FontFace, HintKindView, HintRowView,
+    ItemView, LayoutEntry, MarkView, PlaceView, PresetEntry, Region, SplitDirection, TextLook,
+    ViewKind, ViewNode, ViewTree,
 };
 use tracker_application::session::Session;
 use tracker_domain::asset::{AssetPath, Image};
@@ -18,9 +18,9 @@ use tracker_domain::hint::{Hint, HintCatalog, HintField, HintSlot, HintValue};
 use tracker_domain::id::{Identifier, ItemId, LayoutId};
 use tracker_domain::item::{ItemDefinition, ItemState, MarkValue, Progression};
 use tracker_domain::layout::{
-    Action, Background, GridColumns, HintLines, HintsNode, ImageNode, ItemActions, ItemNode,
-    Layout, LayoutBody, LayoutNode, LinkLabel, LinkNode, NoteNode, Place, PopupNode, Resize,
-    SlotAdjustments, SlotArea, TextNode,
+    Action, Align as LayoutAlign, Background, GridColumns, HintLines, HintsNode, ImageNode,
+    ItemActions, ItemNode, Layout, LayoutBody, LayoutNode, LinkLabel, LinkNode, NoteNode, Place,
+    PopupNode, Resize, SlotAdjustments, SlotArea, TextNode,
 };
 use tracker_domain::placement::{Anchor, Placement};
 use tracker_domain::theme::{Font, Rendering, Style, Theme};
@@ -29,6 +29,16 @@ use tracker_domain::tracker::Tracker;
 /// The font family name given to a pack font, unique per file.
 fn font_family(file: &AssetPath) -> String {
     format!("pack-font:{file}")
+}
+
+/// How a row or a column aligns its children: as written, or `default`.
+fn view_align(written: Option<LayoutAlign>, default: Align) -> Align {
+    match written {
+        Some(LayoutAlign::Start) => Align::Start,
+        Some(LayoutAlign::Center) => Align::Center,
+        Some(LayoutAlign::End) => Align::End,
+        None => default,
+    }
 }
 
 fn asset_ref(asset: &AssetPath) -> AssetRef {
@@ -276,7 +286,10 @@ pub fn build_layout(
         } => ViewNode {
             children: builder.children(content, &key),
             key,
-            kind: ViewKind::Column { gap: theme.gap },
+            kind: ViewKind::Column {
+                gap: theme.gap,
+                align: Align::Start,
+            },
         },
         // Rows and grids start from the top left corner of the image.
         LayoutBody::Flow {
@@ -291,7 +304,10 @@ pub fn build_layout(
             };
             let column: ViewNode = ViewNode {
                 key: format!("{key}.content"),
-                kind: ViewKind::Column { gap: theme.gap },
+                kind: ViewKind::Column {
+                    gap: theme.gap,
+                    align: Align::Start,
+                },
                 children: builder.children(content, &key),
             };
             board(background, vec![slot_node(&whole, column)], key)
@@ -375,12 +391,14 @@ impl Builder<'_> {
             LayoutNode::Row(container) => (
                 ViewKind::Row {
                     gap: container.gap.unwrap_or(self.theme.gap),
+                    align: view_align(container.align, Align::Center),
                 },
                 self.children(&container.children, key),
             ),
             LayoutNode::Column(container) => (
                 ViewKind::Column {
                     gap: container.gap.unwrap_or(self.theme.gap),
+                    align: view_align(container.align, Align::Start),
                 },
                 self.children(&container.children, key),
             ),
@@ -633,6 +651,7 @@ impl Builder<'_> {
                 key: format!("{key}.content"),
                 kind: ViewKind::Column {
                     gap: self.theme.gap,
+                    align: Align::Start,
                 },
                 children: self.children(&node.content, key),
             });
@@ -832,6 +851,7 @@ mod tests {
             resize: Resize::Scale,
             body: flow(vec![LayoutNode::Row(Container {
                 gap: Some(8),
+                align: None,
                 children: vec![
                     item_node("bow"),
                     item_node("bomb-bag"),
@@ -1070,7 +1090,13 @@ mod tests {
 
         assert_eq!(row.key, "pane/layout.0");
         assert_eq!(row.children[1].key, "pane/layout.0.1");
-        assert_eq!(row.kind, ViewKind::Row { gap: 8 });
+        assert_eq!(
+            row.kind,
+            ViewKind::Row {
+                gap: 8,
+                align: Align::Center
+            }
+        );
     }
 
     #[test]

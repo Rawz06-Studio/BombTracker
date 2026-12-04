@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- A small dungeon key, drawn for RawZTracker. -->
+  <g fill="#c9d3d8" stroke="#2b3438" stroke-width="1.5" stroke-linejoin="round">
+    <circle cx="16" cy="8.5" r="5.5"/>
+    <path d="M14 13.5h4v14h-4z"/>
+    <path d="M18 19.5h4.5v3H18zM18 24.5h3v3h-3z"/>
+  </g>
+  <circle cx="16" cy="8.5" r="2.2" fill="#2b3438"/>
+</svg>

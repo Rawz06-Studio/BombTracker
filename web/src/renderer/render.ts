@@ -158,10 +158,12 @@ function applyKind(element: HTMLElement, kind: ViewKind, context: RenderContext)
   switch (kind.type) {
     case "row":
       element.className = "node-row";
+      element.dataset.align = kind.align;
       style.gap = `${kind.gap}px`;
       return;
     case "column":
       element.className = "node-column";
+      element.dataset.align = kind.align;
       style.gap = `${kind.gap}px`;
       return;
     case "grid":

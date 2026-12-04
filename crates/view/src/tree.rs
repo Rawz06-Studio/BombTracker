@@ -4,6 +4,15 @@
 use serde::{Deserialize, Serialize};
 use tsify::Tsify;
 
+/// Where the children of a row or a column sit across it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub enum Align {
+    Start,
+    Center,
+    End,
+}
+
 /// What the renderer draws.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Tsify)]
 #[serde(rename_all = "camelCase")]
@@ -91,9 +100,11 @@ pub struct ViewNode {
 pub enum ViewKind {
     Row {
         gap: u32,
+        align: Align,
     },
     Column {
         gap: u32,
+        align: Align,
     },
     /// `columns` absent: as many columns of `item_size` as the width allows.
     Grid {
