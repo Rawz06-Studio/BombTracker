@@ -861,3 +861,91 @@ body {
   opacity: 0.4;
   cursor: default;
 }
+
+.home-corner {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.home-icon {
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.home-icon:hover {
+  border-color: #e7bf40;
+}
+
+/* The settings screen (docs/07-interface.md §3.8). */
+.settings-body {
+  max-width: 760px;
+}
+
+.settings-field {
+  display: grid;
+  grid-template-columns: minmax(120px, 180px) 1fr;
+  gap: 4px 12px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.settings-field .settings-help {
+  grid-column: 2;
+}
+
+.settings-input {
+  padding: 6px 8px;
+  border: 1px solid rgb(255 255 255 / 20%);
+  border-radius: 6px;
+  background: #1a2427;
+  color: inherit;
+  font: inherit;
+  user-select: text;
+}
+
+.settings-input.invalid {
+  border-color: #e06c5f;
+}
+
+.settings-help {
+  margin: 0;
+  color: rgb(231 230 209 / 55%);
+  font-size: 12px;
+}
+
+.settings-shortcuts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.settings-shortcut {
+  display: grid;
+  grid-template-columns: minmax(120px, 180px) 1fr auto;
+  gap: 12px;
+  align-items: center;
+  padding: 4px 0;
+  border-bottom: 1px solid rgb(255 255 255 / 6%);
+}
+
+.settings-keys {
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
+}
+
+.home-action.settings-change {
+  padding: 4px 12px;
+  font-size: 12px;
+}
+
+.home-action.pressed {
+  border-color: #e7bf40;
+  color: #e7bf40;
+}

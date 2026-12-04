@@ -10,12 +10,14 @@ mod hints;
 mod preset_file;
 mod room;
 mod save;
+mod settings;
 
 use crate::dto::{
-    DiagnosticSeverity, DiagnosticView, EdgeName, HintCatalogResult, HintCatalogView, InputEvent,
-    KeyInput, LayoutChoiceView, LayoutChoicesResult, LoadResult, PackFilesInput, PackLayoutsView,
-    PresetView, PresetsResult, RecentSessionView, RecentSessions, RefusalName, RememberResult,
-    RoomResult, RoomStatusName, RoomView, SessionSave, ShortcutName, ShortcutResult, ViewResult,
+    BindInput, DiagnosticSeverity, DiagnosticView, EdgeName, HintCatalogResult, HintCatalogView,
+    InputEvent, KeyInput, LayoutChoiceView, LayoutChoicesResult, LoadResult, PackFilesInput,
+    PackLayoutsView, PresetView, PresetsResult, RecentSessionView, RecentSessions, RefusalName,
+    RememberResult, RoomResult, RoomStatusName, RoomView, SessionSave, SettingsSave,
+    ShortcutListResult, ShortcutName, ShortcutResult, ViewResult,
 };
 use crate::hints::HintParts;
 use crate::room::{Room, RoomStatus};
@@ -23,7 +25,7 @@ use tracker_application::compose::compose;
 use tracker_application::library::{Library, ThemedLayout};
 use tracker_application::recent::{RecentSession, Remembered, forget, remember, session_title};
 use tracker_application::session::Session;
-use tracker_application::shortcuts::{KeyPress, Shortcut, shortcut_for};
+use tracker_application::settings::Settings;
 use tracker_domain::composition::{Composition, Edge, Preset};
 use tracker_domain::game::Game;
 use tracker_domain::hint::{Hint, HintSlot};
@@ -108,6 +110,7 @@ pub struct Engine {
     session: Option<Session>,
     /// The room joined, if any.
     room: Option<Room>,
+    settings: Settings,
 }
 
 fn js_error(error: impl std::fmt::Display) -> JsError {
@@ -122,6 +125,7 @@ impl Engine {
             packs: Vec::new(),
             session: None,
             room: None,
+            settings: Settings::standard(),
         }
     }
 
@@ -307,22 +311,73 @@ impl Engine {
     /// The shortcut of a key (docs/07-interface.md §4).
     pub fn shortcut(&self, key: Ts<KeyInput>) -> Result<Ts<ShortcutResult>, JsError> {
         let key: KeyInput = key.to_rust().map_err(js_error)?;
-        let press: KeyPress = KeyPress {
-            key: key.key,
-            command: key.command,
-            shift: key.shift,
-            alt: key.alt,
-        };
-        let shortcut: Option<ShortcutName> = shortcut_for(&press).map(|found| match found {
-            Shortcut::Undo => ShortcutName::Undo,
-            Shortcut::Redo => ShortcutName::Redo,
-            Shortcut::ToggleArranging => ShortcutName::ToggleArranging,
-            Shortcut::Reset => ShortcutName::Reset,
-            Shortcut::Escape => ShortcutName::Escape,
-            Shortcut::Home => ShortcutName::Home,
-            Shortcut::JoinRoom => ShortcutName::JoinRoom,
-        });
+        let shortcut: Option<ShortcutName> = self
+            .settings
+            .bindings
+            .shortcut_for(&settings::key_press(key))
+            .map(settings::shortcut_name);
         ShortcutResult { shortcut }.into_ts().map_err(js_error)
+    }
+
+    /// Puts back the saved settings; what cannot be read keeps its standard value.
+    #[wasm_bindgen(js_name = useSettings)]
+    pub fn use_settings(&mut self, saved: Ts<SettingsSave>) -> Result<(), JsError> {
+        self.settings = settings::settings(saved.to_rust().map_err(js_error)?);
+        Ok(())
+    }
+
+    /// The settings as they should be saved.
+    #[wasm_bindgen(js_name = settingsSave)]
+    pub fn settings_save(&self) -> Result<Ts<SettingsSave>, JsError> {
+        settings::save(&self.settings).into_ts().map_err(js_error)
+    }
+
+    /// Every shortcut with its keys.
+    #[wasm_bindgen(js_name = shortcutList)]
+    pub fn shortcut_list(&self) -> Result<Ts<ShortcutListResult>, JsError> {
+        ShortcutListResult {
+            shortcuts: settings::shortcut_list(&self.settings.bindings),
+        }
+        .into_ts()
+        .map_err(js_error)
+    }
+
+    /// Gives a shortcut a new key; returns why it was refused, if it was.
+    #[wasm_bindgen(js_name = bindShortcut)]
+    pub fn bind_shortcut(&mut self, input: Ts<BindInput>) -> Result<Option<String>, JsError> {
+        let input: BindInput = input.to_rust().map_err(js_error)?;
+        let refused: Option<String> = self
+            .settings
+            .bindings
+            .bind(
+                settings::shortcut(input.shortcut),
+                &settings::key_press(input.key),
+            )
+            .err()
+            .map(|error| error.to_string());
+        Ok(refused)
+    }
+
+    /// Every shortcut back to its standard keys.
+    #[wasm_bindgen(js_name = resetShortcuts)]
+    pub fn reset_shortcuts(&mut self) {
+        self.settings.bindings = Settings::standard().bindings;
+    }
+
+    /// The name shown in rooms.
+    #[wasm_bindgen(js_name = setPlayerName)]
+    pub fn set_player_name(&mut self, name: &str) {
+        self.settings.set_player_name(name);
+    }
+
+    /// The room server; empty for the official one. Returns why the address
+    /// was refused, if it was.
+    #[wasm_bindgen(js_name = setServer)]
+    pub fn set_server(&mut self, address: &str) -> Option<String> {
+        self.settings
+            .set_server(address)
+            .err()
+            .map(|error| error.to_string())
     }
 
     /// What the hint editor offers for a game.

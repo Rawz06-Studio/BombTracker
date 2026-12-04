@@ -14,6 +14,9 @@ pub struct Storage {
 /// The list of the recent sessions, in `data`.
 const RECENT_FILE: &str = "recent.json";
 
+/// The player's settings, in `data`.
+const SETTINGS_FILE: &str = "settings.json";
+
 /// The folder of the saved sessions, one file per session, in `data`.
 const SESSIONS_FOLDER: &str = "sessions";
 
@@ -24,6 +27,14 @@ impl Storage {
 
     pub fn save_recent(&self, content: &str) -> Result<(), String> {
         write(&self.data, RECENT_FILE, content)
+    }
+
+    pub fn load_settings(&self) -> Result<Option<String>, String> {
+        read_if_present(self.data.join(SETTINGS_FILE))
+    }
+
+    pub fn save_settings(&self, content: &str) -> Result<(), String> {
+        write(&self.data, SETTINGS_FILE, content)
     }
 
     pub fn load_session(&self, id: &str) -> Result<Option<String>, String> {

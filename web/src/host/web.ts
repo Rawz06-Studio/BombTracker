@@ -5,6 +5,7 @@ import type {
   PackFilesInput,
   RecentSessions,
   SessionSave,
+  SettingsSave,
   TextFile,
 } from "../engine/tracker_wasm.js";
 import type { Host, PackListing } from "./host.js";
@@ -24,6 +25,7 @@ async function fetchText(url: string): Promise<string> {
 
 /** The keys of the recent sessions in the browser's storage. */
 const RECENT_KEY = "rawztracker.recent";
+const SETTINGS_KEY = "rawztracker.settings";
 const SESSION_KEY_PREFIX = "rawztracker.session.";
 
 function readJson<T>(key: string): T | null {
@@ -62,6 +64,14 @@ export const webHost: Host = {
     import.meta.hot?.on("rawztracker:pack-changed", (data: { pack: string }) => {
       changed(data.pack);
     });
+  },
+
+  async loadSettings(): Promise<SettingsSave | null> {
+    return readJson<SettingsSave>(SETTINGS_KEY);
+  },
+
+  async saveSettings(settings: SettingsSave): Promise<void> {
+    window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
   },
 
   async loadRecent(): Promise<RecentSessions> {

@@ -1,0 +1,130 @@
+//! Converts the settings to their saved form and back (docs/07-interface.md §3.8).
+
+use crate::dto::{KeyInput, SettingsSave, ShortcutEntryView, ShortcutKeySave, ShortcutName};
+use tracker_application::settings::{ServerAddress, Settings};
+use tracker_application::shortcuts::{ALL_SHORTCUTS, Bindings, KeyPress, Shortcut};
+
+/// The version of the settings format; increase it when the format changes.
+pub const SETTINGS_VERSION: u32 = 1;
+
+pub fn save(settings: &Settings) -> SettingsSave {
+    SettingsSave {
+        version: SETTINGS_VERSION,
+        player_name: settings.player_name.clone(),
+        server: settings
+            .server
+            .as_ref()
+            .map(|server| server.as_str().to_string()),
+        shortcuts: settings
+            .bindings
+            .entries()
+            .iter()
+            .map(|(shortcut, key)| ShortcutKeySave {
+                shortcut: shortcut_name(*shortcut),
+                key: key_input(key),
+            })
+            .collect(),
+    }
+}
+
+/// The settings of a save; what cannot be read is left at its standard value.
+pub fn settings(saved: SettingsSave) -> Settings {
+    let mut settings: Settings = Settings::standard();
+    settings.set_player_name(&saved.player_name);
+    settings.server = saved
+        .server
+        .and_then(|server| ServerAddress::parse(&server).ok());
+    settings.bindings = Bindings::from_entries(
+        saved
+            .shortcuts
+            .into_iter()
+            .map(|entry| (shortcut(entry.shortcut), key_press(entry.key)))
+            .collect(),
+    );
+    settings
+}
+
+/// Every shortcut with its keys, for the settings screen.
+pub fn shortcut_list(bindings: &Bindings) -> Vec<ShortcutEntryView> {
+    ALL_SHORTCUTS
+        .iter()
+        .map(|shortcut| ShortcutEntryView {
+            shortcut: shortcut_name(*shortcut),
+            label: shortcut.label().to_string(),
+            keys: bindings
+                .keys_of(*shortcut)
+                .into_iter()
+                .map(key_input)
+                .collect(),
+        })
+        .collect()
+}
+
+pub fn key_press(key: KeyInput) -> KeyPress {
+    KeyPress {
+        key: key.key,
+        command: key.command,
+        shift: key.shift,
+        alt: key.alt,
+    }
+}
+
+fn key_input(key: &KeyPress) -> KeyInput {
+    KeyInput {
+        key: key.key.clone(),
+        command: key.command,
+        shift: key.shift,
+        alt: key.alt,
+    }
+}
+
+pub fn shortcut_name(shortcut: Shortcut) -> ShortcutName {
+    match shortcut {
+        Shortcut::Undo => ShortcutName::Undo,
+        Shortcut::Redo => ShortcutName::Redo,
+        Shortcut::ToggleArranging => ShortcutName::ToggleArranging,
+        Shortcut::Reset => ShortcutName::Reset,
+        Shortcut::Escape => ShortcutName::Escape,
+        Shortcut::Home => ShortcutName::Home,
+        Shortcut::JoinRoom => ShortcutName::JoinRoom,
+    }
+}
+
+pub fn shortcut(name: ShortcutName) -> Shortcut {
+    match name {
+        ShortcutName::Undo => Shortcut::Undo,
+        ShortcutName::Redo => Shortcut::Redo,
+        ShortcutName::ToggleArranging => Shortcut::ToggleArranging,
+        ShortcutName::Reset => Shortcut::Reset,
+        ShortcutName::Escape => Shortcut::Escape,
+        ShortcutName::Home => Shortcut::Home,
+        ShortcutName::JoinRoom => Shortcut::JoinRoom,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn settings_are_read_back_as_saved() {
+        let mut original: Settings = Settings::standard();
+        original.set_player_name("RawZ06");
+        original.set_server("ws://localhost:3000/ws").unwrap();
+        let home: KeyPress = KeyPress {
+            key: "F1".to_string(),
+            command: false,
+            shift: false,
+            alt: false,
+        };
+        original.bindings.bind(Shortcut::Home, &home).unwrap();
+        assert_eq!(settings(save(&original)), original);
+    }
+
+    #[test]
+    fn a_wrong_server_in_a_save_is_the_official_one() {
+        let mut saved: SettingsSave = save(&Settings::standard());
+        saved.server = Some("nowhere".to_string());
+        assert_eq!(settings(saved).server, None);
+    }
+}

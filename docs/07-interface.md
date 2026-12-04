@@ -213,6 +213,11 @@ Menu de la room : liste des participants, copier le **lien de la room** (sans le
 | Online | Adresse du serveur (pour un serveur auto-hébergé), nom affiché dans les rooms. |
 | Updates | Vérifier au démarrage, *Check for updates*. |
 
+- [P] L'écran s'ouvre par ⚙ sur l'accueil et revient à l'accueil par *← Back*. Chaque changement est gardé aussitôt, sans bouton *Save*.
+- [P] Chaque section arrive avec le ticket qui la rend utile : *General* (langue, English seulement) ; *Online* et *Shortcuts* dès le ticket 6.3 ; *Always on top* avec la fenêtre desktop (6.5), *Packs* avec l'écran des packs (6.4), *Updates* avec la mise à jour (6.7). *Sound* (Should) attend qu'il y ait des sons.
+- [P] *Room server* : vide = le serveur officiel (affiché en grisé) ; sinon une adresse `ws://` ou `wss://`. Une adresse refusée n'est pas gardée, et l'écran dit pourquoi. Le nom affiché dans les rooms fait au plus 32 caractères ; la fenêtre *Join room* le reprend et le garde.
+- [P] *Shortcuts* : *Change* attend la touche suivante, qui remplace toutes les touches du raccourci. Une touche déjà prise par un autre raccourci est refusée avec son nom ; une touche de modification seule (Shift, Ctrl…) est ignorée. Un clic sur *Change* pendant l'attente annule. *Reset all shortcuts* (avec confirmation) remet les touches du §4. Ces règles sont dans le moteur (`tracker-application`, modules `shortcuts` et `settings`).
+
 ### 3.9 Packs [P]
 
 - Liste des packs installés : nom, version, auteur, état (OK, erreurs, mise à jour disponible avec le store).
@@ -264,7 +269,7 @@ Le panneau disparaît dès que le pack redevient valide. Les avertissements sont
 | `Ctrl+J` | Rejoindre une room |
 | `Ctrl+H` | Retour à l'accueil |
 
-Sur macOS, `Cmd` remplace `Ctrl`.
+Sur macOS, `Cmd` remplace `Ctrl`. Toutes ces touches se changent dans les réglages (§3.8).
 
 ---
 

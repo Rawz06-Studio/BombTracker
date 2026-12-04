@@ -30,8 +30,9 @@ import {
   type RoomDialog,
   refusalText,
 } from "./renderer/room-dialog.js";
+import { renderSettings } from "./renderer/settings.js";
 import { createToolbar } from "./renderer/toolbar.js";
-import { connectRoom, type RoomConnection, roomLink } from "./room.js";
+import { connectRoom, type RoomConnection, roomLink, roomServerUrl } from "./room.js";
 
 /** The pack loaded first: its first preset is what "New tracker" opens. */
 const DEFAULT_PACK = "oot-standard";
@@ -42,24 +43,8 @@ const RELOAD_DELAY_MS = 150;
 /** Waits this long after a change before saving the session. */
 const SAVE_DELAY_MS = 400;
 
-/** Where the name shown in rooms is remembered, until the settings (M6). */
-const PLAYER_NAME_KEY = "rawztracker.playerName";
-
-function rememberedName(): string {
-  try {
-    return window.localStorage.getItem(PLAYER_NAME_KEY) ?? "";
-  } catch {
-    return "";
-  }
-}
-
-function rememberName(name: string): void {
-  try {
-    window.localStorage.setItem(PLAYER_NAME_KEY, name);
-  } catch {
-    // Without storage, the name is asked again next time.
-  }
-}
+/** Where the web version kept the name shown in rooms before the settings. */
+const OLD_PLAYER_NAME_KEY = "rawztracker.playerName";
 
 /** A new key for a saved session: only letters, digits and dashes. */
 function newSessionId(): string {
@@ -170,6 +155,17 @@ async function start(): Promise<void> {
     }, SAVE_DELAY_MS);
   };
 
+  const roomServer = (): string => roomServerUrl(engine.settingsSave().server);
+  const saveSettings = (): void => {
+    host.saveSettings(engine.settingsSave()).catch((error: unknown) => console.error(error));
+  };
+  const savedSettings = await host.loadSettings();
+  if (savedSettings !== null) {
+    engine.useSettings(savedSettings);
+  } else {
+    engine.setPlayerName(window.localStorage.getItem(OLD_PLAYER_NAME_KEY) ?? "");
+  }
+
   let room: RoomConnection | null = null;
   let dialog: RoomDialog | null = null;
 
@@ -194,12 +190,16 @@ async function start(): Promise<void> {
 
   const join = (request: JoinRequest): void => {
     room?.leave();
-    rememberName(request.name);
-    room = connectRoom(engine, request, roomChanged);
+    engine.setPlayerName(request.name);
+    saveSettings();
+    room = connectRoom(engine, request, roomServer(), roomChanged);
   };
 
   const openJoinDialog = (roomName: string): void => {
-    dialog = openRoomDialog({ room: roomName, password: "", name: rememberedName() }, join);
+    dialog = openRoomDialog(
+      { room: roomName, password: "", name: engine.settingsSave().playerName },
+      join,
+    );
   };
 
   /** Asks for a name, then keeps the preset file that `content` writes. */
@@ -225,7 +225,7 @@ async function start(): Promise<void> {
     copyRoomLink: () => {
       const name = engine.roomStatus().room?.name;
       if (name) {
-        const link = roomLink(name);
+        const link = roomLink(name, roomServer());
         navigator.clipboard
           .writeText(link)
           .catch(() => window.prompt("Room link (the password is not in it):", link));
@@ -362,7 +362,42 @@ async function start(): Promise<void> {
           startSession(() => engine.startDefault());
           openJoinDialog("");
         },
+        openSettings: () => showSettings(),
         assetUrl: (asset) => host.assetUrl(asset),
+      },
+    );
+  };
+
+  const showSettings = (): void => {
+    const saved = engine.settingsSave();
+    renderSettings(
+      home,
+      {
+        playerName: saved.playerName,
+        server: saved.server ?? "",
+        officialServer: roomServerUrl(null),
+      },
+      {
+        back: () => showHome(),
+        setPlayerName: (name) => {
+          engine.setPlayerName(name);
+          saveSettings();
+        },
+        setServer: (address) => {
+          const refused = engine.setServer(address) ?? undefined;
+          saveSettings();
+          return refused;
+        },
+        shortcuts: () => engine.shortcutList().shortcuts,
+        bind: (shortcut, key) => {
+          const refused = engine.bindShortcut({ shortcut, key }) ?? undefined;
+          saveSettings();
+          return refused;
+        },
+        resetShortcuts: () => {
+          engine.resetShortcuts();
+          saveSettings();
+        },
       },
     );
   };

@@ -5,6 +5,7 @@ import type {
   PackFilesInput,
   RecentSessions,
   SessionSave,
+  SettingsSave,
 } from "../engine/tracker_wasm.js";
 
 /** A pack the host can open. */
@@ -21,6 +22,9 @@ export interface Host {
   assetUrl(asset: AssetRef): string;
   /** Calls `changed` with the pack id each time a file of a pack changes. */
   watchPacks(changed: (packId: string) => void): void;
+  /** The player's settings, if they were ever saved. */
+  loadSettings(): Promise<SettingsSave | null>;
+  saveSettings(settings: SettingsSave): Promise<void>;
   /** The list of the home screen; the engine decides what is in it. */
   loadRecent(): Promise<RecentSessions>;
   saveRecent(recent: RecentSessions): Promise<void>;

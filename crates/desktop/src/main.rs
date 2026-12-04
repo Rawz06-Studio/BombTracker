@@ -42,6 +42,16 @@ fn save_recent(storage: State<'_, Storage>, content: String) -> Result<(), Strin
 }
 
 #[tauri::command]
+fn load_settings(storage: State<'_, Storage>) -> Result<Option<String>, String> {
+    storage.load_settings()
+}
+
+#[tauri::command]
+fn save_settings(storage: State<'_, Storage>, content: String) -> Result<(), String> {
+    storage.save_settings(&content)
+}
+
+#[tauri::command]
 fn load_session(storage: State<'_, Storage>, id: String) -> Result<Option<String>, String> {
     storage.load_session(&id)
 }
@@ -91,6 +101,8 @@ fn main() -> Result<(), tauri::Error> {
             read_pack,
             load_recent,
             save_recent,
+            load_settings,
+            save_settings,
             load_session,
             save_session,
             delete_session,

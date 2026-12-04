@@ -246,6 +246,8 @@ Règle : **YAML pour ce qu'un humain écrit, JSON pour ce que la machine écrit.
 
 [P] Sessions : chaque session est sauvegardée sous son identifiant (lettres, chiffres et tirets seulement), et la liste des sessions récentes à part. Desktop : `sessions/<id>.json` et `recent.json` dans le dossier de données de l'application. Web : les clés `rawztracker.session.<id>` et `rawztracker.recent` du `localStorage`. L'ancienne sauvegarde unique (`session.json`, `rawztracker.session`) n'est pas reprise : on est en pré-alpha (03 §6.0).
 
+[P] Réglages : `settings.json` dans le dossier de données de l'application (desktop), la clé `rawztracker.settings` (web). JSON versionné : nom dans les rooms, serveur de rooms, et toutes les touches de tous les raccourcis. Une valeur illisible reprend sa valeur standard. Sur le web, l'ancien nom gardé sous `rawztracker.playerName` est repris tant qu'aucun réglage n'a été enregistré.
+
 ---
 
 ## 8. Store (Should) [P]

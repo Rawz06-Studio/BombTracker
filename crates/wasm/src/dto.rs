@@ -382,3 +382,47 @@ pub struct LayoutChoiceView {
 pub struct LayoutChoicesResult {
     pub packs: Vec<PackLayoutsView>,
 }
+
+/// The player's settings as they are saved (docs/07-interface.md §3.8).
+#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct SettingsSave {
+    pub version: u32,
+    pub player_name: String,
+    /// A self-hosted room server; absent for the official one.
+    pub server: Option<String>,
+    /// Every key of every shortcut.
+    pub shortcuts: Vec<ShortcutKeySave>,
+}
+
+/// One key of a shortcut.
+#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct ShortcutKeySave {
+    pub shortcut: ShortcutName,
+    pub key: KeyInput,
+}
+
+/// A shortcut and its keys, on the settings screen.
+#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct ShortcutEntryView {
+    pub shortcut: ShortcutName,
+    pub label: String,
+    pub keys: Vec<KeyInput>,
+}
+
+/// Every shortcut, in the order of the settings screen.
+#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct ShortcutListResult {
+    pub shortcuts: Vec<ShortcutEntryView>,
+}
+
+/// A new key for a shortcut.
+#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct BindInput {
+    pub shortcut: ShortcutName,
+    pub key: KeyInput,
+}

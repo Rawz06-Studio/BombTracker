@@ -15,6 +15,7 @@ export interface HomeActions {
   forgetRecent(id: string): void;
   newTracker(): void;
   joinRoom(): void;
+  openSettings(): void;
   assetUrl(asset: AssetRef): string;
 }
 
@@ -108,10 +109,14 @@ function actionButton(label: string, title: string, onClick: () => void): HTMLBu
 
 export function renderHome(element: HTMLElement, content: HomeContent, actions: HomeActions): void {
   const header = create("header", "home-header");
-  header.append(
-    create("h1", "home-title", "RawZTracker"),
-    create("span", "home-version", content.version),
-  );
+  const settings = create("button", "home-icon", "⚙");
+  settings.type = "button";
+  settings.title = "Settings";
+  settings.setAttribute("aria-label", "Settings");
+  settings.addEventListener("click", actions.openSettings);
+  const corner = create("div", "home-corner");
+  corner.append(settings, create("span", "home-version", content.version));
+  header.append(create("h1", "home-title", "RawZTracker"), corner);
 
   const sections: HTMLElement[] = [];
   if (content.recent.length > 0) {

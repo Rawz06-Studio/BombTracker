@@ -7,6 +7,7 @@ import type {
   PackFilesInput,
   RecentSessions,
   SessionSave,
+  SettingsSave,
 } from "../engine/tracker_wasm.js";
 import type { Host, PackListing } from "./host.js";
 
@@ -28,6 +29,15 @@ export const tauriHost: Host = {
   assetUrl(asset: AssetRef): string {
     // Served by the app's `pack://` protocol, the same way on every system.
     return convertFileSrc(`${asset.pack}/${asset.path}`, "pack");
+  },
+
+  async loadSettings(): Promise<SettingsSave | null> {
+    const saved = await invoke<string | null>("load_settings");
+    return saved === null ? null : (JSON.parse(saved) as SettingsSave);
+  },
+
+  saveSettings(settings: SettingsSave): Promise<void> {
+    return invoke("save_settings", { content: JSON.stringify(settings) });
   },
 
   async loadRecent(): Promise<RecentSessions> {

@@ -6,10 +6,13 @@ import type { Engine } from "./engine/tracker_wasm.js";
 /** Waits between reconnection attempts, in milliseconds. */
 const RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 15000];
 
-/** Where rooms are served. The web version is served by the room server
- * itself; the desktop app and the dev server use a local server until an
- * official address exists (docs/07-interface.md §3.8: setting in M6). */
-export function roomServerUrl(): string {
+/** Where rooms are served: the server of the settings, else the build's
+ * one. The web version is served by the room server itself; the desktop app
+ * and the dev server use a local server until an official address exists. */
+export function roomServerUrl(setting: string | null | undefined): string {
+  if (setting) {
+    return setting;
+  }
   const configured = import.meta.env.VITE_ROOM_SERVER as string | undefined;
   if (configured) {
     return configured;
@@ -22,9 +25,9 @@ export function roomServerUrl(): string {
 }
 
 /** The link of a room, without its password (docs/06-architecture.md §6.3). */
-export function roomLink(room: string): string {
-  const server = new URL(roomServerUrl());
-  const origin = `${server.protocol === "wss:" ? "https:" : "http:"}//${server.host}`;
+export function roomLink(room: string, server: string): string {
+  const address = new URL(server);
+  const origin = `${address.protocol === "wss:" ? "https:" : "http:"}//${address.host}`;
   return `${origin}/?room=${encodeURIComponent(room)}`;
 }
 
@@ -40,6 +43,7 @@ export interface RoomConnection {
 export function connectRoom(
   engine: Engine,
   join: { room: string; password: string; name: string },
+  server: string,
   changed: () => void,
 ): RoomConnection {
   engine.joinRoom(join.room, join.password, join.name);
@@ -59,7 +63,7 @@ export function connectRoom(
   };
 
   const open = (): void => {
-    const opened = new WebSocket(roomServerUrl());
+    const opened = new WebSocket(server);
     socket = opened;
     opened.addEventListener("open", () => {
       attempts = 0;
