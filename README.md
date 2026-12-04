@@ -6,7 +6,12 @@ An item tracker for randomizers, starting with the
 [Ocarina of Time Randomizer](https://ootrandomizer.com/), built for players and
 restreams.
 
-> **Status: early development** (milestone M0). The specification is in
+> [!WARNING]
+> **Most of the code is written by an AI coding assistant**, under the
+> direction of a developer who designed the project, set its rules and reviews
+> the result. See [How AI is used](#how-ai-is-used).
+
+> **Status: early development** (milestone M6). The specification is in
 > [`docs/`](docs/), which is written in **French**.
 
 ## Goals
@@ -60,3 +65,30 @@ See [`docs/README.md`](docs/README.md).
 Work is tracked in GitHub issues and on the
 [project board](https://github.com/orgs/Rawz06-Studio/projects/3).
 AI agents and new contributors start with [`AGENTS.md`](AGENTS.md).
+
+## How AI is used
+
+RawZTracker is built with an AI coding assistant. Here is what that means.
+
+- **The idea is human.** RawZTracker is RawZ06's idea: what the tracker does,
+  for whom, and how it should feel come from RawZ06, not from the AI. It
+  replaces two older trackers and a Rust proof of concept.
+- **The architecture is decided and checked by a developer.** RawZ06 chose the
+  architecture and wrote it down as rules that every change must follow
+  ([`docs/03-rules.md`](docs/03-rules.md)): Clean Architecture with one crate
+  per layer, a single Rust engine shared by the desktop app, the browser and
+  OBS, no business rule in the TypeScript, explicit Rust readable by
+  beginners, a strict pack format with precise errors. Every decision in the
+  specification is marked: **[A]** decided by RawZ06, **[P]** proposed and
+  accepted, **[?]** still open. This is not a project prompted without
+  knowledge of the code: the AI works inside these rules, and the CI enforces
+  them (formatting, strict lints, tests, pack validation).
+- **The AI is used as a coder.** It writes code, tests and documentation for
+  one ticket at a time, following the rules above. It does not decide what the
+  tracker does: when a detail is missing from the specification, it may only
+  propose one, marked **[P]** in the documents, and RawZ06 reviews it.
+- **Releases are tested by a human.** Before the first stable release, RawZ06
+  tests the whole app by hand, end to end. Until then, releases are marked as
+  pre-releases.
+
+Instructions given to AI agents are in [`AGENTS.md`](AGENTS.md).
