@@ -22,5 +22,5 @@
   "dependencies": {
     "@tauri-apps/api": "^2.13.0"
   },
-  "version": "0.7.40"
+  "version": "0.8.41"
 }
