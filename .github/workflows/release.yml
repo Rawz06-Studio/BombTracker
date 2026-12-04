@@ -61,6 +61,8 @@ jobs:
         with:
           config: cliff.toml
           args: --tag ${{ steps.version.outputs.tag }} --unreleased --strip header --output RELEASE_NOTES.md
+      - name: Link the installation guide in the release notes
+        run: printf '\nFirst time? Read the [installation guide](https://github.com/%s/blob/main/INSTALL.md).\n' "${{ github.repository }}" >> RELEASE_NOTES.md
       - name: Commit, tag and push
         run: |
           git config user.name "github-actions[bot]"

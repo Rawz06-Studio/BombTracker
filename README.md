@@ -21,6 +21,13 @@ restreams.
   app (Windows, macOS, Linux, with Tauri), in the browser and in OBS.
 - A layout store hosted on GitHub.
 
+## Installing
+
+Download the app for Windows, macOS or Linux from the
+[latest release](https://github.com/Rawz06-Studio/RawZTracker/releases/latest).
+The [installation guide](INSTALL.md) explains the warning your system shows the
+first time, since the app is not signed.
+
 ## Development
 
 Prerequisites:

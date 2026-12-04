@@ -349,7 +349,7 @@ Portée de l'avertissement Windows : SmartScreen ne contrôle que les fichiers *
 
 [?] À mesurer avec la première release : l'installeur non signé d'OoTR 9.0.0, téléchargé avec la marque *Mark of the Web* et peu diffusé, s'est lancé sans avertissement sur la machine de RawZ06, alors que la vérification SmartScreen des applications et fichiers y est **activée** (réglages par défaut). La réputation ne dépend donc pas seulement de la signature ni du nombre de téléchargements. On vérifiera sur une installation Windows avec les réglages par défaut si notre installeur déclenche SmartScreen ou non.
 
-Un **guide d'installation** en anglais, avec captures d'écran, explique ces étapes pour chaque système (lien depuis le `README.md` et la page de release).
+Un **guide d'installation** en anglais, avec captures d'écran, explique ces étapes pour chaque système (lien depuis le `README.md` et la page de release). [P] Il est à la racine du dépôt, `INSTALL.md` (l'anglais n'a pas sa place dans `docs/`) ; les captures iront dans `assets/install/`. Il dit aussi où sont les données du joueur et comment désinstaller.
 
 ### Mises à jour automatiques [A]
 
