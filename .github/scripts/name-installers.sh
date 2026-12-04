@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Gives the installers of one platform readable names and attaches them to
-# the release, such as RawZTracker-0.1.13-macOS.dmg.
+# Gives the installers of one platform readable names, such as
+# RawZTracker-0.1.13-macOS.dmg, in the release-files folder
+# (docs/06-architecture.md §9).
 #
-# Usage: upload-installers.sh <tag> <rust target>
+# Usage: name-installers.sh <version> <rust target>
 set -euo pipefail
 
-tag="$1"
+version="$1"
 target="$2"
-version="${tag#v}"
 bundle="target/${target}/release/bundle"
 out="release-files"
 mkdir -p "$out"
@@ -40,4 +40,4 @@ case "$target" in
     ;;
 esac
 
-gh release upload "$tag" "$out"/* --clobber
+ls "$out"

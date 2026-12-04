@@ -277,6 +277,8 @@ Règle : **YAML pour ce qu'un humain écrit, JSON pour ce que la machine écrit.
 4. Release GitHub avec les exécutables et les notes de version ; manifeste de mise à jour signé pour l'updater de Tauri.
 5. Déploiement du serveur.
 
+[P] Les builds desktop sont un workflow réutilisable, `.github/workflows/desktop.yml` : la release l'appelle pour son tag et joint les exécutables à la release. Lancé à la main depuis l'onglet *Actions* (*Desktop builds*, *Run workflow*), il construit le commit choisi **sans release, sans tag ni version** : les exécutables, nommés `RawZTracker-<version>-test-<commit>-<système>…`, restent 14 jours en artefacts du workflow, pour tester une version avant de la publier. Comme la release, il ne part jamais tout seul tant que le dépôt est privé (03 §6.0). macOS : signature locale (`signingIdentity: "-"`), voir ci-dessous.
+
 ### Déploiement du serveur [A]
 
 - Image **Docker**, déployée avec **Dokploy**, derrière **Traefik** (HTTPS, nom de domaine).
