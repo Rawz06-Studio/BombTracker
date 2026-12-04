@@ -16,6 +16,7 @@ export interface HomeActions {
   newTracker(): void;
   joinRoom(): void;
   openSettings(): void;
+  openPacks(): void;
   assetUrl(asset: AssetRef): string;
 }
 
@@ -136,7 +137,8 @@ export function renderHome(element: HTMLElement, content: HomeContent, actions: 
   const footer = create("div", "home-actions");
   footer.append(
     actionButton("+ New tracker", "Start with the default layouts", actions.newTracker),
-    actionButton("⇄ Join room", "Share a tracker with others (Ctrl+J)", actions.joinRoom),
+    actionButton("⇄ Join room", "Share a tracker with others", actions.joinRoom),
+    actionButton("▦ Packs", "The installed packs and their errors", actions.openPacks),
   );
 
   const body = create("div", "home-body");

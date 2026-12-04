@@ -949,3 +949,94 @@ body {
   border-color: #e7bf40;
   color: #e7bf40;
 }
+
+/* The packs screen (docs/07-interface.md §3.9). */
+.pack-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 12px;
+}
+
+.pack-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 8px;
+  background: rgb(255 255 255 / 3%);
+}
+
+.pack-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.pack-name {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.pack-version,
+.pack-authors {
+  color: rgb(231 230 209 / 60%);
+  font-size: 12px;
+}
+
+.pack-badge {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
+.pack-badge-official {
+  background: rgb(231 191 64 / 18%);
+  color: #e7bf40;
+}
+
+.pack-badge-user {
+  background: rgb(127 200 224 / 15%);
+  color: #7fc8e0;
+}
+
+.pack-description {
+  margin: 0;
+  font-size: 13px;
+}
+
+.pack-status {
+  font-size: 13px;
+}
+
+.pack-status-ok {
+  color: #8fcf7a;
+}
+
+.pack-status-warning {
+  color: #e7bf40;
+}
+
+.pack-status-error {
+  color: #e06c5f;
+}
+
+.pack-diagnostics summary {
+  cursor: pointer;
+}
+
+.pack-diagnostics pre {
+  overflow-x: auto;
+  margin: 6px 0 0;
+  font-size: 12px;
+  white-space: pre-wrap;
+  user-select: text;
+}
+
+.settings-path {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  user-select: text;
+}

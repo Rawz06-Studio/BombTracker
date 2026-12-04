@@ -8,6 +8,8 @@ export interface SettingsContent {
   server: string;
   /** The address used when the setting is empty. */
   officialServer: string;
+  /** The folder where the player adds packs, where there is one. */
+  packsFolder: string | null;
 }
 
 export interface SettingsActions {
@@ -19,6 +21,8 @@ export interface SettingsActions {
   /** Returns why the key was refused, if it was. */
   bind(shortcut: ShortcutName, key: KeyInput): string | undefined;
   resetShortcuts(): void;
+  openPacksFolder(): void;
+  reloadPacks(): void;
 }
 
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.userAgent);
@@ -84,6 +88,26 @@ function generalSection(): HTMLElement {
   language.title = "Only English for now";
   const section = create("section", "home-section");
   section.append(create("h2", "home-heading", "General"), field("Language", language));
+  return section;
+}
+
+function packsSection(content: SettingsContent, actions: SettingsActions): HTMLElement {
+  const buttons = create("div", "home-actions");
+  const reload = create("button", "home-action", "⟳ Reload packs");
+  reload.type = "button";
+  reload.addEventListener("click", actions.reloadPacks);
+  buttons.append(reload);
+  const section = create("section", "home-section");
+  section.append(create("h2", "home-heading", "Packs"));
+  if (content.packsFolder !== null) {
+    const open = create("button", "home-action", "Open packs folder");
+    open.type = "button";
+    open.addEventListener("click", actions.openPacksFolder);
+    buttons.append(open);
+    const path = create("code", "settings-path", content.packsFolder);
+    section.append(field("Packs folder", path));
+  }
+  section.append(buttons);
   return section;
 }
 
@@ -199,6 +223,11 @@ export function renderSettings(
   header.append(create("h1", "home-title", "Settings"), back);
 
   const body = create("div", "home-body settings-body");
-  body.append(generalSection(), onlineSection(content, actions), shortcutsSection(actions));
+  body.append(
+    generalSection(),
+    packsSection(content, actions),
+    onlineSection(content, actions),
+    shortcutsSection(actions),
+  );
   element.replaceChildren(header, body);
 }

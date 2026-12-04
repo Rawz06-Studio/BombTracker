@@ -11,7 +11,8 @@ import type {
 import type { Host, PackListing } from "./host.js";
 
 /** One pack and its files, as /packs/index.json lists them. */
-interface ServedPack extends PackListing {
+interface ServedPack {
+  id: string;
   files: string[];
 }
 
@@ -38,7 +39,18 @@ async function servedPacks(): Promise<ServedPack[]> {
 }
 
 export const webHost: Host = {
-  listPacks: servedPacks,
+  async listPacks(): Promise<PackListing[]> {
+    // The packs of the web version are the ones its server offers.
+    return (await servedPacks()).map((pack) => ({ id: pack.id, source: "official" }));
+  },
+
+  async packsFolder(): Promise<string | null> {
+    return null;
+  },
+
+  async openPacksFolder(): Promise<void> {
+    throw new Error("The web version has no packs folder.");
+  },
 
   async readPackFiles(packId: string): Promise<PackFilesInput> {
     const pack = (await servedPacks()).find((served) => served.id === packId);

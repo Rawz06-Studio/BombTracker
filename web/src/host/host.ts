@@ -11,6 +11,8 @@ import type {
 /** A pack the host can open. */
 export interface PackListing {
   id: string;
+  /** Shipped with the app, or added by the player. */
+  source: "official" | "user";
 }
 
 export interface Host {
@@ -20,6 +22,10 @@ export interface Host {
   readPackFiles(packId: string): Promise<PackFilesInput>;
   /** The URL of a pack file, such as an item image. */
   assetUrl(asset: AssetRef): string;
+  /** The folder where the player adds packs, where there is one. */
+  packsFolder(): Promise<string | null>;
+  /** Shows the packs folder in the file manager. */
+  openPacksFolder(): Promise<void>;
   /** Calls `changed` with the pack id each time a file of a pack changes. */
   watchPacks(changed: (packId: string) => void): void;
   /** The player's settings, if they were ever saved. */

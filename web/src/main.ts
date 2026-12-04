@@ -23,6 +23,7 @@ import { showDiagnostics } from "./renderer/diagnostics.js";
 import { closeHintEditor, openHintEditor } from "./renderer/hint-editor.js";
 import { renderHome } from "./renderer/home.js";
 import { listenToInputs } from "./renderer/inputs.js";
+import { renderPacks } from "./renderer/packs.js";
 import { fitPanes, render } from "./renderer/render.js";
 import {
   type JoinRequest,
@@ -263,7 +264,7 @@ async function start(): Promise<void> {
   };
 
   const load = async (packId: string): Promise<void> => {
-    const result = engine.loadPack(await host.readPackFiles(packId));
+    const result = engine.loadPack(packId, await host.readPackFiles(packId));
     diagnosticsByPack.set(packId, result.diagnostics);
     showAllDiagnostics();
   };
@@ -323,6 +324,8 @@ async function start(): Promise<void> {
   });
 
   const onHome = (): boolean => !home.hidden;
+  // Draws the screen shown in place of the tracker again, after a pack reload.
+  let refreshScreen = (): void => {};
 
   const showTracker = (): void => {
     home.hidden = true;
@@ -333,6 +336,7 @@ async function start(): Promise<void> {
   };
 
   const showHome = (): void => {
+    refreshScreen = showHome;
     tracker.hidden = true;
     toolbarElement.hidden = true;
     toolbar.hide();
@@ -362,13 +366,42 @@ async function start(): Promise<void> {
           startSession(() => engine.startDefault());
           openJoinDialog("");
         },
-        openSettings: () => showSettings(),
+        openSettings: () => {
+          showSettings().catch((error: unknown) => console.error(error));
+        },
+        openPacks: () => {
+          showPacks().catch((error: unknown) => console.error(error));
+        },
         assetUrl: (asset) => host.assetUrl(asset),
       },
     );
   };
 
-  const showSettings = (): void => {
+  const showPacks = async (): Promise<void> => {
+    refreshScreen = () => {
+      showPacks().catch((error: unknown) => console.error(error));
+    };
+    renderPacks(
+      home,
+      { packs: engine.packStatuses().packs, sources, folder: await host.packsFolder() },
+      {
+        back: () => showHome(),
+        reload: () => {
+          loadAll()
+            .then(() => showPacks())
+            .catch((error: unknown) => console.error(error));
+        },
+        openFolder: () => {
+          host
+            .openPacksFolder()
+            .catch((error: unknown) => window.alert(`Cannot open the folder: ${String(error)}`));
+        },
+      },
+    );
+  };
+
+  const showSettings = async (): Promise<void> => {
+    refreshScreen = () => {};
     const saved = engine.settingsSave();
     renderSettings(
       home,
@@ -376,6 +409,7 @@ async function start(): Promise<void> {
         playerName: saved.playerName,
         server: saved.server ?? "",
         officialServer: roomServerUrl(null),
+        packsFolder: await host.packsFolder(),
       },
       {
         back: () => showHome(),
@@ -398,11 +432,21 @@ async function start(): Promise<void> {
           engine.resetShortcuts();
           saveSettings();
         },
+        openPacksFolder: () => {
+          host
+            .openPacksFolder()
+            .catch((error: unknown) => window.alert(`Cannot open the folder: ${String(error)}`));
+        },
+        reloadPacks: () => {
+          loadAll().catch((error: unknown) => console.error(error));
+        },
       },
     );
   };
 
   const showComposition = (): void => {
+    // The choices in progress stay as they are.
+    refreshScreen = () => {};
     renderComposition(
       home,
       { presets: engine.presets().presets, packs: engine.layoutChoices().packs },
@@ -460,17 +504,23 @@ async function start(): Promise<void> {
       });
   };
 
-  const packs = await host.listPacks();
-  if (packs.length === 0) {
+  const sources = new Map<string, "official" | "user">();
+  /** Reads every pack of the host, the default pack first: its first preset
+   * is what "Join room" opens. Returns how many packs there are. */
+  const loadAll = async (): Promise<number> => {
+    const packs = await host.listPacks();
+    const ordered = [...packs].sort((left, right) =>
+      left.id === DEFAULT_PACK ? -1 : right.id === DEFAULT_PACK ? 1 : 0,
+    );
+    for (const pack of ordered) {
+      sources.set(pack.id, pack.source);
+      await load(pack.id);
+    }
+    return packs.length;
+  };
+  if ((await loadAll()) === 0) {
     showDiagnostics(panel, [], false, "No pack found.");
     return;
-  }
-  // The default pack first: its first preset is what "New tracker" opens.
-  const ordered = [...packs].sort((left, right) =>
-    left.id === DEFAULT_PACK ? -1 : right.id === DEFAULT_PACK ? 1 : 0,
-  );
-  for (const pack of ordered) {
-    await load(pack.id);
   }
   // The app always opens on the home screen (docs/07-interface.md §3.1); a
   // room link opens a tracker and the dialog with the room's name (§3.6).
@@ -492,7 +542,7 @@ async function start(): Promise<void> {
           .then(() => {
             room?.flush();
             if (onHome()) {
-              showHome();
+              refreshScreen();
             } else {
               redraw();
             }

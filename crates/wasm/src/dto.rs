@@ -46,7 +46,7 @@ pub struct DiagnosticView {
 }
 
 /// Whether the pack can load despite the problem.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, Tsify)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Tsify)]
 #[serde(rename_all = "camelCase")]
 pub enum DiagnosticSeverity {
     Error,
@@ -425,4 +425,29 @@ pub struct ShortcutListResult {
 pub struct BindInput {
     pub shortcut: ShortcutName,
     pub key: KeyInput,
+}
+
+/// A pack folder and how its last reading went (docs/07-interface.md §3.9).
+#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct PackStatusView {
+    /// The folder the host read it from.
+    pub folder: String,
+    /// Absent when even `pack.yaml` could not be read.
+    pub name: Option<String>,
+    pub version: Option<String>,
+    pub authors: Vec<String>,
+    pub description: Option<String>,
+    /// Whether a version of the pack is in use: the last one without errors.
+    pub in_use: bool,
+    pub errors: u32,
+    pub warnings: u32,
+    pub diagnostics: Vec<DiagnosticView>,
+}
+
+/// Every pack folder read, in the order they were first read.
+#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct PackStatusResult {
+    pub packs: Vec<PackStatusView>,
 }

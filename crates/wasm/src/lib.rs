@@ -15,9 +15,10 @@ mod settings;
 use crate::dto::{
     BindInput, DiagnosticSeverity, DiagnosticView, EdgeName, HintCatalogResult, HintCatalogView,
     InputEvent, KeyInput, LayoutChoiceView, LayoutChoicesResult, LoadResult, PackFilesInput,
-    PackLayoutsView, PresetView, PresetsResult, RecentSessionView, RecentSessions, RefusalName,
-    RememberResult, RoomResult, RoomStatusName, RoomView, SessionSave, SettingsSave,
-    ShortcutListResult, ShortcutName, ShortcutResult, ViewResult,
+    PackLayoutsView, PackStatusResult, PackStatusView, PresetView, PresetsResult,
+    RecentSessionView, RecentSessions, RefusalName, RememberResult, RoomResult, RoomStatusName,
+    RoomView, SessionSave, SettingsSave, ShortcutListResult, ShortcutName, ShortcutResult,
+    ViewResult,
 };
 use crate::hints::HintParts;
 use crate::room::{Room, RoomStatus};
@@ -111,6 +112,8 @@ pub struct Engine {
     /// The room joined, if any.
     room: Option<Room>,
     settings: Settings,
+    /// How the last reading of every pack folder went.
+    statuses: Vec<PackStatusView>,
 }
 
 fn js_error(error: impl std::fmt::Display) -> JsError {
@@ -126,16 +129,22 @@ impl Engine {
             session: None,
             room: None,
             settings: Settings::standard(),
+            statuses: Vec::new(),
         }
     }
 
-    /// Reads a pack and adds it to the loaded packs, replacing an earlier
-    /// version of it. On errors, the earlier version stays.
+    /// Reads the pack of the folder `folder` and adds it to the loaded packs,
+    /// replacing an earlier version of it. On errors, the earlier version stays.
     #[wasm_bindgen(js_name = loadPack)]
-    pub fn load_pack(&mut self, files: Ts<PackFilesInput>) -> Result<Ts<LoadResult>, JsError> {
+    pub fn load_pack(
+        &mut self,
+        folder: &str,
+        files: Ts<PackFilesInput>,
+    ) -> Result<Ts<LoadResult>, JsError> {
         let input: PackFilesInput = files.to_rust().map_err(js_error)?;
         let read_files: PackFiles = pack_files(input);
         let report: PackReport = read_pack(&read_files);
+        let about: Option<LoadedPack> = report.pack.clone();
         let mut diagnostics: Vec<DiagnosticView> = report
             .diagnostics
             .iter()
@@ -166,7 +175,18 @@ impl Engine {
                 diagnostics,
             },
         };
+        self.remember_status(folder, about.as_ref(), &result);
         result.into_ts().map_err(js_error)
+    }
+
+    /// Every pack folder read and how its last reading went.
+    #[wasm_bindgen(js_name = packStatuses)]
+    pub fn pack_statuses(&self) -> Result<Ts<PackStatusResult>, JsError> {
+        PackStatusResult {
+            packs: self.statuses.clone(),
+        }
+        .into_ts()
+        .map_err(js_error)
     }
 
     /// The current view, or nothing while no pack is open.
@@ -458,6 +478,57 @@ impl Engine {
 }
 
 impl Engine {
+    /// Keeps how reading `folder` went. A pack that fails keeps the name and
+    /// the use of its last valid version.
+    fn remember_status(&mut self, folder: &str, pack: Option<&LoadedPack>, result: &LoadResult) {
+        let previous: Option<PackStatusView> = self
+            .statuses
+            .iter()
+            .find(|status| status.folder == folder)
+            .cloned();
+        let count = |severity: DiagnosticSeverity| -> u32 {
+            let found: usize = result
+                .diagnostics
+                .iter()
+                .filter(|diagnostic| diagnostic.severity == severity)
+                .count();
+            u32::try_from(found).unwrap_or(u32::MAX)
+        };
+        let status: PackStatusView = PackStatusView {
+            folder: folder.to_string(),
+            name: pack
+                .map(|loaded| loaded.name.clone())
+                .or_else(|| previous.as_ref().and_then(|status| status.name.clone())),
+            version: pack
+                .map(|loaded| loaded.version.clone())
+                .or_else(|| previous.as_ref().and_then(|status| status.version.clone())),
+            authors: match (pack, &previous) {
+                (Some(loaded), _) => loaded.authors.clone(),
+                (None, Some(status)) => status.authors.clone(),
+                (None, None) => Vec::new(),
+            },
+            description: pack
+                .and_then(|loaded| loaded.description.clone())
+                .or_else(|| {
+                    previous
+                        .as_ref()
+                        .and_then(|status| status.description.clone())
+                }),
+            in_use: result.ok || previous.as_ref().is_some_and(|status| status.in_use),
+            errors: count(DiagnosticSeverity::Error),
+            warnings: count(DiagnosticSeverity::Warning),
+            diagnostics: result.diagnostics.clone(),
+        };
+        match self
+            .statuses
+            .iter_mut()
+            .find(|known| known.folder == folder)
+        {
+            Some(known) => *known = status,
+            None => self.statuses.push(status),
+        }
+    }
+
     /// A session of the loaded packs showing `composition`, every item at
     /// its start.
     fn fresh_session(&self, composition: Composition) -> Result<Session, JsError> {
@@ -784,5 +855,34 @@ mod tests {
         let version: String = engine_version();
 
         assert_eq!(version, env!("CARGO_PKG_VERSION"));
+    }
+
+    fn result(ok: bool, severities: &[DiagnosticSeverity]) -> LoadResult {
+        LoadResult {
+            ok,
+            pack_name: None,
+            diagnostics: severities
+                .iter()
+                .map(|severity| DiagnosticView {
+                    severity: *severity,
+                    message: "problem".to_string(),
+                    location: "pack.yaml".to_string(),
+                    full_text: "problem".to_string(),
+                })
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn a_pack_that_fails_keeps_its_last_valid_version() {
+        let mut engine: Engine = Engine::new();
+        engine.remember_status("oot", None, &result(true, &[DiagnosticSeverity::Warning]));
+        engine.remember_status("oot", None, &result(false, &[DiagnosticSeverity::Error]));
+        engine.remember_status("broken", None, &result(false, &[DiagnosticSeverity::Error]));
+        let oot: &PackStatusView = &engine.statuses[0];
+        assert!(oot.in_use);
+        assert_eq!((oot.errors, oot.warnings), (1, 0));
+        assert!(!engine.statuses[1].in_use);
+        assert_eq!(engine.statuses.len(), 2);
     }
 }

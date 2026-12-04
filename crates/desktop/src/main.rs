@@ -31,6 +31,17 @@ fn read_pack(folders: State<'_, PackFolders>, id: String) -> Result<PackFilesOut
     folders.read(&id)
 }
 
+/// The folder where the player adds packs by hand.
+#[tauri::command]
+fn packs_folder(folders: State<'_, PackFolders>) -> String {
+    folders.user.to_string_lossy().to_string()
+}
+
+#[tauri::command]
+fn open_packs_folder(folders: State<'_, PackFolders>) -> Result<(), String> {
+    packs::open_in_file_manager(&folders.user)
+}
+
 #[tauri::command]
 fn load_recent(storage: State<'_, Storage>) -> Result<Option<String>, String> {
     storage.load_recent()
@@ -99,6 +110,8 @@ fn main() -> Result<(), tauri::Error> {
         .invoke_handler(tauri::generate_handler![
             list_packs,
             read_pack,
+            packs_folder,
+            open_packs_folder,
             load_recent,
             save_recent,
             load_settings,

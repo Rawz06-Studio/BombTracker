@@ -214,7 +214,7 @@ Menu de la room : liste des participants, copier le **lien de la room** (sans le
 | Updates | Vérifier au démarrage, *Check for updates*. |
 
 - [P] L'écran s'ouvre par ⚙ sur l'accueil et revient à l'accueil par *← Back*. Chaque changement est gardé aussitôt, sans bouton *Save*.
-- [P] Chaque section arrive avec le ticket qui la rend utile : *General* (langue, English seulement) ; *Online* et *Shortcuts* dès le ticket 6.3 ; *Always on top* avec la fenêtre desktop (6.5), *Packs* avec l'écran des packs (6.4), *Updates* avec la mise à jour (6.7). *Sound* (Should) attend qu'il y ait des sons.
+- [P] Chaque section arrive avec le ticket qui la rend utile : *General* (langue, English seulement) ; *Online* et *Shortcuts* dès le ticket 6.3 ; *Packs* avec l'écran des packs (6.4) ; *Always on top* avec la fenêtre desktop (6.5), *Updates* avec la mise à jour (6.7). *Sound* (Should) attend qu'il y ait des sons.
 - [P] *Room server* : vide = le serveur officiel (affiché en grisé) ; sinon une adresse `ws://` ou `wss://`. Une adresse refusée n'est pas gardée, et l'écran dit pourquoi. Le nom affiché dans les rooms fait au plus 32 caractères ; la fenêtre *Join room* le reprend et le garde.
 - [P] *Shortcuts* : *Change* attend la touche suivante, qui remplace toutes les touches du raccourci. Une touche déjà prise par un autre raccourci est refusée avec son nom ; une touche de modification seule (Shift, Ctrl…) est ignorée. Un clic sur *Change* pendant l'attente annule. *Reset all shortcuts* (avec confirmation) remet les touches du §4. Ces règles sont dans le moteur (`tracker-application`, modules `shortcuts` et `settings`).
 
@@ -223,6 +223,10 @@ Menu de la room : liste des participants, copier le **lien de la room** (sans le
 - Liste des packs installés : nom, version, auteur, état (OK, erreurs, mise à jour disponible avec le store).
 - *Open packs folder* : ouvre le dossier dans l'explorateur de fichiers, pour ajouter un pack à la main.
 - Onglet **Store** (Should) : parcourir, installer, mettre à jour.
+- [P] L'écran s'ouvre par *▦ Packs* sur l'accueil. Chaque pack est une carte : nom, version, auteurs, description, badge *official* (livré avec l'application, ou servi par le serveur sur le web) ou *user* (ajouté par le joueur), et état de sa dernière lecture : *OK*, des avertissements, ou des erreurs. Avec des erreurs, la carte dit si la dernière version valide reste utilisée ou si le pack n'est pas chargé ; un clic déplie les messages (§3.10).
+- [P] *⟳ Reload packs* relit tous les packs, y compris ceux ajoutés à la main. *Open packs folder* (desktop seulement) ouvre `Documents/RawZTracker/packs` dans le gestionnaire de fichiers du système, sans nouvelle dépendance. La version web n'a pas de dossier de packs.
+- [P] L'écran se met à jour tout seul quand un fichier de pack change.
+- [P] La section *Packs* des réglages (§3.8) montre le dossier des packs, *Open packs folder* et *⟳ Reload packs*.
 
 ### 3.10 Erreurs de pack [P]
 

@@ -14,12 +14,19 @@ import type { Host, PackListing } from "./host.js";
 /** A pack folder on the disk, as the `list_packs` command returns it. */
 interface DiskPack extends PackListing {
   root: string;
-  source: "official" | "user";
 }
 
 export const tauriHost: Host = {
   async listPacks(): Promise<PackListing[]> {
     return invoke<DiskPack[]>("list_packs");
+  },
+
+  packsFolder(): Promise<string | null> {
+    return invoke<string>("packs_folder");
+  },
+
+  openPacksFolder(): Promise<void> {
+    return invoke("open_packs_folder");
   },
 
   readPackFiles(packId: string): Promise<PackFilesInput> {

@@ -3,6 +3,7 @@
 use serde::Serialize;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
+use std::process::Command;
 use tracker_pack::disk::read_folder;
 use tracker_pack::files::PackFiles;
 
@@ -39,6 +40,27 @@ pub struct PackFilesOutput {
 pub struct TextFileOutput {
     pub path: String,
     pub content: String,
+}
+
+/// The file manager of each system: Finder, Explorer, or the default of the
+/// Linux desktop.
+const FILE_MANAGER: &str = if cfg!(target_os = "macos") {
+    "open"
+} else if cfg!(target_os = "windows") {
+    "explorer"
+} else {
+    "xdg-open"
+};
+
+/// Shows `folder` in the system's file manager, creating it if needed.
+pub fn open_in_file_manager(folder: &Path) -> Result<(), String> {
+    fs::create_dir_all(folder)
+        .map_err(|error| format!("cannot create {}: {error}", folder.display()))?;
+    Command::new(FILE_MANAGER)
+        .arg(folder)
+        .spawn()
+        .map(|_child| ())
+        .map_err(|error| format!("cannot open {}: {error}", folder.display()))
 }
 
 impl PackFolders {
