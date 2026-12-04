@@ -18,6 +18,7 @@ import type { Host } from "./host/host.js";
 import { isDesktop, tauriHost } from "./host/tauri.js";
 import { webHost } from "./host/web.js";
 import { listenToArranging } from "./renderer/arrange.js";
+import { renderComposition } from "./renderer/composition.js";
 import { showDiagnostics } from "./renderer/diagnostics.js";
 import { closeHintEditor, openHintEditor } from "./renderer/hint-editor.js";
 import { renderHome } from "./renderer/home.js";
@@ -201,6 +202,18 @@ async function start(): Promise<void> {
     dialog = openRoomDialog({ room: roomName, password: "", name: rememberedName() }, join);
   };
 
+  /** Asks for a name, then keeps the preset file that `content` writes. */
+  const savePreset = (content: (name: string) => string | undefined): void => {
+    const name = window.prompt("Name of the preset", "My preset");
+    const file = name ? content(name) : undefined;
+    if (name && file) {
+      host
+        .savePresetFile(name, file)
+        .then((place) => window.alert(`Preset saved in ${place}.`))
+        .catch((error: unknown) => window.alert(`The preset could not be saved: ${String(error)}`));
+    }
+  };
+
   const toolbar = createToolbar(toolbarElement, {
     send: (input) => send(input),
     home: () => goHome(),
@@ -223,18 +236,7 @@ async function start(): Promise<void> {
         send({ type: "reset" });
       }
     },
-    savePreset: () => {
-      const name = window.prompt("Name of the preset", "My preset");
-      const content = name ? engine.presetFile(name) : undefined;
-      if (name && content) {
-        host
-          .savePresetFile(name, content)
-          .then((place) => window.alert(`Preset saved in ${place}.`))
-          .catch((error: unknown) =>
-            window.alert(`The preset could not be saved: ${String(error)}`),
-          );
-      }
-    },
+    savePreset: () => savePreset((name) => engine.presetFile(name)),
   });
 
   const redraw = (): void => {
@@ -355,12 +357,26 @@ async function start(): Promise<void> {
           );
           showHome();
         },
-        newTracker: () => startSession(() => engine.startDefault()),
+        newTracker: () => showComposition(),
         joinRoom: () => {
           startSession(() => engine.startDefault());
           openJoinDialog("");
         },
         assetUrl: (asset) => host.assetUrl(asset),
+      },
+    );
+  };
+
+  const showComposition = (): void => {
+    renderComposition(
+      home,
+      { presets: engine.presets().presets, packs: engine.layoutChoices().packs },
+      {
+        back: () => showHome(),
+        start: (choice) =>
+          startSession(() => engine.startComposition(choice.preset, choice.layouts)),
+        saveAsPreset: (choice) =>
+          savePreset((name) => engine.chosenPresetFile(name, choice.preset, choice.layouts)),
       },
     );
   };

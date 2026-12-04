@@ -321,6 +321,8 @@ pub struct PresetView {
     pub pack_name: String,
     /// The artwork of its pack, if it has one.
     pub illustration: Option<AssetRef>,
+    /// The ids of the layouts it shows.
+    pub layouts: Vec<String>,
 }
 
 /// Every preset of the loaded packs, in the order the packs were loaded.
@@ -355,4 +357,28 @@ pub struct RecentSessions {
 pub struct RememberResult {
     pub sessions: Vec<RecentSessionView>,
     pub forgotten: Vec<String>,
+}
+
+/// The layouts of one pack, on the composition screen.
+#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct PackLayoutsView {
+    pub pack_name: String,
+    pub layouts: Vec<LayoutChoiceView>,
+}
+
+/// A layout the player can tick.
+#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct LayoutChoiceView {
+    /// `pack/name`.
+    pub id: String,
+    pub name: String,
+}
+
+/// Every layout of the loaded packs, by pack.
+#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct LayoutChoicesResult {
+    pub packs: Vec<PackLayoutsView>,
 }

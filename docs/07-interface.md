@@ -57,7 +57,7 @@
 - [P] Rouvrir une session partagée rouvre son état local, puis propose de rejoindre sa room (la fenêtre *Join room*, pré-remplie) : on ne rejoint jamais une room sans le demander.
 - [P] Chaque preset est une carte, avec l'`illustration` de son pack en fond (05 §3) ; la grille de cartes s'adapte à la largeur de la fenêtre.
 - [P] Un clic sur un preset ouvre une **nouvelle** session (tous les items à leur départ), même si une session récente montre déjà ce preset.
-- [P] Tant que l'écran de composition (§3.2) n'existe pas, *New tracker* ouvre le premier preset du premier pack. *Join room* ouvre le même tracker et la fenêtre *Join room* ; la composition de la room remplace ensuite la sienne.
+- [P] *Join room* ouvre le premier preset du premier pack et la fenêtre *Join room* ; la composition de la room remplace ensuite la sienne.
 - [P] ⌂ dans la barre d'outils et `Ctrl+H` ramènent à l'accueil après avoir sauvegardé ; dans une room, on confirme d'abord, car on la quitte.
 - [P] Un lien de room (`?room=…`, §3.6) n'ouvre pas l'accueil mais directement le tracker et la fenêtre *Join room*.
 
@@ -84,6 +84,10 @@ Choisir les layouts d'une nouvelle session.
 ```
 
 - La disposition initiale vient du preset ; sinon les layouts sont placés côte à côte, et on l'ajuste ensuite dans le tracker (§3.4).
+- [P] À l'ouverture, le premier preset est choisi et ses layouts cochés. Choisir un preset coche exactement ses layouts ; *None* garde les cases telles quelles.
+- [P] Les layouts cochés gardent la place que le preset leur donne ; ceux qu'on décoche quittent la disposition, ceux qu'on coche en plus s'ajoutent côte à côte, dans l'ordre de l'écran. Un layout que le preset masque est affiché s'il est coché. Cette règle est dans le moteur (`tracker-application`, module `compose`).
+- [P] *Start* et *Save as preset* demandent au moins un layout coché. *Save as preset* écrit le fichier de preset de ces choix, comme depuis le tracker (§3.3). *← Back* revient à l'accueil.
+- [P] Les blocs *Settings* et *Shared items* (Should, B-C7, B-C9) attendent leurs tickets : l'écran ne montre pour l'instant que le preset et les layouts.
 
 ### 3.3 Tracker [P]
 

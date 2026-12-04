@@ -799,3 +799,65 @@ body {
   margin: 0;
   color: rgb(231 230 209 / 55%);
 }
+
+/* The composition screen (docs/07-interface.md §3.2) shares the home's look. */
+.compose-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.compose-preset {
+  min-width: 220px;
+  padding: 6px 8px;
+  border: 1px solid rgb(255 255 255 / 20%);
+  border-radius: 6px;
+  background: #1a2427;
+  color: inherit;
+  font: inherit;
+}
+
+.compose-packs {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: -18px;
+}
+
+.compose-pack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 0;
+  padding: 10px 14px 12px;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 8px;
+}
+
+.compose-pack-name {
+  padding: 0 6px;
+  color: rgb(231 230 209 / 70%);
+  font-size: 13px;
+}
+
+.compose-layout {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  cursor: pointer;
+}
+
+.compose-actions {
+  justify-content: flex-end;
+}
+
+.compose-start {
+  border-color: #e7bf40;
+  color: #e7bf40;
+}
+
+.home-action:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

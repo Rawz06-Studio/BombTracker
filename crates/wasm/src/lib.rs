@@ -13,12 +13,13 @@ mod save;
 
 use crate::dto::{
     DiagnosticSeverity, DiagnosticView, EdgeName, HintCatalogResult, HintCatalogView, InputEvent,
-    KeyInput, LoadResult, PackFilesInput, PresetView, PresetsResult, RecentSessionView,
-    RecentSessions, RefusalName, RememberResult, RoomResult, RoomStatusName, RoomView, SessionSave,
-    ShortcutName, ShortcutResult, ViewResult,
+    KeyInput, LayoutChoiceView, LayoutChoicesResult, LoadResult, PackFilesInput, PackLayoutsView,
+    PresetView, PresetsResult, RecentSessionView, RecentSessions, RefusalName, RememberResult,
+    RoomResult, RoomStatusName, RoomView, SessionSave, ShortcutName, ShortcutResult, ViewResult,
 };
 use crate::hints::HintParts;
 use crate::room::{Room, RoomStatus};
+use tracker_application::compose::compose;
 use tracker_application::library::{Library, ThemedLayout};
 use tracker_application::recent::{RecentSession, Remembered, forget, remember, session_title};
 use tracker_application::session::Session;
@@ -218,6 +219,12 @@ impl Engine {
                     name: preset.name.clone(),
                     pack_name: pack.name.clone(),
                     illustration: pack.illustration.as_ref().map(image_ref),
+                    layouts: preset
+                        .composition
+                        .layouts()
+                        .into_iter()
+                        .map(ToString::to_string)
+                        .collect(),
                 })
             })
             .collect();
@@ -227,16 +234,57 @@ impl Engine {
     /// Opens a new session showing the preset `id`, every item at its start.
     #[wasm_bindgen(js_name = startPreset)]
     pub fn start_preset(&mut self, id: &str) -> Result<(), JsError> {
-        let composition: Composition = self
-            .packs
-            .iter()
-            .flat_map(|pack| &pack.presets)
-            .find(|preset| preset.id.to_string() == id)
-            .map(|preset| preset.composition.clone())
-            .ok_or_else(|| JsError::new(&format!("no preset called {id}")))?;
+        let composition: Composition = self.preset_composition(id)?.clone();
         self.session = Some(self.fresh_session(composition)?);
         self.sync_room();
         Ok(())
+    }
+
+    /// Every layout of the loaded packs, for the composition screen.
+    #[wasm_bindgen(js_name = layoutChoices)]
+    pub fn layout_choices(&self) -> Result<Ts<LayoutChoicesResult>, JsError> {
+        let packs: Vec<PackLayoutsView> = self
+            .packs
+            .iter()
+            .map(|pack| PackLayoutsView {
+                pack_name: pack.name.clone(),
+                layouts: pack
+                    .layouts
+                    .iter()
+                    .map(|layout| LayoutChoiceView {
+                        id: layout.id.to_string(),
+                        name: layout.name.clone(),
+                    })
+                    .collect(),
+            })
+            .collect();
+        LayoutChoicesResult { packs }.into_ts().map_err(js_error)
+    }
+
+    /// Opens a new session showing the `layouts` ticked on the composition
+    /// screen, arranged like the preset `preset` when there is one.
+    #[wasm_bindgen(js_name = startComposition)]
+    pub fn start_composition(
+        &mut self,
+        preset: Option<String>,
+        layouts: Vec<String>,
+    ) -> Result<(), JsError> {
+        let composition: Composition = self.chosen_composition(preset, layouts)?;
+        self.session = Some(self.fresh_session(composition)?);
+        self.sync_room();
+        Ok(())
+    }
+
+    /// The preset file of what the composition screen shows.
+    #[wasm_bindgen(js_name = chosenPresetFile)]
+    pub fn chosen_preset_file(
+        &self,
+        name: &str,
+        preset: Option<String>,
+        layouts: Vec<String>,
+    ) -> Result<String, JsError> {
+        let composition: Composition = self.chosen_composition(preset, layouts)?;
+        Ok(preset_file::preset_yaml(name, &composition))
     }
 
     /// Opens a new session with the first preset of the first pack.
@@ -360,6 +408,32 @@ impl Engine {
     fn fresh_session(&self, composition: Composition) -> Result<Session, JsError> {
         let library: Library = library_of(&self.packs).map_err(js_error)?;
         Session::open(library, composition).map_err(js_error)
+    }
+
+    /// The composition of the composition screen's choices.
+    fn chosen_composition(
+        &self,
+        preset: Option<String>,
+        layouts: Vec<String>,
+    ) -> Result<Composition, JsError> {
+        let start: Option<&Composition> = match preset {
+            Some(id) => Some(self.preset_composition(&id)?),
+            None => None,
+        };
+        let chosen: Vec<LayoutId> = layouts
+            .iter()
+            .map(|layout| LayoutId::parse(layout).map_err(js_error))
+            .collect::<Result<Vec<LayoutId>, JsError>>()?;
+        Ok(compose(start, &chosen))
+    }
+
+    fn preset_composition(&self, id: &str) -> Result<&Composition, JsError> {
+        self.packs
+            .iter()
+            .flat_map(|pack| &pack.presets)
+            .find(|preset| preset.id.to_string() == id)
+            .map(|preset| &preset.composition)
+            .ok_or_else(|| JsError::new(&format!("no preset called {id}")))
     }
 
     /// What the first pack shows when it opens.
