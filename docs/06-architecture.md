@@ -291,8 +291,11 @@ Règle : **YAML pour ce qu'un humain écrit, JSON pour ce que la machine écrit.
 | `MAX_ROOMS` | `1000` [P] | Limite anti-abus |
 | `WEB_DIR` | aucun [P] | Dossier de la version web à servir à côté de `/ws` ; absent, le serveur ne sert que les rooms |
 
-- [P] Le `Dockerfile` à la racine construit le serveur, le moteur WebAssembly et la version web ; l'image sert la version web (`WEB_DIR=/srv/web`) et les rooms (`/ws`) sur le port 3000, sans droits (utilisateur `nobody`). La CI construit l'image à chaque push, **sans la publier**.
-- [?] Publication de l'image : Dokploy la construit lui-même depuis le dépôt, ou la CI la pousse sur un registre (GHCR) ? À décider par RawZ06, avec le nom de domaine.
+- [P] Le `Dockerfile` à la racine construit le serveur, le moteur WebAssembly et la version web ; l'image sert la version web (`WEB_DIR=/srv/web`) et les rooms (`/ws`) sur le port 3000, sans droits (utilisateur `nobody`). Le serveur s'arrête tout de suite au `SIGTERM` de `docker stop` : les rooms ne vivent qu'en mémoire, il n'y a rien à enregistrer.
+- [A] ~~Publication de l'image~~ : la CI la pousse sur le registre de GitHub (GHCR).
+- [P] La CI construit l'image à chaque push, sans la publier, pour garder le `Dockerfile` en état. Chaque release (03 §8) la publie : `ghcr.io/rawz06-studio/rawztracker:<version>` et `:latest`, pour `linux/amd64` seulement (un serveur Dokploy courant ; ARM se fera à la demande). Le cache de build de GitHub Actions sert aux deux.
+- [P] Le paquet GHCR hérite de la visibilité du dépôt grâce à l'étiquette `org.opencontainers.image.source` ; s'il est créé privé, RawZ06 le rend public (ou donne un jeton de lecture à Dokploy).
+- [P] Déploiement : si le secret `DOKPLOY_DEPLOY_URL` (webhook de déploiement de l'application Dokploy) existe, la release l'appelle après la publication et Dokploy tire la nouvelle image ; sans lui, on déploie à la main depuis Dokploy. Côté Dokploy : application de type image Docker `ghcr.io/rawz06-studio/rawztracker:latest`, port 3000, domaine et HTTPS par Traefik ([?] nom de domaine).
 
 ### Formats distribués [A]
 

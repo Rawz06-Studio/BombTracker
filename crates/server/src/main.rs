@@ -37,11 +37,52 @@ async fn main() -> ExitCode {
     };
     println!("RawZTracker server on {}", config.bind);
     let app = tracker_server::app(hub, config.web_dir.as_deref());
-    match tracker_server::serve(listener, app).await {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            eprintln!("error: {error}");
-            ExitCode::FAILURE
+    tokio::select! {
+        served = tracker_server::serve(listener, app) => match served {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("error: {error}");
+                ExitCode::FAILURE
+            }
+        },
+        () = stop_requested() => {
+            // Rooms live in memory only: there is nothing to save.
+            println!("RawZTracker server stopped");
+            ExitCode::SUCCESS
         }
     }
+}
+
+/// Waits for Ctrl+C, or for the SIGTERM that `docker stop` sends: without it,
+/// Docker waits ten seconds, then kills the server.
+async fn stop_requested() {
+    let interrupted = async {
+        if let Err(error) = tokio::signal::ctrl_c().await {
+            eprintln!("warning: cannot watch Ctrl+C: {error}");
+            std::future::pending::<()>().await;
+        }
+    };
+    tokio::select! {
+        () = interrupted => {}
+        () = terminated() => {}
+    }
+}
+
+#[cfg(unix)]
+async fn terminated() {
+    match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+        Ok(mut signal) => {
+            signal.recv().await;
+        }
+        Err(error) => {
+            eprintln!("warning: cannot watch SIGTERM: {error}");
+            std::future::pending::<()>().await;
+        }
+    }
+}
+
+/// Other systems have no SIGTERM: only Ctrl+C stops the server.
+#[cfg(not(unix))]
+async fn terminated() {
+    std::future::pending::<()>().await;
 }

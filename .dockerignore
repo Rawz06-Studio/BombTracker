@@ -5,3 +5,7 @@ node_modules
 dist
 web/src/engine
 crates/desktop/gen
+# Local only: the old trackers kept for reference, and editor settings.
+tmp
+.claude
+.DS_Store

@@ -33,6 +33,18 @@ Download the app for Windows, macOS or Linux from the
 The [installation guide](INSTALL.md) explains the warning your system shows the
 first time, since the app is not signed.
 
+## Self-hosting
+
+Each release publishes a Docker image with the room server and the web app:
+
+```bash
+docker run -p 3000:3000 ghcr.io/rawz06-studio/rawztracker:latest
+```
+
+The web app is then on http://localhost:3000. Put it behind a reverse proxy for
+HTTPS. The settings are environment variables (`BIND`, `ROOM_IDLE_TIMEOUT`,
+`MAX_ROOMS`), listed in [docs/06-architecture.md](docs/06-architecture.md) §9.
+
 ## Development
 
 Prerequisites:

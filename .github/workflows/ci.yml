@@ -74,6 +74,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      # Built only, to keep the Dockerfile working: publishing the image is
-      # part of the deployment, decided by RawZ06 (docs/06-architecture.md §9).
-      - run: docker build --tag rawztracker-server .
+      - uses: docker/setup-buildx-action@v4
+      # Built only, to keep the Dockerfile working; the release publishes it
+      # (docs/06-architecture.md §9). The cache it leaves speeds up the release.
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
