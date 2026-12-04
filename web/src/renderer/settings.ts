@@ -12,6 +12,9 @@ export interface SettingsContent {
   packsFolder: string | null;
   /** Whether the window stays on top; null where the app has no window. */
   alwaysOnTop: boolean | null;
+  /** Whether updates are looked for at start; null where the host has none. */
+  checkUpdates: boolean | null;
+  version: string;
 }
 
 export interface SettingsActions {
@@ -26,6 +29,9 @@ export interface SettingsActions {
   openPacksFolder(): void;
   reloadPacks(): void;
   setAlwaysOnTop(onTop: boolean): void;
+  setCheckUpdates(check: boolean): void;
+  /** Looks for a newer version; returns what to tell the player. */
+  checkForUpdates(): Promise<string>;
 }
 
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.userAgent);
@@ -119,6 +125,42 @@ function packsSection(content: SettingsContent, actions: SettingsActions): HTMLE
     section.append(field("Packs folder", path));
   }
   section.append(buttons);
+  return section;
+}
+
+function updatesSection(
+  check: boolean,
+  content: SettingsContent,
+  actions: SettingsActions,
+): HTMLElement {
+  const atStart = create("input", "");
+  atStart.type = "checkbox";
+  atStart.checked = check;
+  atStart.addEventListener("change", () => actions.setCheckUpdates(atStart.checked));
+  const result = create("p", "settings-help", `You have RawZTracker ${content.version}.`);
+  const now = create("button", "home-action", "Check for updates");
+  now.type = "button";
+  now.addEventListener("click", () => {
+    now.disabled = true;
+    result.textContent = "Checking…";
+    actions
+      .checkForUpdates()
+      .then((text) => {
+        result.textContent = text;
+      })
+      .finally(() => {
+        now.disabled = false;
+      });
+  });
+  const buttons = create("div", "home-actions");
+  buttons.append(now);
+  const section = create("section", "home-section");
+  section.append(
+    create("h2", "home-heading", "Updates"),
+    field("Check at startup", atStart),
+    buttons,
+    result,
+  );
   return section;
 }
 
@@ -240,5 +282,8 @@ export function renderSettings(
     onlineSection(content, actions),
     shortcutsSection(actions),
   );
+  if (content.checkUpdates !== null) {
+    body.append(updatesSection(content.checkUpdates, content, actions));
+  }
   element.replaceChildren(header, body);
 }

@@ -5,6 +5,8 @@ import type { AssetRef, PresetView, RecentSessionView } from "../engine/tracker_
 
 export interface HomeContent {
   version: string;
+  /** A newer version the player can install, if one was found. */
+  update: string | null;
   recent: RecentSessionView[];
   presets: PresetView[];
 }
@@ -16,6 +18,7 @@ export interface HomeActions {
   newTracker(): void;
   joinRoom(): void;
   openSettings(): void;
+  showUpdate(): void;
   openPacks(): void;
   assetUrl(asset: AssetRef): string;
 }
@@ -117,6 +120,13 @@ export function renderHome(element: HTMLElement, content: HomeContent, actions: 
   settings.addEventListener("click", actions.openSettings);
   const corner = create("div", "home-corner");
   corner.append(settings, create("span", "home-version", content.version));
+  if (content.update !== null) {
+    const update = create("button", "home-update", `⟳ ${content.update}`);
+    update.type = "button";
+    update.title = "A new version is available";
+    update.addEventListener("click", actions.showUpdate);
+    corner.append(update);
+  }
   header.append(create("h1", "home-title", "RawZTracker"), corner);
 
   const sections: HTMLElement[] = [];

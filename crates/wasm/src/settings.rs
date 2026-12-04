@@ -28,6 +28,7 @@ pub fn save(settings: &Settings) -> SettingsSave {
             .collect(),
         always_on_top: settings.always_on_top,
         window: settings.window.map(window_view),
+        check_updates: settings.check_updates,
     }
 }
 
@@ -65,6 +66,7 @@ pub fn settings(saved: SettingsSave) -> Settings {
     );
     settings.always_on_top = saved.always_on_top;
     settings.window = saved.window.map(window_place);
+    settings.check_updates = saved.check_updates;
     settings
 }
 
@@ -143,6 +145,7 @@ mod tests {
         };
         original.bindings.bind(Shortcut::Home, &home).unwrap();
         original.always_on_top = true;
+        original.check_updates = false;
         original.window = Some(WindowPlace {
             x: -20,
             y: 40,

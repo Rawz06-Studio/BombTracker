@@ -15,7 +15,7 @@ import initEngine, {
   type SettingsSave,
   type ShortcutName,
 } from "./engine/tracker_wasm.js";
-import type { Host } from "./host/host.js";
+import type { Host, UpdateInfo } from "./host/host.js";
 import { isDesktop, tauriHost } from "./host/tauri.js";
 import { webHost } from "./host/web.js";
 import { listenToArranging } from "./renderer/arrange.js";
@@ -34,6 +34,7 @@ import {
 } from "./renderer/room-dialog.js";
 import { renderSettings } from "./renderer/settings.js";
 import { createToolbar } from "./renderer/toolbar.js";
+import { openUpdateDialog } from "./renderer/update-dialog.js";
 import { connectRoom, type RoomConnection, roomLink, roomServerUrl } from "./room.js";
 
 /** The pack loaded first: its first preset is what "New tracker" opens. */
@@ -342,6 +343,7 @@ async function start(): Promise<void> {
   });
 
   const onHome = (): boolean => !home.hidden;
+  let availableUpdate: UpdateInfo | null = null;
   // Draws the screen shown in place of the tracker again, after a pack reload.
   let refreshScreen = (): void => {};
 
@@ -364,6 +366,7 @@ async function start(): Promise<void> {
       home,
       {
         version: engineVersion(),
+        update: availableUpdate?.version ?? null,
         recent: recent.sessions,
         presets: engine.presets().presets,
       },
@@ -383,6 +386,11 @@ async function start(): Promise<void> {
         joinRoom: () => {
           startSession(() => engine.startDefault());
           openJoinDialog("");
+        },
+        showUpdate: () => {
+          if (availableUpdate !== null) {
+            offerUpdate(availableUpdate);
+          }
         },
         openSettings: () => {
           showSettings().catch((error: unknown) => console.error(error));
@@ -429,6 +437,8 @@ async function start(): Promise<void> {
         officialServer: roomServerUrl(null),
         packsFolder: await host.packsFolder(),
         alwaysOnTop: host.window === null ? null : (saved.alwaysOnTop ?? false),
+        checkUpdates: host.updates === null ? null : (saved.checkUpdates ?? true),
+        version: engineVersion(),
       },
       {
         back: () => showHome(),
@@ -459,6 +469,25 @@ async function start(): Promise<void> {
         reloadPacks: () => {
           loadAll().catch((error: unknown) => console.error(error));
         },
+        setCheckUpdates: (check) => {
+          engine.setCheckUpdates(check);
+          saveSettings();
+        },
+        checkForUpdates: async () => {
+          if (host.updates === null) {
+            return "This version updates itself.";
+          }
+          try {
+            const update = await host.updates.check();
+            if (update === null) {
+              return `You have the latest version (${engineVersion()}).`;
+            }
+            offerUpdate(update);
+            return `RawZTracker ${update.version} is available.`;
+          } catch (error: unknown) {
+            return `Cannot check for updates: ${String(error)}`;
+          }
+        },
         setAlwaysOnTop: (onTop) => {
           engine.setAlwaysOnTop(onTop);
           saveSettings();
@@ -482,6 +511,20 @@ async function start(): Promise<void> {
           savePreset((name) => engine.chosenPresetFile(name, choice.preset, choice.layouts)),
       },
     );
+  };
+
+  /** Shows the update window, and marks the version on the home screen. */
+  const offerUpdate = (update: UpdateInfo): void => {
+    availableUpdate = update;
+    if (onHome()) {
+      refreshScreen();
+    }
+    openUpdateDialog(update, {
+      install: async () => {
+        await saveNow();
+        await host.updates?.install();
+      },
+    });
   };
 
   /** Opens a new session; it is saved as soon as something changes. */
@@ -576,6 +619,18 @@ async function start(): Promise<void> {
     openJoinDialog(linkedRoom);
   } else {
     showHome();
+  }
+  // The desktop app looks for a newer version when it starts (docs/06-architecture.md §9);
+  // a failure, such as being offline, is only logged.
+  if (host.updates !== null && (engine.settingsSave().checkUpdates ?? true)) {
+    host.updates
+      .check()
+      .then((update) => {
+        if (update !== null) {
+          offerUpdate(update);
+        }
+      })
+      .catch((error: unknown) => console.warn("Cannot check for updates", error));
   }
 
   const pending = new Map<string, number>();

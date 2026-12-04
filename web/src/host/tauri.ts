@@ -10,7 +10,7 @@ import type {
   SettingsSave,
   WindowPlaceView,
 } from "../engine/tracker_wasm.js";
-import type { Host, PackListing, WindowControl } from "./host.js";
+import type { Host, PackListing, UpdateControl, UpdateInfo, WindowControl } from "./host.js";
 
 /** A pack folder on the disk, as the `list_packs` command returns it. */
 interface DiskPack extends PackListing {
@@ -37,8 +37,19 @@ const tauriWindow: WindowControl = {
   },
 };
 
+const tauriUpdates: UpdateControl = {
+  check(): Promise<UpdateInfo | null> {
+    return invoke<UpdateInfo | null>("check_update");
+  },
+
+  install(): Promise<void> {
+    return invoke("install_update");
+  },
+};
+
 export const tauriHost: Host = {
   window: tauriWindow,
+  updates: tauriUpdates,
 
   async listPacks(): Promise<PackListing[]> {
     return invoke<DiskPack[]>("list_packs");

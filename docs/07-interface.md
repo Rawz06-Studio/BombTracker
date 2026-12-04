@@ -214,7 +214,7 @@ Menu de la room : liste des participants, copier le **lien de la room** (sans le
 | Updates | Vérifier au démarrage, *Check for updates*. |
 
 - [P] L'écran s'ouvre par ⚙ sur l'accueil et revient à l'accueil par *← Back*. Chaque changement est gardé aussitôt, sans bouton *Save*.
-- [P] Chaque section arrive avec le ticket qui la rend utile : *General* (langue, English seulement) ; *Online* et *Shortcuts* dès le ticket 6.3 ; *Packs* avec l'écran des packs (6.4) ; *Always on top* avec la fenêtre desktop (6.5), *Updates* avec la mise à jour (6.7). *Sound* (Should) attend qu'il y ait des sons.
+- [P] Chaque section arrive avec le ticket qui la rend utile : *General* (langue, English seulement) ; *Online* et *Shortcuts* dès le ticket 6.3 ; *Packs* avec l'écran des packs (6.4) ; *Always on top* avec la fenêtre desktop (6.5) ; *Updates* avec la mise à jour (6.7). *Sound* (Should) attend qu'il y ait des sons.
 - [P] *Room server* : vide = le serveur officiel (affiché en grisé) ; sinon une adresse `ws://` ou `wss://`. Une adresse refusée n'est pas gardée, et l'écran dit pourquoi. Le nom affiché dans les rooms fait au plus 32 caractères ; la fenêtre *Join room* le reprend et le garde.
 - [P] *Shortcuts* : *Change* attend la touche suivante, qui remplace toutes les touches du raccourci. Une touche déjà prise par un autre raccourci est refusée avec son nom ; une touche de modification seule (Shift, Ctrl…) est ignorée. Un clic sur *Change* pendant l'attente annule. *Reset all shortcuts* (avec confirmation) remet les touches du §4. Ces règles sont dans le moteur (`tracker-application`, modules `shortcuts` et `settings`).
 
@@ -258,6 +258,11 @@ Le panneau disparaît dès que le pack redevient valide. Les avertissements sont
 │        [ Later ]  [ Install & restart ]│
 └────────────────────────────────────────┘
 ```
+
+- [P] Au démarrage, si *Check at startup* est coché (par défaut), le desktop cherche une version plus récente ; s'il en trouve une, la fenêtre s'ouvre, et la version s'affiche sur l'accueil à côté de la version actuelle (⟳ 0.5.42) pour la rouvrir après *Later*. Hors ligne, rien ne s'affiche.
+- [P] Les notes reprennent les sections de la release (*Features*, *Fixes*…) et leurs lignes ; le reste (titre, liens) est laissé de côté.
+- [P] *Install & restart* sauvegarde la session, télécharge, installe et relance l'application. En cas d'échec, la fenêtre affiche la raison et propose *Try again*.
+- [P] Réglages, section *Updates* (desktop seulement) : *Check at startup*, *Check for updates* et le résultat (« You have the latest version », la fenêtre de mise à jour, ou l'erreur). La version web est toujours à jour et n'a pas cette section.
 
 ---
 

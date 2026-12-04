@@ -26,7 +26,25 @@ export interface WindowControl {
   onChange(changed: () => void): void;
 }
 
+/** A newer version of the app (docs/07-interface.md §3.11). */
+export interface UpdateInfo {
+  version: string;
+  currentVersion: string;
+  /** The release notes, in Markdown. */
+  notes: string | null;
+}
+
+/** Updates of the app itself, on the desktop. */
+export interface UpdateControl {
+  /** The newer version, or null when the app is up to date. */
+  check(): Promise<UpdateInfo | null>;
+  /** Downloads and installs the newer version, then restarts the app. */
+  install(): Promise<void>;
+}
+
 export interface Host {
+  /** The app's updates, where the host installs them itself. */
+  updates: UpdateControl | null;
   /** The window, where the host has one of its own. */
   window: WindowControl | null;
   /** The packs the player can open. */

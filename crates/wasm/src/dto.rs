@@ -411,6 +411,14 @@ pub struct SettingsSave {
     /// Where the desktop window was last.
     #[serde(default)]
     pub window: Option<WindowPlaceView>,
+    /// Whether the desktop app looks for updates when it starts; on by default.
+    #[serde(default = "checks_updates")]
+    pub check_updates: bool,
+}
+
+/// Settings saved before this setting existed look for updates.
+fn checks_updates() -> bool {
+    true
 }
 
 /// One key of a shortcut.

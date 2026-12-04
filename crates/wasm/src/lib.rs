@@ -392,6 +392,12 @@ impl Engine {
         self.settings.always_on_top = on_top;
     }
 
+    /// Whether the desktop app looks for updates when it starts.
+    #[wasm_bindgen(js_name = setCheckUpdates)]
+    pub fn set_check_updates(&mut self, check: bool) {
+        self.settings.check_updates = check;
+    }
+
     /// Where the desktop window is now, to open it there next time.
     #[wasm_bindgen(js_name = setWindowPlace)]
     pub fn set_window_place(&mut self, place: Ts<WindowPlaceView>) -> Result<(), JsError> {

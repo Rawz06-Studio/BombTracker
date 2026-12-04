@@ -1040,3 +1040,50 @@ body {
   font-size: 12px;
   user-select: text;
 }
+
+/* The update window (docs/07-interface.md §3.11). */
+.update-dialog {
+  width: min(420px, 90vw);
+}
+
+.update-versions {
+  margin: 0 0 8px;
+}
+
+.update-notes {
+  overflow-y: auto;
+  max-height: 40vh;
+}
+
+.update-heading {
+  margin: 8px 0 4px;
+  font-size: 13px;
+}
+
+.update-list {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.update-buttons {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+.room-dialog .update-install {
+  border-color: #e7bf40;
+  color: #e7bf40;
+}
+
+.home-update {
+  padding: 2px 8px;
+  border: 1px solid #e7bf40;
+  border-radius: 6px;
+  background: rgb(231 191 64 / 12%);
+  color: #e7bf40;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}

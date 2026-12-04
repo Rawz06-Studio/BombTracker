@@ -358,6 +358,11 @@ Un **guide d'installation** en anglais, avec captures d'écran, explique ces ét
 - Source : un manifeste `latest.json` publié avec chaque release GitHub (plugin updater de Tauri).
 - Le manifeste et les paquets sont **signés avec une clé de mise à jour** gratuite et anonyme, indépendante des certificats ci-dessus : personne ne peut diffuser une fausse mise à jour.
 - [A] macOS : une mise à jour installée par l'application elle-même **ne redemande pas** l'autorisation de Gatekeeper. Seul un nouveau téléchargement manuel depuis le navigateur la redemande.
+- [P] Mise en œuvre : plugin officiel `tauri-plugin-updater`, appelé par des commandes Rust de `tracker-desktop` (module `update`), sans permission côté JavaScript. Le manifeste est `https://github.com/Rawz06-Studio/RawZTracker/releases/latest/download/latest.json`.
+- [P] Clé de mise à jour : générée par RawZ06 (`pnpm tauri signer generate`). La clé publique est dans `tauri.conf.json` ; la clé privée et son mot de passe sont les secrets GitHub `TAURI_SIGNING_PRIVATE_KEY` et `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, sauvegardés hors du dépôt par RawZ06. **Perdre la clé privée coupe les mises à jour automatiques** de toutes les installations existantes.
+- [P] La release signe les paquets (`.app.tar.gz` pour macOS, l'installeur NSIS pour Windows, l'AppImage pour Linux), puis le job *Update manifest* écrit `latest.json` (version, notes de la release, signature et adresse du paquet de chaque plateforme) et le joint à la release. Un `.app.tar.gz` universel sert aux deux architectures de Mac.
+- [P] Windows : l'installeur de la mise à jour tourne en mode `passive` (barre de progression, aucune question).
+- [P] Tant que le dépôt est **privé**, les fichiers des releases ne sont pas téléchargeables sans compte : la vérification échoue, sans gêner l'application (l'échec au démarrage est seulement journalisé). Les mises à jour automatiques marchent dès que le dépôt est public.
 - [?] Windows : à vérifier à l'implémentation. SmartScreen ne contrôle normalement que les fichiers marqués comme venant d'Internet par le navigateur ; un fichier téléchargé par l'updater ne devrait pas l'être.
 
 ---

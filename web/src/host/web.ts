@@ -41,6 +41,8 @@ async function servedPacks(): Promise<ServedPack[]> {
 export const webHost: Host = {
   // The browser's window belongs to the player.
   window: null,
+  // The server always serves the latest version.
+  updates: null,
 
   async listPacks(): Promise<PackListing[]> {
     // The packs of the web version are the ones its server offers.

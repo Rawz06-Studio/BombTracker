@@ -10,10 +10,12 @@
 mod packs;
 mod protocol;
 mod storage;
+mod update;
 mod window;
 
 use crate::packs::{PackEntry, PackFilesOutput, PackFolders};
 use crate::storage::Storage;
+use crate::update::UpdateInfo;
 use crate::window::WindowPlace;
 use notify::{Event, RecursiveMode, Watcher};
 use std::fs;
@@ -25,6 +27,16 @@ const PACKS_CHANGED: &str = "packs-changed";
 
 /// The event sent to the web app when the window moves or is resized.
 const WINDOW_CHANGED: &str = "window-changed";
+
+#[tauri::command]
+async fn check_update(app: AppHandle) -> Result<Option<UpdateInfo>, String> {
+    update::check(&app).await
+}
+
+#[tauri::command]
+async fn install_update(app: AppHandle) -> Result<(), String> {
+    update::install(&app).await
+}
 
 #[tauri::command]
 fn window_place(window: Window) -> Result<WindowPlace, String> {
@@ -134,7 +146,10 @@ fn main() -> Result<(), tauri::Error> {
                 let _ignored = window.emit(WINDOW_CHANGED, ());
             }
         })
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
+            check_update,
+            install_update,
             window_place,
             move_window,
             set_always_on_top,

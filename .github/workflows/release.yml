@@ -84,3 +84,18 @@ jobs:
       ref: ${{ needs.version.outputs.tag }}
       version: ${{ needs.version.outputs.version }}
       release: ${{ needs.version.outputs.tag }}
+    secrets: inherit
+
+  updater:
+    name: Update manifest
+    needs: [version, desktop]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.version.outputs.tag }}
+      # latest.json tells the installed apps about this version (docs/06-architecture.md §9).
+      - name: Publish latest.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/update-manifest.sh "${{ needs.version.outputs.tag }}"

@@ -76,6 +76,8 @@ pub struct Settings {
     pub always_on_top: bool,
     /// Where the desktop window was last, to open it there again.
     pub window: Option<WindowPlace>,
+    /// Whether the desktop app looks for a newer version when it starts.
+    pub check_updates: bool,
 }
 
 impl Settings {
@@ -87,6 +89,7 @@ impl Settings {
             bindings: Bindings::standard(),
             always_on_top: false,
             window: None,
+            check_updates: true,
         }
     }
 

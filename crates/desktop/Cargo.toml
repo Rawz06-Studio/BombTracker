@@ -18,8 +18,12 @@ path = "src/main.rs"
 notify = "9.0.0"
 # Data sent to the web app through Tauri commands.
 serde = { version = "1.0.229", features = ["derive"] }
+# Needed by `tauri::generate_context!` to embed the plugins configuration.
+serde_json = "1.0.154"
 # Desktop shell around the web app (docs/02 §3, docs/06 §10).
 tauri = { version = "2", features = [] }
+# Updates the app from the signed manifest of the latest release (docs/06 §9).
+tauri-plugin-updater = "2"
 tracker-pack = { path = "../pack" }
 
 [build-dependencies]
