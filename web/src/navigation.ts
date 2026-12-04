@@ -1,6 +1,7 @@
 // The browser history of the screens (docs/07-interface.md §2): each screen
-// shown is an entry, at the same address, so the Back and Forward buttons of
-// the browser, and of the mouse, move between them.
+// shown is an entry with its own address (/settings, /packs…), so the Back and
+// Forward buttons of the browser, and of the mouse, move between them, and a
+// reload opens the same screen again.
 
 /** The screens of the app. */
 export type Screen = "home" | "new" | "settings" | "packs" | "tracker";
@@ -32,14 +33,24 @@ function entryOf(state: unknown): Entry | null {
   return { screen: screen as Screen, index };
 }
 
-/**
- * The address every entry keeps: the page, with its `?room=` if any. The
- * screen lives in the entry's state only: a reload always opens the home
- * screen (docs/07-interface.md §3.1), so an address per screen would serve
- * nothing. A `#` from an older version is dropped.
- */
-function pageUrl(): string {
-  return `${window.location.pathname}${window.location.search}`;
+/** The path of each screen; the server answers them all with the app (crates/server). */
+const PATHS: Record<Screen, string> = {
+  home: "/",
+  new: "/new",
+  settings: "/settings",
+  packs: "/packs",
+  tracker: "/tracker",
+};
+
+/** The address of a screen, keeping the `?room=` of a room link. */
+function urlOf(screen: Screen): string {
+  return `${PATHS[screen]}${window.location.search}`;
+}
+
+/** The screen of the address the page was opened at; home if it is none. */
+export function screenAtAddress(): Screen {
+  const path: string = window.location.pathname.replace(/\/+$/, "") || "/";
+  return SCREENS.find((screen) => PATHS[screen] === path) ?? "home";
 }
 
 export class Navigation {
@@ -53,11 +64,11 @@ export class Navigation {
     });
   }
 
-  /** The first screen, replacing whatever address the page was opened with. */
+  /** The first screen, replacing the address the page was opened at. */
   async start(screen: Screen): Promise<void> {
     const shown = (await this.show(screen)) ?? "home";
     this.current = { screen: shown, index: 0 };
-    window.history.replaceState(this.current, "", pageUrl());
+    window.history.replaceState(this.current, "", urlOf(shown));
   }
 
   /** Shows a new screen, as a new history entry. */
@@ -70,7 +81,7 @@ export class Navigation {
       return;
     }
     this.current = { screen: shown, index: this.current.index + 1 };
-    window.history.pushState(this.current, "", pageUrl());
+    window.history.pushState(this.current, "", urlOf(shown));
   }
 
   /** The Back button of a screen: the previous entry, or home on the first one. */
@@ -86,7 +97,7 @@ export class Navigation {
   private stay(wanted: Entry): void {
     const steps: number = this.current.index - wanted.index;
     if (steps === 0) {
-      window.history.replaceState(this.current, "", pageUrl());
+      window.history.replaceState(this.current, "", urlOf(this.current.screen));
       return;
     }
     this.restoring = true;
@@ -108,7 +119,7 @@ export class Navigation {
         }
         this.current = { screen: shown, index: wanted.index };
         if (shown !== wanted.screen || target === null) {
-          window.history.replaceState(this.current, "", pageUrl());
+          window.history.replaceState(this.current, "", urlOf(shown));
         }
       })
       .catch((error: unknown) => console.error(error));

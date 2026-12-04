@@ -18,18 +18,33 @@ use std::net::{IpAddr, SocketAddr};
 use std::path::Path;
 use std::sync::Arc;
 use tokio::net::TcpListener;
-use tower_http::services::ServeDir;
+use tower_http::services::{ServeDir, ServeFile};
 
 /// The largest message accepted, in bytes: a whole room state fits easily.
 const MAX_MESSAGE_SIZE: usize = 256 * 1024;
+
+/// The addresses of the screens of the web app, other than `/`
+/// (docs/07-interface.md §2). A reload there gets the app, which opens the
+/// screen; any other missing file stays a 404.
+const SCREEN_PATHS: [&str; 4] = ["/new", "/settings", "/packs", "/tracker"];
 
 /// The routes: `/ws` for rooms, and the web app if `web_dir` is given.
 pub fn app(hub: Arc<Hub>, web_dir: Option<&Path>) -> Router {
     let router: Router = Router::new().route("/ws", get(upgrade)).with_state(hub);
     match web_dir {
-        Some(folder) => router.fallback_service(ServeDir::new(folder)),
+        Some(folder) => with_web_app(router, folder),
         None => router,
     }
+}
+
+/// The files of the web app, and the app itself at each screen address.
+fn with_web_app(router: Router, folder: &Path) -> Router {
+    let page: ServeFile = ServeFile::new(folder.join("index.html"));
+    let mut routed: Router = router;
+    for path in SCREEN_PATHS {
+        routed = routed.route_service(path, page.clone());
+    }
+    routed.fallback_service(ServeDir::new(folder))
 }
 
 /// Serves `app` on `listener` until it fails.

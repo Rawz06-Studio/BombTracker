@@ -29,11 +29,11 @@
 
 ### Retour en arrière [P]
 
-Chaque écran (accueil, composition, réglages, packs, tracker) est une entrée de l'historique du navigateur. [A] L'adresse ne change pas d'un écran à l'autre (pas de `#/settings`) : l'écran est gardé dans l'entrée, puisqu'un rechargement ramène de toute façon à l'accueil. Les boutons Précédent et Suivant du navigateur, ou de la souris, passent d'un écran à l'autre, comme le bouton *← Back* des écrans.
+Chaque écran est une entrée de l'historique du navigateur, avec sa propre adresse [A] : `/` (accueil), `/new` (composition), `/settings`, `/packs` et `/tracker`, sans `#`. Le serveur répond à ces adresses avec l'application ; un autre fichier absent reste une erreur 404. Les boutons Précédent et Suivant du navigateur, ou de la souris, passent d'un écran à l'autre, comme le bouton *← Back* des écrans.
 
 - Quitter le tracker ainsi termine la session comme le bouton *Home* : elle est enregistrée dans les sessions récentes, et dans une room il faut confirmer. Si le joueur reste, l'adresse revient sur le tracker.
 - Suivant ne rouvre pas une session terminée : il mène à l'accueil, d'où la session récente la rouvre.
-- Recharger la page ramène toujours à l'accueil (§3.1), quelle que soit l'adresse.
+- [A] Recharger la page rouvre l'écran de son adresse. `/tracker` mène à l'accueil : une session ne se rouvre que depuis les sessions récentes. Une adresse inconnue mène à l'accueil.
 
 ---
 
@@ -56,7 +56,7 @@ Chaque écran (accueil, composition, réglages, packs, tracker) est une entrée 
 └──────────────────────────────────────────────────────────────┘
 ```
 
-- [A] L'application **s'ouvre toujours sur l'accueil**.
+- [A] L'application **s'ouvre sur l'accueil**. Dans le navigateur, une adresse d'écran (`/settings`…) rouvre cet écran (§2) ; `/tracker` ouvre l'accueil.
 - **Sessions récentes** : une session = une composition + son état. Un clic la rouvre telle quelle.
 - **Presets** : ceux des packs installés et ceux enregistrés par l'utilisateur.
 - **New tracker** ouvre l'écran de composition (§3.2).

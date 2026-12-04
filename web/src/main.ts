@@ -18,7 +18,7 @@ import initEngine, {
 import type { Host, UpdateInfo } from "./host/host.js";
 import { isDesktop, tauriHost } from "./host/tauri.js";
 import { webHost } from "./host/web.js";
-import { Navigation, type Screen } from "./navigation.js";
+import { Navigation, type Screen, screenAtAddress } from "./navigation.js";
 import { listenToArranging } from "./renderer/arrange.js";
 import { renderComposition } from "./renderer/composition.js";
 import { showDiagnostics } from "./renderer/diagnostics.js";
@@ -653,15 +653,16 @@ async function start(): Promise<void> {
     showDiagnostics(panel, [], false, "No pack found.");
     return;
   }
-  // The app always opens on the home screen (docs/07-interface.md §3.1); a
-  // room link opens a tracker and the dialog with the room's name (§3.6).
+  // The app opens on the screen of its address, home by default
+  // (docs/07-interface.md §2, §3.1); a room link opens a tracker and the
+  // dialog with the room's name (§3.6).
   const linkedRoom = new URLSearchParams(window.location.search).get("room");
   if (linkedRoom) {
     await navigation.start("home");
     startSession(() => engine.startDefault());
     openJoinDialog(linkedRoom);
   } else {
-    await navigation.start("home");
+    await navigation.start(screenAtAddress());
   }
   // The desktop app looks for a newer version when it starts (docs/06-architecture.md §9);
   // a failure, such as being offline, is only logged.
