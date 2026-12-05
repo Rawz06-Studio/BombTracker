@@ -154,7 +154,6 @@ L'écran principal. Par défaut, **il n'affiche que les layouts**.
 Activé par *Arrange* ou `Ctrl+E`. Le tracker reste visible, avec en surimpression :
 
 - un cadre et le nom de chaque layout ;
-- des **séparateurs** déplaçables entre les zones ;
 - une **poignée** pour glisser un layout vers une autre zone : en le lâchant sur le bord gauche, droit, haut ou bas d'une zone, on la coupe en deux (comme le docking d'un éditeur de code) ;
 - un bouton pour masquer chaque layout.
 
@@ -315,7 +314,7 @@ Sur macOS, `Cmd` remplace `Ctrl`. Toutes ces touches se changent dans les régla
 - Position et zoom **mémorisés par session**.
 - Option **toujours au premier plan** (pratique quand le jeu tourne sur le même écran).
 - [A] La fenêtre prend **la taille du tracker** (sa taille de définition × le zoom, 05 §6.5), et la suit quand on ajoute, masque ou déplace un layout, ou qu'on change le zoom. Le contenu ne se redimensionne plus avec la fenêtre.
-- [?] Disposition : avec des layouts à taille fixe, les séparateurs du mode disposition (§3.4) n'ont plus de proportion à régler ; la taille de chaque zone découlerait de celle de ses layouts. À confirmer par RawZ06.
+- [A] Disposition : plus de séparateurs à glisser (§3.4). Chaque zone a la taille de ses layouts collés les uns aux autres, et la fenêtre la somme des zones.
 - [P] Chaque session récente garde la place de la fenêtre et son zoom à sa dernière sauvegarde ; la rouvrir remet la fenêtre ainsi. Une nouvelle session garde la place de la fenêtre, au zoom x1.
 - [P] L'application rouvre aussi la fenêtre là où elle était au dernier lancement (gardé dans les réglages). Une place dont le haut de la fenêtre ne tombe sur aucun écran (écran débranché) n'est pas reprise : la fenêtre est centrée, avec sa taille.
 - [P] Taille de la première ouverture : 960×680, pour que l'accueil soit lisible ; les écrans autres que le tracker (accueil, composition, réglages) gardent une fenêtre libre, le minimum reste 200×150.

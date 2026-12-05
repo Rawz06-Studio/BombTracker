@@ -127,7 +127,7 @@ ViewNode {
 ```
 
 - L'engine envoie l'**arbre complet** à chaque changement. Le renderer compare par `key` et ne touche que les éléments du DOM qui ont changé. Un tracker fait quelques centaines de nœuds : c'est négligeable.
-- `Row`, `Column`, `Grid` deviennent du CSS flex / grid ; `Dock` devient une grille CSS avec des séparateurs déplaçables.
+- `Row`, `Column`, `Grid` deviennent du CSS flex / grid ; `Dock` devient une grille CSS dont chaque zone a la taille de ses layouts.
 - Une case de planche de sprites devient une image CSS avec `background-position`.
 - Les polices du thème sont déclarées avec `@font-face` à l'ouverture de la composition.
 
@@ -141,7 +141,6 @@ Input =
   | Wheel   { key, direction: Up | Down }
   | Drop    { source_key, target_key }                 // Should
   | Key     { code, ctrl, shift, alt, meta }
-  | Resize  { key, ratio }                             // séparateur du dock déplacé
   | Text    { key, value }                             // note, champ libre d'un hint
 ```
 

@@ -244,7 +244,7 @@ Composition {
 }
 ```
 
-`DockTree` est un arbre de découpages : une zone est soit un layout, soit une division horizontale ou verticale de deux zones avec une proportion. Un layout peut aussi être détaché dans sa propre fenêtre (Should).
+`DockTree` est un arbre de découpages : une zone est soit un layout, soit une division horizontale ou verticale de deux zones. [A] Sans proportion : les layouts gardent leur taille fixe (05 §6.5), une zone mesure ce que mesurent ses layouts collés les uns aux autres, et le tracker la somme de ses zones. Un layout peut aussi être détaché dans sa propre fenêtre (Should).
 
 Une composition s'enregistre comme **preset** (02, B-C8).
 

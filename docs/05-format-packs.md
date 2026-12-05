@@ -538,7 +538,7 @@ Un layout sans thème utilise le thème par défaut du tracker. Un style peut re
 
 ## 8. Presets : `presets/<id>.yaml` [P]
 
-Une composition prête à l'emploi (04 §7). La disposition réutilise le vocabulaire des layouts (`row`, `column`) avec des proportions.
+Une composition prête à l'emploi (04 §7). La disposition réutilise le vocabulaire des layouts (`row`, `column`), sans proportions : chaque layout garde sa taille (§6.5).
 
 ```yaml
 name: Keysanity
@@ -546,15 +546,15 @@ layouts: [compact, keys, hints]
 
 arrangement:
   row:
-    - compact: 70%
-    - column: [keys, hints]       # partagent les 30 % restants à parts égales
+    - compact
+    - column: [keys, hints]       # l'un sous l'autre, à droite du compact
 
 settings:
   oot/keysanity: true
 ```
 
 - `arrangement` suffit : `layouts:` n'est utile que sans `arrangement`, pour mettre des layouts côte à côte.
-- Une part sans pourcentage partage équitablement ce que les autres laissent.
+- [A] Pas de pourcentage : la taille d'une zone découle de ses layouts. Un pourcentage est une erreur qui dit de l'enlever.
 - Un nom simple désigne un layout du même pack, `pack/layout` celui d'un autre pack.
 - Un preset s'enregistre aussi depuis l'app (barre d'outils → *Presets* → *Save as preset…*) : le fichier produit a ce format.
 

@@ -157,7 +157,7 @@ Tickets techniques (`chore`, `ci`, `build`) : ils ne changent que le build.
 | 7.2 | `feat(packs): add the OoT keys layout` | Démontre la composition « keysanity ». |
 | 7.3 | `feat(packs): add the OoT standard and keysanity presets` | Presets prêts à l'emploi, avec leur disposition (05 §8). |
 | 7.6 | `feat: design the definitive logo` | [A] Le logo actuel (grille + nom) est **provisoire, pour les versions 0.x**. Logo définitif avant la 1.0, nom converti en tracés. |
-| 7.7 | `feat!: keep the tracker at its defined size and zoom on demand` | [A] Retour de RawZ06. Taille de définition, zoom x1 / x1.5 / x2 dans la barre d'outils, la fenêtre suit le tracker ; retrait de `resize` et `columns: auto` (05 §6.5, 07 §3.3, §5). |
+| 7.7 | `feat!: keep the tracker at its defined size and zoom on demand` | [A] Retour de RawZ06. Taille de définition, zoom x1 / x1.5 / x2 dans la barre d'outils, la fenêtre suit le tracker ; retrait de `resize`, `columns: auto`, des séparateurs et des pourcentages de disposition (05 §6.5, 07 §3.3, §5). |
 | 7.8 | `feat!: enter hints like in a spreadsheet` | [A] Retour de RawZ06. Une case = une entrée, autocomplétion sauf dans les cases libres (07 §3.5, 04 §5.3). |
 | 7.9 | `feat: choose a preset or a composition when joining a room` | [A] Retour de RawZ06. Plus seulement le premier preset (07 §3.1). |
 | 7.10 | `feat(packs)!: split the official pack into oot and oot-compact` | [A] Retour de RawZ06. `oot` : le jeu, OoT64, clés, hints, notes, presets ; `oot-compact` : les layouts Compact seulement (05 §2). |
