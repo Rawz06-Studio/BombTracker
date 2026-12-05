@@ -157,7 +157,9 @@ impl Hint {
             let fits: bool = match (field, value) {
                 (_, None) => true,
                 (HintField::Item, Some(HintValue::Item(item))) => item_exists(item),
-                (HintField::Text, Some(HintValue::Text(_))) => true,
+                // Free text fits every field: the lists help, they do not
+                // forbid (docs/04-modele-domaine.md §5.2).
+                (_, Some(HintValue::Text(_))) => true,
                 (
                     HintField::Zone | HintField::Goal | HintField::Location,
                     Some(HintValue::Entry(entry)),
@@ -248,6 +250,19 @@ mod tests {
             hint.check(&catalog(), &|_| true),
             Err(HintError::InvalidValue { field: 0 })
         );
+    }
+
+    #[test]
+    fn free_text_fits_a_list_field() {
+        let hint = Hint {
+            game: GameId::new(identifier("oot")),
+            kind: identifier("woth"),
+            values: vec![Some(HintValue::Text("Lost Woods bridge".to_string()))],
+            note: String::new(),
+            done: false,
+        };
+
+        assert_eq!(hint.check(&catalog(), &|_| true), Ok(()));
     }
 
     #[test]

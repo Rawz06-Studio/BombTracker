@@ -30,13 +30,7 @@ pub fn hint_from_parts(tracker: &Tracker, parts: HintParts) -> Option<Hint> {
     {
         let value: Option<HintValue> = match written.as_deref().map(str::trim) {
             None | Some("") => None,
-            Some(text) => Some(match field {
-                HintField::Zone | HintField::Goal | HintField::Location => {
-                    HintValue::Entry(Identifier::parse(text).ok()?)
-                }
-                HintField::Item => HintValue::Item(ItemId::parse(text).ok()?),
-                HintField::Text => HintValue::Text(text.to_string()),
-            }),
+            Some(text) => Some(typed_value(tracker, catalog, *field, text)),
         };
         values.push(value);
     }
@@ -47,6 +41,28 @@ pub fn hint_from_parts(tracker: &Tracker, parts: HintParts) -> Option<Hint> {
         note: parts.note,
         done: parts.done,
     })
+}
+
+/// The entry of the field's list whose id is `text`, or `text` itself as
+/// free text: the lists help, they do not forbid.
+fn typed_value(
+    tracker: &Tracker,
+    catalog: &HintCatalog,
+    field: HintField,
+    text: &str,
+) -> HintValue {
+    let free = || HintValue::Text(text.to_string());
+    match field {
+        HintField::Zone | HintField::Goal | HintField::Location => Identifier::parse(text)
+            .ok()
+            .filter(|id| catalog.choices(field).iter().any(|named| &named.id == id))
+            .map_or_else(free, HintValue::Entry),
+        HintField::Item => ItemId::parse(text)
+            .ok()
+            .filter(|item| tracker.definition(item).is_some())
+            .map_or_else(free, HintValue::Item),
+        HintField::Text => free(),
+    }
 }
 
 /// Everything the hint editor of a game offers.
@@ -97,5 +113,58 @@ fn field_name(field: HintField) -> HintFieldName {
         HintField::Location => HintFieldName::Location,
         HintField::Item => HintFieldName::Item,
         HintField::Text => HintFieldName::Text,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::library_of;
+    use std::path::Path;
+    use tracker_domain::composition::Composition;
+    use tracker_pack::disk::read_folder;
+    use tracker_pack::pack::read_pack;
+
+    fn session() -> Session {
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packs/oot");
+        let pack = read_pack(&read_folder(&folder).unwrap()).pack.unwrap();
+        let mut composition = Composition::empty();
+        composition.add(pack.layouts[0].id.clone());
+        Session::open(library_of(&[pack]).unwrap(), composition).unwrap()
+    }
+
+    fn woth(value: &str) -> Option<Hint> {
+        hint_from_parts(
+            session().tracker(),
+            HintParts {
+                game: "oot".to_string(),
+                kind: "woth".to_string(),
+                values: vec![Some(value.to_string())],
+                note: String::new(),
+                done: false,
+            },
+        )
+    }
+
+    #[test]
+    fn a_known_id_is_an_entry_of_the_list() {
+        let hint = woth("deku-tree").unwrap();
+
+        assert_eq!(
+            hint.values,
+            vec![Some(HintValue::Entry(
+                Identifier::parse("deku-tree").unwrap()
+            ))]
+        );
+    }
+
+    #[test]
+    fn anything_else_is_kept_as_free_text() {
+        let hint = woth("Lost Woods bridge").unwrap();
+
+        assert_eq!(
+            hint.values,
+            vec![Some(HintValue::Text("Lost Woods bridge".to_string()))]
+        );
     }
 }

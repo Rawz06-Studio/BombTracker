@@ -290,12 +290,21 @@ function applyHints(element: HTMLElement, kind: Extract<ViewKind, { type: "hints
       applyLook(element, kind.look);
       return element;
     };
+    // Free text where the field offers a list stands out (docs/07-interface.md §3.5).
+    const fieldCell = (index: number): HTMLElement => {
+      const element = cell(index, row.cells[index] ?? "");
+      if (row.custom[index] === true) {
+        element.classList.add("custom");
+        element.title = `${element.title} (free text)`;
+      }
+      return element;
+    };
     const kindName =
       kind.kinds.find((one) => one.id === (row.kind ?? kind.kinds[0]?.id))?.name ?? "";
     const cells = [
       ...(withKind ? [cell("kind", row.kind ? kindName : "")] : []),
       ...Array.from({ length: fieldCount }, (_, index) =>
-        index < row.cells.length ? cell(index, row.cells[index] ?? "") : filler(),
+        index < row.cells.length ? fieldCell(index) : filler(),
       ),
       cell("note", row.note),
     ];

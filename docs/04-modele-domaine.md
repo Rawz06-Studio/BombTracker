@@ -195,6 +195,8 @@ Hint {
 }
 ```
 
+[A] Chaque champ de liste (zone, objectif, emplacement, item) accepte aussi un **texte libre** à la place d'une entrée de la liste : l'autocomplétion aide, elle n'interdit pas (retour de RawZ06). Une valeur écrite est lue comme une entrée si c'est l'identifiant d'une entrée de la liste, sinon comme un texte libre.
+
 ### 5.3 Où vivent les hints [P]
 
 Choix fait pendant le développement de M4, à valider :

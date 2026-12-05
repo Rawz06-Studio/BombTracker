@@ -266,6 +266,14 @@ fn field_label(field: HintField) -> &'static str {
     }
 }
 
+/// Whether the field offers a list to choose from.
+fn is_list_field(field: HintField) -> bool {
+    match field {
+        HintField::Zone | HintField::Goal | HintField::Location | HintField::Item => true,
+        HintField::Text => false,
+    }
+}
+
 fn hint_value_text(value: &HintValue) -> String {
     match value {
         HintValue::Entry(entry) => entry.to_string(),
@@ -596,6 +604,7 @@ impl Builder<'_> {
                 done: false,
                 fixed_location: fixed_location.map(ToString::to_string),
                 values: Vec::new(),
+                custom: vec![false; cells.len()],
                 cells,
             };
         };
@@ -623,6 +632,14 @@ impl Builder<'_> {
                         .and_then(Option::as_ref)
                         .map(|written| self.hint_value_name(*field, written, catalog))
                         .unwrap_or_default()
+                })
+                .collect(),
+            custom: fields
+                .iter()
+                .enumerate()
+                .map(|(at, field)| {
+                    let free: bool = matches!(hint.values.get(at), Some(Some(HintValue::Text(_))));
+                    free && is_list_field(*field)
                 })
                 .collect(),
         }

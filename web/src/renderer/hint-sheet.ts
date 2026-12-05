@@ -1,8 +1,9 @@
 // Hint lists written like a spreadsheet (docs/07-interface.md §3.5): one cell
-// per entry. A click selects a cell, typing writes in it, the arrows move,
-// Tab goes right and Enter goes down. Cells of a list (zones, locations…)
-// complete what is typed; free cells do not. The engine checks and keeps
-// what is written; this file only reads the keys and the catalog.
+// per entry. A click writes in a cell, the arrows select one, typing writes in
+// it, Tab goes right and Enter goes down. Cells of a list (zones, locations…)
+// suggest entries but also take free text; free cells suggest nothing. The
+// engine checks and keeps what is written; this file only reads the keys and
+// the catalog.
 import type {
   HintCatalogView,
   HintFieldName,
@@ -26,7 +27,8 @@ interface Selection {
 }
 
 let selection: Selection | null = null;
-let editing: { close: () => void } | null = null;
+/** The cell being written: `close` drops the text, `keep` writes it. */
+let editing: { close: () => void; keep: () => void } | null = null;
 
 /** What the sheet needs from the page. */
 export interface HintSheetContext {
@@ -253,29 +255,62 @@ function edit(context: HintSheetContext, info: ListInfo, typed: string | null): 
   const input = document.createElement("input");
   input.className = "hint-cell-input";
   input.spellcheck = false;
-  input.value = typed ?? cell.textContent ?? "";
+  const shown = cell.textContent ?? "";
+  input.value = typed ?? shown;
   const suggestions = document.createElement("ul");
   suggestions.className = "hint-suggestions";
+  // The entries offered, then "keep the text as written" (index found.length).
   let highlighted = 0;
   let found: NamedView[] = [];
 
+  /** The free text entry is offered when something is typed that no entry
+   * is named exactly: the lists help, they do not forbid. */
+  const offersFreeText = (): boolean => {
+    const text = input.value.trim().toLowerCase();
+    return text !== "" && !found.some((choice) => choice.name.toLowerCase() === text);
+  };
+
+  /** A suggestion is taken by default only when its name starts with the
+   * text; otherwise Enter keeps the text as written. */
+  const defaultHighlight = (): number => {
+    const text = input.value.trim().toLowerCase();
+    const first = found[0];
+    if (first === undefined) {
+      return 0;
+    }
+    return text === "" || first.name.toLowerCase().startsWith(text) ? 0 : found.length;
+  };
+
   const showSuggestions = (): void => {
     found = choices.length === 0 ? [] : matching(choices, input.value);
-    highlighted = Math.min(highlighted, Math.max(found.length - 1, 0));
-    suggestions.hidden = found.length === 0;
-    suggestions.replaceChildren(
-      ...found.map((choice, index) => {
-        const entry = document.createElement("li");
-        entry.textContent = choice.name;
-        entry.classList.toggle("highlighted", index === highlighted);
-        entry.addEventListener("mousedown", (event) => {
-          event.preventDefault();
-          highlighted = index;
-          commit(0, 1);
-        });
-        return entry;
-      }),
-    );
+    const free = choices.length > 0 && offersFreeText();
+    const count = found.length + (free ? 1 : 0);
+    highlighted = Math.min(highlighted, Math.max(count - 1, 0));
+    suggestions.hidden = count === 0;
+    const entries = found.map((choice, index) => {
+      const entry = document.createElement("li");
+      entry.textContent = choice.name;
+      entry.classList.toggle("highlighted", index === highlighted);
+      entry.addEventListener("mousedown", (event) => {
+        event.preventDefault();
+        highlighted = index;
+        commit(0, 1);
+      });
+      return entry;
+    });
+    if (free) {
+      const entry = document.createElement("li");
+      entry.className = "hint-suggestion-free";
+      entry.textContent = `“${input.value.trim()}” (free text)`;
+      entry.classList.toggle("highlighted", highlighted === found.length);
+      entry.addEventListener("mousedown", (event) => {
+        event.preventDefault();
+        highlighted = found.length;
+        commit(0, 1);
+      });
+      entries.push(entry);
+    }
+    suggestions.replaceChildren(...entries);
   };
 
   let closed = false;
@@ -290,19 +325,14 @@ function edit(context: HintSheetContext, info: ListInfo, typed: string | null): 
     suggestions.remove();
   };
 
-  /** Keeps what is written, then moves; a list cell needs a known entry. */
+  /** Keeps what is written, then moves: the highlighted entry of the list,
+   * an entry named exactly as typed, or the text itself. */
   const commit = (rowStep: number, columnStep: number): void => {
     const text = input.value.trim();
     let value: string | undefined;
-    if (choices.length === 0) {
-      value = text === "" ? undefined : text;
-    } else if (text !== "") {
+    if (text !== "") {
       const exact = choices.find((choice) => choice.name.toLowerCase() === text.toLowerCase());
-      value = (exact ?? found[highlighted])?.id;
-      if (value === undefined) {
-        input.classList.add("invalid");
-        return;
-      }
+      value = (exact ?? found[highlighted])?.id ?? text;
     }
     close();
     if (column === "note") {
@@ -320,16 +350,18 @@ function edit(context: HintSheetContext, info: ListInfo, typed: string | null): 
   };
 
   input.addEventListener("input", () => {
-    input.classList.remove("invalid");
     highlighted = 0;
+    showSuggestions();
+    highlighted = defaultHighlight();
     showSuggestions();
   });
   input.addEventListener("keydown", (event) => {
     event.stopPropagation();
-    if ((event.key === "ArrowDown" || event.key === "ArrowUp") && found.length > 0) {
+    const count = suggestions.childElementCount;
+    if ((event.key === "ArrowDown" || event.key === "ArrowUp") && count > 0) {
       event.preventDefault();
       const step = event.key === "ArrowDown" ? 1 : -1;
-      highlighted = (highlighted + step + found.length) % found.length;
+      highlighted = (highlighted + step + count) % count;
       showSuggestions();
     } else if (event.key === "Enter") {
       event.preventDefault();
@@ -343,14 +375,21 @@ function edit(context: HintSheetContext, info: ListInfo, typed: string | null): 
       select(selection);
     }
   });
-  input.addEventListener("blur", () => {
-    if (!closed) {
+  /** Clicking elsewhere keeps what was written, as a spreadsheet does. */
+  const keep = (): void => {
+    if (closed) {
+      return;
+    }
+    if (input.value === shown) {
       close();
       select(selection);
+    } else {
+      commit(0, 0);
     }
-  });
+  };
+  input.addEventListener("blur", keep);
 
-  editing = { close };
+  editing = { close, keep };
   const rect = cell.getBoundingClientRect();
   const style = getComputedStyle(cell);
   Object.assign(input.style, {
@@ -366,6 +405,8 @@ function edit(context: HintSheetContext, info: ListInfo, typed: string | null): 
   suggestions.style.top = `${rect.bottom + 2}px`;
   suggestions.style.minWidth = `${Math.max(rect.width, 160)}px`;
   document.body.append(input, suggestions);
+  showSuggestions();
+  highlighted = defaultHighlight();
   showSuggestions();
   input.focus();
   input.setSelectionRange(input.value.length, input.value.length);
@@ -414,7 +455,7 @@ function editKind(
     }
   });
   picker.addEventListener("blur", () => close());
-  editing = { close };
+  editing = { close, keep: close };
   const rect = cell.getBoundingClientRect();
   Object.assign(picker.style, {
     left: `${rect.left}px`,
@@ -464,13 +505,8 @@ export function listenToHintSheets(tracker: HTMLElement, context: HintSheetConte
     return info;
   };
 
+  // A click writes in the cell right away: the mouse works as well as the keys.
   tracker.addEventListener("click", (event) => {
-    const cell = cellOf(event.target);
-    if (cell !== null) {
-      selectCell(cell);
-    }
-  });
-  tracker.addEventListener("dblclick", (event) => {
     const cell = cellOf(event.target);
     const info = cell === null ? null : selectCell(cell);
     if (info !== null) {
@@ -494,6 +530,7 @@ export function listenToHintSheets(tracker: HTMLElement, context: HintSheetConte
       target instanceof Element &&
       !target.closest(".hint-cell, .hint-cell-input, .hint-suggestions")
     ) {
+      editing?.keep();
       select(null);
     }
   });

@@ -174,10 +174,10 @@ Chaque liste de hints est un **tableau** : une ligne par hint, une colonne par c
      Anju's Mask            │              │
 ```
 
-- [A] Un clic sur une case (ou les flèches) la sélectionne ; **taper écrit directement dedans**, sans fenêtre.
+- [A] Un clic sur une case l'ouvre en saisie, pour que la souris marche aussi bien que le clavier ; les flèches la sélectionnent ; **taper écrit directement dedans**, sans fenêtre. Cliquer ailleurs garde ce qui est écrit, comme un tableur. *(Retour de RawZ06 : avant, un clic ailleurs refermait la case sans rien garder.)*
 - [A] **Autocomplétion** au fil de la frappe dans la liste du champ (zones, objectifs, emplacements, items) : `↑` `↓` pour choisir, `Tab` ou `Entrée` pour valider. [A] **Pas d'autocomplétion** dans une case explicitement libre (champ `text`, notes, type `free`).
-- [P] Comme dans un tableur : `Tab` passe à la case de droite, `Entrée` à la ligne du dessous, `Suppr` vide la case, `Esc` annule la saisie en cours, double-clic ou `F2` modifie le contenu sans l'effacer.
-- [P] Une case de liste n'accepte qu'une valeur de la liste ; un texte qui ne correspond à rien reste en rouge et n'est pas enregistré (la note de la ligne reste libre pour ça).
+- [P] Comme dans un tableur : `Tab` passe à la case de droite, `Entrée` à la ligne du dessous, `Suppr` vide la case, `Esc` annule la saisie en cours, `F2` modifie le contenu sans l'effacer.
+- [A] L'autocomplétion est **une aide, pas une contrainte** : une case de liste accepte aussi un texte libre. La liste propose alors en dernier « “texte” (free text) » ; `Entrée` prend la première suggestion seulement si son nom commence par le texte tapé, sinon le texte tel quel. Une case remplie en texte libre est mise en évidence (italique, trait bleu à gauche). *(Retour de RawZ06.)*
 - **Always** : la colonne emplacement est remplie par le layout et ne se modifie pas.
 - **Dual** : deux paires de colonnes emplacement / item.
 - [P] Une liste qui accepte plusieurs types (`kinds: [sometimes, dual, item, free]`) a une première colonne *Type*, choisie dans une liste déroulante et non tapée ; les colonnes suivantes suivent les champs du type de la ligne, l'en-tête ceux du premier type.

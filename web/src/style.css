@@ -564,8 +564,14 @@ body:has(#tracker:not([hidden])) {
   outline: none;
 }
 
-.hint-cell-input.invalid {
-  border-color: #e05a4a;
+.hint-cell.custom {
+  font-style: italic;
+  box-shadow: inset 3px 0 0 #7fc8e0;
+}
+
+.hint-suggestions li.hint-suggestion-free {
+  color: #7fc8e0;
+  font-style: italic;
 }
 
 .hint-suggestions {

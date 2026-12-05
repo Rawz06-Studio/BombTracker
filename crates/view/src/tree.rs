@@ -230,6 +230,8 @@ pub struct HintRowView {
     /// What each cell of the line shows, one per field of its kind (the
     /// first kind of the list while the line is empty).
     pub cells: Vec<String>,
+    /// Which cells hold free text where the field offers a list.
+    pub custom: Vec<bool>,
 }
 
 /// What an input does on an item, decided by the engine.
