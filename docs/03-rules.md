@@ -148,8 +148,8 @@ Le code doit pouvoir être lu par quelqu'un qui débute en Rust. Quand une écri
 
 - Le projet sera **open source** (licence à choisir).
 - L'historique actuel (cahier des charges, premiers essais) est **provisoire**. Quand le projet sera publiable, tout l'historique sera **réduit à un seul commit de départ**, et les règles ci-dessous s'appliqueront à partir de ce point.
-- [A] **Phase pré-alpha** : jusqu'à un **MVP viable**, on pousse directement sur `main`, sans PR, sans review et sans release. Les cartes du kanban passent quand même par *In Progress* puis *To Test*.
-- [A] Au MVP, RawZ06 réduit l'historique **à la main** ; la première review, la première PR et la première release (lancée à la main) ouvrent les cycles normaux décrits ci-dessous.
+- [A] **Phase pré-alpha** : pendant toute la **0.x**, jusqu'à la **1.0.0-rc**, on pousse directement sur `main`, sans PR, sans review et sans release. Les cartes du kanban passent quand même par *In Progress* puis *To Test*.
+- [A] À la 1.0.0-rc, RawZ06 réduit l'historique **à la main** ; la première review, la première PR et la première release (lancée à la main) ouvrent les cycles normaux décrits ci-dessous.
 
 ### 6.1 Branches et PR
 
