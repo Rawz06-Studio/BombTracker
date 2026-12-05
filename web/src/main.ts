@@ -43,7 +43,13 @@ import {
 import { renderSettings } from "./renderer/settings.js";
 import { createToolbar } from "./renderer/toolbar.js";
 import { openUpdateDialog } from "./renderer/update-dialog.js";
-import { connectRoom, type RoomConnection, roomLink, roomServerUrl } from "./room.js";
+import {
+  connectRoom,
+  fetchOpenRooms,
+  type RoomConnection,
+  roomLink,
+  roomServerUrl,
+} from "./room.js";
 
 /** The pack loaded first: its first preset is what "New tracker" opens. */
 const DEFAULT_PACK = "oot";
@@ -426,6 +432,8 @@ async function start(): Promise<void> {
             startSession(() => engine.startPreset(choice.preset));
             openJoinDialog("");
           }),
+        loadOpenRooms: () => fetchOpenRooms(engine, roomServer()),
+        openRoom: (name) => navigate(trackerOf(null, name)),
         showUpdate: () => {
           if (availableUpdate !== null) {
             offerUpdate(availableUpdate);

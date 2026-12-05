@@ -1,7 +1,12 @@
 // The home screen (docs/07-interface.md §3.1): recent sessions, presets and
 // the ways to start. The engine decides what the lists hold; this file only
 // draws them.
-import type { AssetRef, PresetView, RecentSessionView } from "../engine/tracker_wasm.js";
+import type {
+  AssetRef,
+  OpenRoomView,
+  PresetView,
+  RecentSessionView,
+} from "../engine/tracker_wasm.js";
 
 export interface HomeContent {
   version: string;
@@ -17,6 +22,9 @@ export interface HomeActions {
   forgetRecent(id: string): void;
   newTracker(): void;
   joinRoom(): void;
+  /** The open rooms of the server; rejects when it cannot be reached. */
+  loadOpenRooms(): Promise<OpenRoomView[]>;
+  openRoom(name: string): void;
   openSettings(): void;
   showUpdate(): void;
   openPacks(): void;
@@ -78,6 +86,61 @@ function recentLine(session: RecentSessionView, actions: HomeActions): HTMLEleme
   return line;
 }
 
+function openRoomLine(room: OpenRoomView, actions: HomeActions): HTMLElement {
+  const line = create("li", "home-room");
+  const open = create("button", "home-room-open");
+  open.type = "button";
+  open.title = `Join “${room.name}”`;
+  open.append(create("span", "home-room-name", room.protected ? `🔒 ${room.name}` : room.name));
+  if (room.title) {
+    open.append(create("span", "home-room-title", room.title));
+  }
+  if (room.participants !== undefined && room.participants !== null) {
+    const people = room.participants === 1 ? "1 player" : `${room.participants} players`;
+    open.append(create("span", "home-room-people", people));
+  }
+  open.addEventListener("click", () => actions.openRoom(room.name));
+  line.append(open);
+  return line;
+}
+
+/** The online sessions: filled once the server answers (docs/07-interface.md §3.1). */
+function openRoomsSection(actions: HomeActions): HTMLElement {
+  const content = create("div", "home-rooms");
+  const refresh = create("button", "home-rooms-refresh", "⟳");
+  refresh.type = "button";
+  refresh.title = "Refresh the open rooms";
+  refresh.setAttribute("aria-label", "Refresh the open rooms");
+  const load = (): void => {
+    refresh.disabled = true;
+    content.replaceChildren(create("p", "home-empty", "Looking for open rooms…"));
+    actions
+      .loadOpenRooms()
+      .then((rooms) => {
+        if (rooms.length === 0) {
+          content.replaceChildren(create("p", "home-empty", "No room is open."));
+          return;
+        }
+        const list = create("ul", "home-room-list");
+        list.append(...rooms.map((room) => openRoomLine(room, actions)));
+        content.replaceChildren(list);
+      })
+      .catch(() => {
+        content.replaceChildren(create("p", "home-empty", "The room server cannot be reached."));
+      })
+      .finally(() => {
+        refresh.disabled = false;
+      });
+  };
+  refresh.addEventListener("click", load);
+  const heading = create("h2", "home-heading", "Online sessions");
+  heading.append(refresh);
+  const element = create("section", "home-section");
+  element.append(heading, content);
+  load();
+  return element;
+}
+
 function presetCard(preset: PresetView, actions: HomeActions): HTMLElement {
   const card = create("button", "home-preset");
   card.type = "button";
@@ -135,6 +198,7 @@ export function renderHome(element: HTMLElement, content: HomeContent, actions: 
     list.append(...content.recent.map((session) => recentLine(session, actions)));
     sections.push(section("Recent sessions", list));
   }
+  sections.push(openRoomsSection(actions));
   const grid = create("div", "home-presets");
   grid.append(...content.presets.map((preset) => presetCard(preset, actions)));
   sections.push(

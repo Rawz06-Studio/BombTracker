@@ -18,7 +18,13 @@ pub enum ClientMessage {
         password: Option<String>,
         name: String,
         initial: RoomState,
+        /// The title of the composition, shown in the list of open rooms:
+        /// the server does not read packs (docs/06-architecture.md §6.3).
+        #[serde(default)]
+        title: String,
     },
+    /// Asks for the open rooms, between Hello and Join.
+    ListRooms,
     Change {
         change: Change,
     },
@@ -41,6 +47,17 @@ pub enum Refusal {
     BadMessage,
     /// The client sends faster than allowed.
     TooFast,
+}
+
+/// One open room, as the home screen lists it. A room with a password
+/// shows neither its participants nor its title.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RoomSummary {
+    pub name: String,
+    pub protected: bool,
+    pub participants: Option<u32>,
+    pub title: Option<String>,
 }
 
 /// What the server sends.
@@ -74,6 +91,10 @@ pub enum ServerMessage {
     },
     /// The room was deleted after a long time without activity.
     Closed,
+    /// The answer to ListRooms, sorted by name.
+    Rooms {
+        rooms: Vec<RoomSummary>,
+    },
 }
 
 impl ClientMessage {
@@ -119,6 +140,31 @@ mod tests {
 
         assert!(json.starts_with(r#"{"t":"update""#));
         assert_eq!(ServerMessage::from_json(&json), Some(message));
+    }
+
+    #[test]
+    fn a_join_without_title_reads_with_an_empty_title() {
+        let written = ClientMessage::Join {
+            room: "race".to_string(),
+            password: None,
+            name: "Link".to_string(),
+            initial: RoomState::empty(),
+            title: "OoT".to_string(),
+        }
+        .to_json();
+        let json = written.replace(r#","title":"OoT""#, "");
+
+        let message = ClientMessage::from_json(&json);
+
+        assert!(matches!(
+            message,
+            Some(ClientMessage::Join { title, .. }) if title.is_empty()
+        ));
+    }
+
+    #[test]
+    fn list_rooms_is_a_bare_tag() {
+        assert_eq!(ClientMessage::ListRooms.to_json(), r#"{"t":"listRooms"}"#);
     }
 
     #[test]

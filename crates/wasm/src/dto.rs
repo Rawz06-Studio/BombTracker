@@ -314,6 +314,24 @@ pub struct RoomResult {
     pub room: Option<RoomView>,
 }
 
+/// One open room of the server, for the home screen (docs/07-interface.md
+/// §3.1). A room with a password gives neither participants nor title.
+#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenRoomView {
+    pub name: String,
+    pub protected: bool,
+    pub participants: Option<u32>,
+    pub title: Option<String>,
+}
+
+/// The open rooms, once the server answered; `None` for any other message.
+#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenRoomsResult {
+    pub rooms: Option<Vec<OpenRoomView>>,
+}
+
 /// A preset the home screen offers.
 #[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
 #[serde(rename_all = "camelCase")]

@@ -12,6 +12,7 @@
 use crate::dto::{ArrangementSave, HintSave, ItemSave, NoteSave, PartSave, SessionSave};
 use crate::hints::{HintParts, hint_from_parts};
 use crate::save;
+use tracker_application::recent::session_title;
 use tracker_application::session::Session;
 use tracker_domain::composition::Composition;
 use tracker_domain::hint::{Hint, HintSlot};
@@ -20,10 +21,33 @@ use tracker_domain::item::ItemState;
 use tracker_domain::tracker::Command;
 use tracker_protocol::PROTOCOL_VERSION;
 use tracker_protocol::client::{SyncClient, UpdateOutcome};
-use tracker_protocol::message::{ClientMessage, Refusal, ServerMessage};
+use tracker_protocol::message::{ClientMessage, Refusal, RoomSummary, ServerMessage};
 use tracker_protocol::state::{
     ArrangementData, Change, CompositionData, HintData, ItemData, RoomState, hint_key, hint_slot,
 };
+
+/// The messages that ask the server for its open rooms, on a socket that
+/// joins nothing.
+pub fn room_list_request(tracker_version: &str) -> Vec<String> {
+    let hello: ClientMessage = ClientMessage::Hello {
+        protocol: PROTOCOL_VERSION,
+        tracker: tracker_version.to_string(),
+    };
+    vec![hello.to_json(), ClientMessage::ListRooms.to_json()]
+}
+
+/// The open rooms, if `text` is the server's list.
+pub fn read_room_list(text: &str) -> Option<Vec<RoomSummary>> {
+    match ServerMessage::from_json(text)? {
+        ServerMessage::Rooms { rooms } => Some(rooms),
+        ServerMessage::Welcome { .. }
+        | ServerMessage::Refused { .. }
+        | ServerMessage::Snapshot { .. }
+        | ServerMessage::Update { .. }
+        | ServerMessage::Participants { .. }
+        | ServerMessage::Closed => None,
+    }
+}
 
 /// Where the room stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -148,6 +172,7 @@ impl Room {
                     password: self.password.clone(),
                     name: self.player.clone(),
                     initial: room_state(session),
+                    title: session_title(session.library(), session.composition()),
                 });
             }
             ServerMessage::Refused { reason } => self.status = RoomStatus::Refused(reason),
@@ -164,6 +189,8 @@ impl Room {
             } => self.update(session, change, revision, origin),
             ServerMessage::Participants { names } => self.participants = names,
             ServerMessage::Closed => self.status = RoomStatus::Closed,
+            // Only the home screen asks for the list, on a socket of its own.
+            ServerMessage::Rooms { .. } => {}
         }
     }
 
@@ -468,6 +495,7 @@ mod tests {
                         revision: self.revision,
                         participants: vec!["Link".to_string()],
                     },
+                    ClientMessage::ListRooms => ServerMessage::Rooms { rooms: Vec::new() },
                     ClientMessage::Change { change } => {
                         self.state.apply(&change);
                         self.revision += 1;
@@ -495,6 +523,31 @@ mod tests {
                 room.receive(&answer, session);
             }
         }
+    }
+
+    #[test]
+    fn the_room_list_is_asked_after_hello_and_read_back() {
+        let request = room_list_request("1.0.0");
+        let answer = ServerMessage::Rooms {
+            rooms: vec![RoomSummary {
+                name: "race".to_string(),
+                protected: false,
+                participants: Some(2),
+                title: Some("OoT 64".to_string()),
+            }],
+        };
+
+        assert_eq!(request.len(), 2);
+        assert!(matches!(
+            ClientMessage::from_json(&request[0]),
+            Some(ClientMessage::Hello { .. })
+        ));
+        assert_eq!(
+            ClientMessage::from_json(&request[1]),
+            Some(ClientMessage::ListRooms)
+        );
+        assert_eq!(read_room_list(&answer.to_json()).unwrap().len(), 1);
+        assert_eq!(read_room_list(&ServerMessage::Closed.to_json()), None);
     }
 
     fn new_room() -> Room {

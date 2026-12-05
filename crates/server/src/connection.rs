@@ -95,7 +95,8 @@ async fn refuse(socket: &mut WebSocket, reason: Refusal) {
     send(socket, &ServerMessage::Refused { reason }).await;
 }
 
-/// Waits for a Join that succeeds; a few wrong passwords are allowed.
+/// Waits for a Join that succeeds; a few wrong passwords are allowed, and
+/// the list of open rooms may be asked for before.
 async fn join(
     socket: &mut WebSocket,
     hub: &Arc<Hub>,
@@ -104,21 +105,32 @@ async fn join(
 ) -> Option<Joined> {
     let mut wrong_passwords: u32 = 0;
     loop {
-        let Some(ClientMessage::Join {
-            room,
-            password,
-            name,
-            initial,
-        }) = next_message(socket).await?
-        else {
-            refuse(socket, Refusal::BadMessage).await;
-            return None;
+        let (room, password, name, initial, title) = match next_message(socket).await? {
+            Some(ClientMessage::Join {
+                room,
+                password,
+                name,
+                initial,
+                title,
+            }) => (room, password, name, initial, title),
+            Some(ClientMessage::ListRooms) => {
+                let rooms = ServerMessage::Rooms { rooms: hub.list() };
+                if !send(socket, &rooms).await {
+                    return None;
+                }
+                continue;
+            }
+            Some(ClientMessage::Hello { .. } | ClientMessage::Change { .. }) | None => {
+                refuse(socket, Refusal::BadMessage).await;
+                return None;
+            }
         };
         let request: JoinRequest = JoinRequest {
             room,
             password,
             name,
             initial,
+            title,
             connection,
             address,
         };
@@ -178,7 +190,7 @@ async fn relay(socket: WebSocket, hub: &Arc<Hub>, connection: u64, mut joined: J
                     Some(ClientMessage::Change { change }) => {
                         hub.change(&joined.room_key, connection, change);
                     }
-                    Some(ClientMessage::Hello { .. } | ClientMessage::Join { .. }) | None => {
+                    Some(ClientMessage::Hello { .. } | ClientMessage::Join { .. } | ClientMessage::ListRooms) | None => {
                         let refusal = ServerMessage::Refused { reason: Refusal::BadMessage };
                         let _closing = sender.send(Message::Text(refusal.to_json().into())).await;
                         return;

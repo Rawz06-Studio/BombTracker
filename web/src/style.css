@@ -690,7 +690,8 @@ body:has(#tracker:not([hidden])) {
   text-transform: uppercase;
 }
 
-.home-recent-list {
+.home-recent-list,
+.home-room-list {
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -705,6 +706,8 @@ body:has(#tracker:not([hidden])) {
 }
 
 .home-recent button,
+.home-room-open,
+.home-rooms-refresh,
 .home-action {
   border: 1px solid rgb(255 255 255 / 12%);
   border-radius: 6px;
@@ -715,6 +718,8 @@ body:has(#tracker:not([hidden])) {
 }
 
 .home-recent button:hover,
+.home-room-open:hover,
+.home-rooms-refresh:hover:enabled,
 .home-action:hover,
 .home-preset:hover {
   border-color: #e7bf40;
@@ -743,6 +748,43 @@ body:has(#tracker:not([hidden])) {
   margin-left: auto;
   color: rgb(231 230 209 / 55%);
   font-size: 12px;
+}
+
+.home-room-open {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+  width: 100%;
+  padding: 8px 12px;
+  text-align: left;
+}
+
+.home-room-name {
+  font-weight: 600;
+}
+
+.home-room-title {
+  color: #7fc8e0;
+  font-size: 13px;
+}
+
+.home-room-people {
+  margin-left: auto;
+  color: rgb(231 230 209 / 55%);
+  font-size: 12px;
+}
+
+.home-rooms-refresh {
+  margin-left: 8px;
+  padding: 0 6px;
+  font-size: 12px;
+  vertical-align: middle;
+}
+
+.home-rooms-refresh:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .home-recent-forget {

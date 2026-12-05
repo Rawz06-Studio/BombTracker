@@ -14,14 +14,14 @@ mod settings;
 
 use crate::dto::{
     BindInput, DiagnosticSeverity, DiagnosticView, EdgeName, HintCatalogResult, HintCatalogView,
-    InputEvent, KeyInput, LayoutChoiceView, LayoutChoicesResult, LoadResult, PackFilesInput,
-    PackLayoutsView, PackStatusResult, PackStatusView, PresetView, PresetsResult,
-    RecentSessionView, RecentSessions, RefusalName, RememberResult, RoomResult, RoomStatusName,
-    RoomView, SessionSave, SettingsSave, ShortcutListResult, ShortcutName, ShortcutResult,
-    ViewResult, WindowPlaceView,
+    InputEvent, KeyInput, LayoutChoiceView, LayoutChoicesResult, LoadResult, OpenRoomView,
+    OpenRoomsResult, PackFilesInput, PackLayoutsView, PackStatusResult, PackStatusView, PresetView,
+    PresetsResult, RecentSessionView, RecentSessions, RefusalName, RememberResult, RoomResult,
+    RoomStatusName, RoomView, SessionSave, SettingsSave, ShortcutListResult, ShortcutName,
+    ShortcutResult, ViewResult, WindowPlaceView,
 };
 use crate::hints::HintParts;
-use crate::room::{Room, RoomStatus};
+use crate::room::{Room, RoomStatus, read_room_list, room_list_request};
 use tracker_application::compose::compose;
 use tracker_application::library::{Library, ThemedLayout};
 use tracker_application::recent::{RecentSession, Remembered, forget, remember, session_title};
@@ -445,6 +445,30 @@ impl Engine {
             name.trim().to_string(),
             env!("CARGO_PKG_VERSION").to_string(),
         ));
+    }
+
+    /// The messages to send on a fresh socket to list the open rooms
+    /// (docs/06-architecture.md §6.3).
+    #[wasm_bindgen(js_name = roomListRequest)]
+    pub fn room_list_request(&self) -> Vec<String> {
+        room_list_request(env!("CARGO_PKG_VERSION"))
+    }
+
+    /// The open rooms, if `text` is the server's list.
+    #[wasm_bindgen(js_name = readRoomList)]
+    pub fn read_room_list(&self, text: &str) -> Result<Ts<OpenRoomsResult>, JsError> {
+        let rooms: Option<Vec<OpenRoomView>> = read_room_list(text).map(|rooms| {
+            rooms
+                .into_iter()
+                .map(|room| OpenRoomView {
+                    name: room.name,
+                    protected: room.protected,
+                    participants: room.participants,
+                    title: room.title,
+                })
+                .collect()
+        });
+        OpenRoomsResult { rooms }.into_ts().map_err(js_error)
     }
 
     /// Leaves the room; the session stays as it is.

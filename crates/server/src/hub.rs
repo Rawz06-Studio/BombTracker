@@ -7,11 +7,13 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 use tokio::sync::broadcast;
-use tracker_protocol::message::{Refusal, ServerMessage};
+use tracker_protocol::message::{Refusal, RoomSummary, ServerMessage};
 use tracker_protocol::state::{Change, RoomState};
 
 /// The longest room name accepted.
 const MAX_ROOM_NAME: usize = 64;
+/// The longest composition title kept for the list of open rooms.
+const MAX_TITLE: usize = 80;
 /// The longest participant name accepted.
 const MAX_PARTICIPANT_NAME: usize = 32;
 /// Messages waiting for a slow participant before it misses some.
@@ -25,6 +27,8 @@ const FAILURE_WINDOW: Duration = Duration::from_secs(10 * 60);
 struct Room {
     /// The name as its creator wrote it.
     name: String,
+    /// The title of the composition, given by the creator's client.
+    title: String,
     state: RoomState,
     revision: u64,
     password_hash: Option<String>,
@@ -52,6 +56,8 @@ pub struct JoinRequest {
     pub password: Option<String>,
     pub name: String,
     pub initial: RoomState,
+    /// The title of the composition, kept if this request creates the room.
+    pub title: String,
     pub connection: u64,
     /// Where the participant connects from, to limit password guessing.
     pub address: IpAddr,
@@ -127,6 +133,7 @@ impl Hub {
         let (sender, _) = broadcast::channel(BROADCAST_CAPACITY);
         let room: &mut Room = rooms.entry(key.clone()).or_insert(Room {
             name: request.room.trim().to_string(),
+            title: request.title.trim().chars().take(MAX_TITLE).collect(),
             state: request.initial,
             revision: 0,
             password_hash,
@@ -215,8 +222,42 @@ impl Hub {
         removed
     }
 
+    /// The open rooms, sorted by name. A room with a password hides who is
+    /// in it and what it tracks (docs/06-architecture.md §6.3).
+    pub fn list(&self) -> Vec<RoomSummary> {
+        let Ok(rooms) = self.rooms.lock() else {
+            return Vec::new();
+        };
+        let mut summaries: Vec<RoomSummary> = rooms.values().map(summary).collect();
+        summaries.sort_by_key(|summary| summary.name.to_lowercase());
+        summaries
+    }
+
     pub fn room_count(&self) -> usize {
         self.rooms.lock().map_or(0, |rooms| rooms.len())
+    }
+}
+
+fn summary(room: &Room) -> RoomSummary {
+    let protected: bool = room.password_hash.is_some();
+    if protected {
+        return RoomSummary {
+            name: room.name.clone(),
+            protected,
+            participants: None,
+            title: None,
+        };
+    }
+    let title: Option<String> = if room.title.is_empty() {
+        None
+    } else {
+        Some(room.title.clone())
+    };
+    RoomSummary {
+        name: room.name.clone(),
+        protected,
+        participants: Some(u32::try_from(room.participants.len()).unwrap_or(u32::MAX)),
+        title,
     }
 }
 
@@ -251,6 +292,7 @@ mod tests {
             password: password.map(str::to_string),
             name: format!("player {connection}"),
             initial: RoomState::empty(),
+            title: format!("title of {room}"),
             connection,
             address: IpAddr::from([127, 0, 0, 1]),
         }
@@ -345,6 +387,34 @@ mod tests {
             closed = closed || message == ServerMessage::Closed;
         }
         assert!(closed);
+    }
+
+    #[test]
+    fn the_list_hides_what_a_password_protects() {
+        let hub = Hub::new(10);
+        hub.join(request("Zelda", None, 1)).ok().unwrap();
+        hub.join(request("zelda", None, 2)).ok().unwrap();
+        hub.join(request("ganon", Some("secret"), 3)).ok().unwrap();
+
+        let rooms = hub.list();
+
+        assert_eq!(
+            rooms,
+            vec![
+                RoomSummary {
+                    name: "ganon".to_string(),
+                    protected: true,
+                    participants: None,
+                    title: None,
+                },
+                RoomSummary {
+                    name: "Zelda".to_string(),
+                    protected: false,
+                    participants: Some(2),
+                    title: Some("title of Zelda".to_string()),
+                },
+            ]
+        );
     }
 
     #[test]

@@ -9,7 +9,7 @@ use tokio::net::TcpStream;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream};
 use tracker_protocol::PROTOCOL_VERSION;
-use tracker_protocol::message::{ClientMessage, Refusal, ServerMessage};
+use tracker_protocol::message::{ClientMessage, Refusal, RoomSummary, ServerMessage};
 use tracker_protocol::state::{Change, ItemData, RoomState};
 use tracker_server::hub::Hub;
 
@@ -70,6 +70,7 @@ fn join_message(room: &str, password: Option<&str>, name: &str) -> ClientMessage
         password: password.map(str::to_string),
         name: name.to_string(),
         initial: RoomState::empty(),
+        title: "OoT 64".to_string(),
     }
 }
 
@@ -109,6 +110,33 @@ async fn two_trackers_share_their_changes() {
     };
     assert_eq!(change, bow());
     assert_eq!(revision, 1);
+}
+
+#[tokio::test]
+async fn open_rooms_are_listed_before_joining() {
+    let url = start_server().await;
+    let (mut owner, _) = hello(&url, PROTOCOL_VERSION).await;
+    send(&mut owner, join_message("race", None, "Link")).await;
+    receive_skipping_participants(&mut owner).await;
+    let (mut visitor, _) = hello(&url, PROTOCOL_VERSION).await;
+
+    send(&mut visitor, ClientMessage::ListRooms).await;
+    let listed = receive(&mut visitor).await;
+    send(&mut visitor, join_message("race", None, "Zelda")).await;
+    let joined = receive_skipping_participants(&mut visitor).await;
+
+    assert_eq!(
+        listed,
+        ServerMessage::Rooms {
+            rooms: vec![RoomSummary {
+                name: "race".to_string(),
+                protected: false,
+                participants: Some(1),
+                title: Some("OoT 64".to_string()),
+            }]
+        }
+    );
+    assert!(matches!(joined, ServerMessage::Snapshot { .. }));
 }
 
 #[tokio::test]

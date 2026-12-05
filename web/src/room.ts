@@ -1,8 +1,11 @@
 // The socket of a room (docs/06-architecture.md §6, port SyncTransport). It
 // only carries texts: the engine writes and reads every message, and decides
 // what the room's state is.
-import type { Engine } from "./engine/tracker_wasm.js";
+import type { Engine, OpenRoomView } from "./engine/tracker_wasm.js";
 import { roomPath } from "./navigation.js";
+
+/** How long the home screen waits for the list of open rooms. */
+const ROOM_LIST_TIMEOUT_MS = 5000;
 
 /** Waits between reconnection attempts, in milliseconds. */
 const RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 15000];
@@ -104,4 +107,54 @@ export function connectRoom(
       changed();
     },
   };
+}
+
+/** The open rooms of `server`, on a socket of its own that joins nothing
+ * (docs/06-architecture.md §6.3). Rejects when the server cannot be reached
+ * or does not answer in time. */
+export function fetchOpenRooms(engine: Engine, server: string): Promise<OpenRoomView[]> {
+  return new Promise((resolve, reject) => {
+    let socket: WebSocket;
+    try {
+      socket = new WebSocket(server);
+    } catch (error: unknown) {
+      reject(error);
+      return;
+    }
+    let settled = false;
+    const finish = (rooms: OpenRoomView[] | null, error?: unknown): void => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      window.clearTimeout(timer);
+      socket.close();
+      if (rooms === null) {
+        reject(error ?? new Error("The room server did not answer."));
+      } else {
+        resolve(rooms);
+      }
+    };
+    const timer = window.setTimeout(() => finish(null), ROOM_LIST_TIMEOUT_MS);
+    socket.addEventListener("open", () => {
+      for (const message of engine.roomListRequest()) {
+        socket.send(message);
+      }
+    });
+    socket.addEventListener("message", (event: MessageEvent) => {
+      if (typeof event.data !== "string") {
+        return;
+      }
+      const rooms = engine.readRoomList(event.data).rooms;
+      if (rooms !== undefined && rooms !== null) {
+        finish(rooms);
+      }
+    });
+    socket.addEventListener("error", () =>
+      finish(null, new Error("The room server cannot be reached.")),
+    );
+    socket.addEventListener("close", () =>
+      finish(null, new Error("The room server closed the connection.")),
+    );
+  });
 }
