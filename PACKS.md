@@ -580,6 +580,11 @@ content:
 `list` names where the hints are kept: two hint lists with the same `list`
 show the same hints. It is the first kind when absent.
 
+A hint list is drawn as a table, like a spreadsheet: one line per hint, one
+column per field of the first kind, and a note. The player clicks a cell and
+types; cells of a list (zones, goals, locations, items) complete what is typed.
+A list with several kinds gets a first *Type* column.
+
 ### Notes
 
 `note: notes` is a free text area. Its identifier works like `list`: two notes

@@ -12,6 +12,7 @@ import type {
   ViewNode,
   ViewTree,
 } from "../engine/tracker_wasm.js";
+import { cellData, type HintColumn, isSelectedCell } from "./hint-sheet.js";
 
 /** What the renderer needs from the outside. */
 export interface RenderContext {
@@ -234,33 +235,83 @@ function applyKind(element: HTMLElement, kind: ViewKind, context: RenderContext)
   }
 }
 
-/** The lines of a hint list; the editor reads them back from their data. */
+/**
+ * A hint list as a table: a header, then one line per hint, one cell per
+ * field, and the note. With several kinds, the first column is the kind.
+ * The sheet reads the lines back from their data (docs/07-interface.md §3.5).
+ */
 function applyHints(element: HTMLElement, kind: Extract<ViewKind, { type: "hints" }>): void {
   element.className = "node-hints";
   element.style.width = `${kind.width}px`;
   element.dataset.hintList = kind.list;
   element.dataset.hintGame = kind.game;
   element.dataset.hintKinds = JSON.stringify(kind.kinds);
+  const withKind = kind.kinds.length > 1;
+  const fieldCount = Math.max(kind.columns.length, ...kind.rows.map((row) => row.cells.length));
+  element.style.gridTemplateColumns = [
+    ...(withKind ? ["minmax(0, 0.7fr)"] : []),
+    `repeat(${fieldCount}, minmax(0, 1fr))`,
+    "minmax(0, 0.8fr)",
+  ].join(" ");
+
+  const header = document.createElement("div");
+  header.className = "hint-header";
+  const headers = [
+    ...(withKind ? ["Type"] : []),
+    ...Array.from({ length: fieldCount }, (_, index) => kind.columns[index] ?? ""),
+    "Note",
+  ];
+  header.replaceChildren(
+    ...headers.map((text) => {
+      const cell = document.createElement("div");
+      cell.className = "hint-heading";
+      cell.textContent = text;
+      applyLook(cell, kind.look);
+      return cell;
+    }),
+  );
+
   const rows = kind.rows.map((row) => {
     const line = document.createElement("div");
     line.className = "hint-row";
     line.classList.toggle("hint-done", row.done);
     line.classList.toggle("hint-empty", row.kind === undefined || row.kind === null);
+    line.dataset.index = String(row.index);
     line.dataset.hintRow = JSON.stringify(row);
-    applyLook(line, kind.look);
-    const summary = document.createElement("span");
-    summary.className = "hint-summary";
-    summary.textContent = row.summary || "—";
-    line.append(summary);
-    if (row.note !== "") {
-      const note = document.createElement("span");
-      note.className = "hint-note";
-      note.textContent = row.note;
-      line.append(note);
+    const cell = (column: HintColumn, text: string): HTMLElement => {
+      const element = document.createElement("div");
+      element.className = "hint-cell";
+      Object.assign(element.dataset, cellData(column));
+      element.classList.toggle("selected", isSelectedCell(kind.list, row.index, column));
+      element.textContent = text;
+      element.title = text;
+      applyLook(element, kind.look);
+      return element;
+    };
+    const kindName =
+      kind.kinds.find((one) => one.id === (row.kind ?? kind.kinds[0]?.id))?.name ?? "";
+    const cells = [
+      ...(withKind ? [cell("kind", row.kind ? kindName : "")] : []),
+      ...Array.from({ length: fieldCount }, (_, index) =>
+        index < row.cells.length ? cell(index, row.cells[index] ?? "") : filler(),
+      ),
+      cell("note", row.note),
+    ];
+    const fixed = cells[withKind ? 1 : 0];
+    if (row.fixedLocation && fixed !== undefined) {
+      fixed.classList.add("fixed");
     }
+    line.replaceChildren(...cells);
     return line;
   });
-  element.replaceChildren(...rows);
+  element.replaceChildren(header, ...rows);
+}
+
+/** An empty place in a line of a kind with fewer fields than the table. */
+function filler(): HTMLElement {
+  const element = document.createElement("div");
+  element.className = "hint-filler";
+  return element;
 }
 
 function applyLook(element: HTMLElement, look: TextLook): void {

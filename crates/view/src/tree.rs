@@ -153,6 +153,9 @@ pub enum ViewKind {
         list: String,
         game: String,
         kinds: Vec<HintKindView>,
+        /// The headers of the table: one per field of the first kind
+        /// (docs/07-interface.md §3.5).
+        columns: Vec<String>,
         rows: Vec<HintRowView>,
         /// In logical units.
         width: u32,
@@ -216,8 +219,11 @@ pub struct HintRowView {
     pub done: bool,
     /// The location written in the layout, for Always hints.
     pub fixed_location: Option<String>,
-    /// The raw values, one per field of the kind, to prefill the editor.
+    /// The raw values, one per field of the kind, as ids or texts.
     pub values: Vec<Option<String>>,
+    /// What each cell of the line shows, one per field of its kind (the
+    /// first kind of the list while the line is empty).
+    pub cells: Vec<String>,
 }
 
 /// What an input does on an item, decided by the engine.

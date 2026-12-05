@@ -255,6 +255,17 @@ fn theme_fonts(theme: &Theme) -> Vec<&AssetPath> {
 }
 
 /// How a hint value is written in the view and sent back by the editor.
+/// The header of a column of hints.
+fn field_label(field: HintField) -> &'static str {
+    match field {
+        HintField::Zone => "Zone",
+        HintField::Goal => "Goal",
+        HintField::Location => "Location",
+        HintField::Item => "Item",
+        HintField::Text => "Hint",
+    }
+}
+
 fn hint_value_text(value: &HintValue) -> String {
     match value {
         HintValue::Entry(entry) => entry.to_string(),
@@ -517,13 +528,31 @@ impl Builder<'_> {
                     list: node.list.clone(),
                     index,
                 };
-                self.hint_row(index, self.tracker.hint(&slot), fixed_location, catalog)
+                self.hint_row(
+                    index,
+                    self.tracker.hint(&slot),
+                    fixed_location,
+                    node.kinds.first(),
+                    catalog,
+                )
             })
             .collect();
+        let columns: Vec<String> = node
+            .kinds
+            .first()
+            .and_then(|first| catalog.and_then(|found| found.kind(first)))
+            .map(|kind| {
+                kind.fields
+                    .iter()
+                    .map(|field| field_label(*field).to_string())
+                    .collect()
+            })
+            .unwrap_or_default();
         ViewKind::Hints {
             list: node.list.to_string(),
             game: node.game.to_string(),
             kinds,
+            columns,
             rows,
             width: node.width,
             look: self.text_look(None, None),
@@ -535,6 +564,7 @@ impl Builder<'_> {
         index: u32,
         hint: Option<&Hint>,
         fixed_location: Option<&Identifier>,
+        first_kind: Option<&Identifier>,
         catalog: Option<&HintCatalog>,
     ) -> HintRowView {
         let fixed_name: Option<String> = fixed_location.map(|location| {
@@ -543,6 +573,13 @@ impl Builder<'_> {
                 .map_or_else(|| location.to_string(), |named| named.name.clone())
         });
         let Some(hint) = hint else {
+            let field_count: usize = first_kind
+                .and_then(|kind| catalog.and_then(|found| found.kind(kind)))
+                .map_or(0, |kind| kind.fields.len());
+            let mut cells: Vec<String> = vec![String::new(); field_count];
+            if let (Some(first), Some(name)) = (cells.first_mut(), fixed_name.as_ref()) {
+                first.clone_from(name);
+            }
             return HintRowView {
                 index,
                 kind: None,
@@ -553,6 +590,7 @@ impl Builder<'_> {
                 done: false,
                 fixed_location: fixed_location.map(ToString::to_string),
                 values: Vec::new(),
+                cells,
             };
         };
         let fields: &[HintField] = catalog
@@ -569,6 +607,17 @@ impl Builder<'_> {
                 .values
                 .iter()
                 .map(|value| value.as_ref().map(hint_value_text))
+                .collect(),
+            cells: fields
+                .iter()
+                .enumerate()
+                .map(|(at, field)| {
+                    hint.values
+                        .get(at)
+                        .and_then(Option::as_ref)
+                        .map(|written| self.hint_value_name(*field, written, catalog))
+                        .unwrap_or_default()
+                })
                 .collect(),
         }
     }
@@ -769,6 +818,7 @@ mod tests {
     use tracker_domain::asset::AssetPath;
     use tracker_domain::composition::Composition;
     use tracker_domain::game::Game;
+    use tracker_domain::hint::{HintKind, Named};
     use tracker_domain::id::{GameId, ItemId, LayoutId, PackId};
     use tracker_domain::item::{Counter, Step, Steps};
     use tracker_domain::layout::{Condition, Container};
@@ -1099,5 +1149,96 @@ mod tests {
         let tree = build_layout(&tracker(), &layout(), &Theme::standard(), None, "pane");
 
         assert_eq!(items(&tree)[0].item, "oot/bow");
+    }
+
+    fn tracker_with_hints() -> Tracker {
+        let catalog = HintCatalog {
+            kinds: vec![HintKind {
+                id: identifier("always"),
+                name: "Always".to_string(),
+                fields: vec![HintField::Location, HintField::Item],
+            }],
+            zones: Vec::new(),
+            goals: Vec::new(),
+            locations: vec![Named {
+                id: identifier("frogs-2"),
+                name: "Frogs 2".to_string(),
+            }],
+        };
+        Tracker::new(vec![Game {
+            id: GameId::new(identifier("oot")),
+            name: "Ocarina of Time".to_string(),
+            hints: catalog,
+            items: vec![ItemDefinition::new(
+                item_id("bow"),
+                "Bow".to_string(),
+                image("bow"),
+                Progression::Toggle,
+            )],
+        }])
+        .unwrap()
+    }
+
+    fn always_hints() -> HintsNode {
+        HintsNode {
+            list: identifier("always"),
+            game: GameId::new(identifier("oot")),
+            kinds: vec![identifier("always")],
+            lines: HintLines::Locations(vec![identifier("frogs-2")]),
+            width: 300,
+        }
+    }
+
+    fn hints_view(tracker: &Tracker) -> ViewKind {
+        let layout = Layout {
+            id: LayoutId::new(pack(), identifier("hints")),
+            name: "Hints".to_string(),
+            theme: None,
+            body: flow(vec![LayoutNode::Hints(always_hints())]),
+        };
+        let tree = build_layout(tracker, &layout, &Theme::standard(), None, "pane");
+        tree.children[0].kind.clone()
+    }
+
+    #[test]
+    fn a_hint_list_is_a_table_with_one_column_per_field() {
+        let ViewKind::Hints { columns, rows, .. } = hints_view(&tracker_with_hints()) else {
+            panic!("a hint list");
+        };
+
+        assert_eq!(columns, vec!["Location", "Item"]);
+        assert_eq!(rows[0].cells, vec!["Frogs 2".to_string(), String::new()]);
+    }
+
+    #[test]
+    fn each_cell_shows_the_name_of_its_value() {
+        let mut tracker = tracker_with_hints();
+        tracker
+            .apply(Command::SetHint {
+                slot: HintSlot {
+                    list: identifier("always"),
+                    index: 0,
+                },
+                hint: Hint {
+                    game: GameId::new(identifier("oot")),
+                    kind: identifier("always"),
+                    values: vec![
+                        Some(HintValue::Entry(identifier("frogs-2"))),
+                        Some(HintValue::Item(item_id("bow"))),
+                    ],
+                    note: String::new(),
+                    done: false,
+                },
+            })
+            .unwrap();
+
+        let ViewKind::Hints { rows, .. } = hints_view(&tracker) else {
+            panic!("a hint list");
+        };
+
+        assert_eq!(
+            rows[0].cells,
+            vec!["Frogs 2".to_string(), "Bow".to_string()]
+        );
     }
 }

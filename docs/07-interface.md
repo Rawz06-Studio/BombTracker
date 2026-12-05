@@ -180,6 +180,7 @@ Chaque liste de hints est un **tableau** : une ligne par hint, une colonne par c
 - [P] Une case de liste n'accepte qu'une valeur de la liste ; un texte qui ne correspond à rien reste en rouge et n'est pas enregistré (la note de la ligne reste libre pour ça).
 - **Always** : la colonne emplacement est remplie par le layout et ne se modifie pas.
 - **Dual** : deux paires de colonnes emplacement / item.
+- [P] Une liste qui accepte plusieurs types (`kinds: [sometimes, dual, item, free]`) a une première colonne *Type*, choisie dans une liste déroulante et non tapée ; les colonnes suivantes suivent les champs du type de la ligne, l'en-tête ceux du premier type.
 - Clic droit sur une ligne remplie : la marquer comme traitée (barrée), ou ne plus l'être.
 
 ### 3.6 Rooms [P]
