@@ -216,7 +216,9 @@ function applyKind(element: HTMLElement, kind: ViewKind, context: RenderContext)
       style.width = `${kind.width}px`;
       style.height = `${kind.height}px`;
       style.backgroundImage = `url("${context.assetUrl(kind.image)}")`;
-      style.backgroundSize = `${kind.width}px ${kind.height}px`;
+      // The whole image, moved so that its cropped edges fall outside.
+      style.backgroundSize = `${kind.imageWidth}px ${kind.imageHeight}px`;
+      style.backgroundPosition = `-${kind.cropLeft}px -${kind.cropTop}px`;
       return;
     case "slot":
       element.className = "node-slot";

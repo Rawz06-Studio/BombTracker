@@ -535,6 +535,11 @@ place:
 - A layout has either `place:` or `content:` (drawn over the image from the top
   left corner), not both.
 - An empty slot gives a warning.
+- `crop: { top: 20 }` takes pixels off the edges of the image (`top`, `right`,
+  `bottom`, `left`, 0 by default), to put another layout right against this
+  one without the frame between them. Slots keep the coordinates of the whole
+  image; a slot cut by the crop is an error. The layout is the size of what is
+  left.
 
 [`packs/oot/backgrounds/oot64.yaml`](packs/oot/backgrounds/oot64.yaml)
 is a complete example.

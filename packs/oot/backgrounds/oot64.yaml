@@ -2,6 +2,8 @@
 # The frame of the OoT 64 template by LinSoraK, and where each item goes.
 image: oot64-background
 size: 335x433
+# The black band above the frame goes, so that a layout can sit right on top.
+crop: { top: 20 }
 slots:
   deku-stick:         { x: 28, y: 28, size: 35 }
   deku-nut:           { x: 69, y: 28, size: 35 }

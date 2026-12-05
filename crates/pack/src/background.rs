@@ -10,7 +10,7 @@ use crate::placement::read_adjustment;
 use crate::read::{self, MapReader};
 use crate::yaml::{Node, Value};
 use tracker_domain::id::{Identifier, PackId};
-use tracker_domain::layout::{Background, SlotAdjustments, SlotArea};
+use tracker_domain::layout::{Background, Crop, SlotAdjustments, SlotArea};
 use tracker_domain::placement::Adjustment;
 
 /// A background read from its file, with the place of each slot in it.
@@ -49,6 +49,7 @@ pub fn read_background(
     let size: Option<(u32, u32)> = map
         .required("size", diagnostics)
         .and_then(|size_node| cell_size(size_node, diagnostics));
+    let crop_node: Option<&Node> = map.optional("crop");
     let slots_node: Option<&Node> = map.required("slots", diagnostics);
     map.finish(diagnostics);
 
@@ -64,21 +65,61 @@ pub fn read_background(
         find_item_image(&name, &value.position, &source, diagnostics)
     });
     let (width, height): (u32, u32) = size?;
-    let slots: Vec<NamedSlot> = read_slots(slots_node?, width, height, diagnostics);
+    let crop: Crop = match crop_node {
+        Some(crop_value) => read_crop(crop_value, width, height, diagnostics)?,
+        None => Crop::NONE,
+    };
+    let visible: SlotArea = SlotArea {
+        x: crop.left,
+        y: crop.top,
+        width: width.saturating_sub(crop.left + crop.right),
+        height: height.saturating_sub(crop.top + crop.bottom),
+    };
+    let slots: Vec<NamedSlot> = read_slots(slots_node?, width, height, visible, diagnostics);
     Some(BackgroundFile {
         background: Background {
             image: image?,
             width,
             height,
+            crop,
         },
         slots,
     })
+}
+
+/// `crop: { top: 12 }`: pixels taken off the edges of the image, 0 where
+/// not written. What is left must not be empty.
+fn read_crop(node: &Node, width: u32, height: u32, diagnostics: &mut Diagnostics) -> Option<Crop> {
+    let mut map: MapReader<'_> = MapReader::of(node, "`crop`", diagnostics)?;
+    let mut edge = |name: &str| -> u32 {
+        map.optional(name)
+            .and_then(|value| read::unsigned(value, diagnostics))
+            .unwrap_or(0)
+    };
+    let crop: Crop = Crop {
+        top: edge("top"),
+        right: edge("right"),
+        bottom: edge("bottom"),
+        left: edge("left"),
+    };
+    map.finish(diagnostics);
+    let too_wide: bool = crop.left.saturating_add(crop.right) >= width;
+    let too_high: bool = crop.top.saturating_add(crop.bottom) >= height;
+    if too_wide || too_high {
+        diagnostics.error(
+            &node.position,
+            format!("the crop leaves nothing of the image, which is {width}x{height}"),
+        );
+        return None;
+    }
+    Some(crop)
 }
 
 fn read_slots(
     node: &Node,
     width: u32,
     height: u32,
+    visible: SlotArea,
     diagnostics: &mut Diagnostics,
 ) -> Vec<NamedSlot> {
     let Value::Map(entries) = &node.value else {
@@ -106,6 +147,18 @@ fn read_slots(
             diagnostics.error(
                 &value.position,
                 format!("the slot `{name}` goes out of the image, which is {width}x{height}"),
+            );
+            continue;
+        }
+        // Slots keep the coordinates of the whole image; a crop must not cut them.
+        let shown: bool = area.x >= visible.x
+            && area.y >= visible.y
+            && area.x + area.width <= visible.x + visible.width
+            && area.y + area.height <= visible.y + visible.height;
+        if !shown {
+            diagnostics.error(
+                &value.position,
+                format!("the slot `{name}` is cut by the crop of the image"),
             );
             continue;
         }
@@ -255,6 +308,42 @@ mod tests {
         assert_eq!(
             messages,
             vec!["a slot has `size` (a square), or `width` and `height` (a rectangle)"]
+        );
+    }
+
+    #[test]
+    fn a_crop_takes_edges_off_and_keeps_the_slots_where_they_are() {
+        let (file, messages) = read(
+            "image: board\nsize: 100x50\ncrop: { top: 10, left: 5 }\nslots:\n  bow: { x: 10, y: 15, size: 30 }\n",
+        );
+
+        assert_eq!(messages, Vec::<String>::new());
+        let background = file.unwrap().background;
+        assert_eq!(background.visible_width(), 95);
+        assert_eq!(background.visible_height(), 40);
+    }
+
+    #[test]
+    fn a_slot_cut_by_the_crop_is_an_error() {
+        let (_, messages) = read(
+            "image: board\nsize: 100x50\ncrop: { top: 10 }\nslots:\n  bow: { x: 10, y: 5, size: 30 }\n",
+        );
+
+        assert_eq!(
+            messages,
+            vec!["the slot `bow` is cut by the crop of the image"]
+        );
+    }
+
+    #[test]
+    fn a_crop_cannot_take_the_whole_image() {
+        let (file, messages) =
+            read("image: board\nsize: 100x50\ncrop: { top: 30, bottom: 20 }\nslots: {}\n");
+
+        assert!(file.is_none());
+        assert_eq!(
+            messages,
+            vec!["the crop leaves nothing of the image, which is 100x50"]
         );
     }
 }

@@ -69,6 +69,12 @@ body:has(#tracker:not([hidden])) {
   width: max-content;
 }
 
+/* A layout drawn on its background starts at its edge: its frame is the
+   image, so that two layouts can touch (docs/05-format-packs.md §6.6). */
+.pane-body:has(> .node-board) {
+  padding: 0;
+}
+
 /* Over the layout, so that arranging does not change the size of the window. */
 .pane-header {
   display: none;

@@ -177,8 +177,14 @@ pub enum ViewKind {
     /// pixels; its children are `Slot`s.
     Board {
         image: AssetRef,
+        /// The size shown, without the cropped edges.
         width: u32,
         height: u32,
+        /// The whole image and where the part shown starts in it.
+        image_width: u32,
+        image_height: u32,
+        crop_left: u32,
+        crop_top: u32,
     },
     /// A rectangle of a board, in pixels of its image; its only child fills it.
     Slot {

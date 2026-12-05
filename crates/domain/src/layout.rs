@@ -55,8 +55,47 @@ pub enum LayoutBody {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Background {
     pub image: Image,
+    /// The size of the whole image, in its pixels.
     pub width: u32,
     pub height: u32,
+    /// The edges not shown (docs/05-format-packs.md §6.6).
+    pub crop: Crop,
+}
+
+impl Background {
+    /// The width shown: the image without its cropped edges.
+    pub fn visible_width(&self) -> u32 {
+        self.width
+            .saturating_sub(self.crop.left)
+            .saturating_sub(self.crop.right)
+    }
+
+    /// The height shown: the image without its cropped edges.
+    pub fn visible_height(&self) -> u32 {
+        self.height
+            .saturating_sub(self.crop.top)
+            .saturating_sub(self.crop.bottom)
+    }
+}
+
+/// Pixels taken off each edge of a background image, to put another layout
+/// against it without its frame.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Crop {
+    pub top: u32,
+    pub right: u32,
+    pub bottom: u32,
+    pub left: u32,
+}
+
+impl Crop {
+    /// Nothing cropped.
+    pub const NONE: Crop = Crop {
+        top: 0,
+        right: 0,
+        bottom: 0,
+        left: 0,
+    };
 }
 
 /// A rectangle of a background image, in pixels of the image.

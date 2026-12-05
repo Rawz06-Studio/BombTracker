@@ -308,10 +308,10 @@ pub fn build_layout(
             content,
         } => {
             let whole: SlotArea = SlotArea {
-                x: 0,
-                y: 0,
-                width: background.width,
-                height: background.height,
+                x: background.crop.left,
+                y: background.crop.top,
+                width: background.visible_width(),
+                height: background.visible_height(),
             };
             let column: ViewNode = ViewNode {
                 key: format!("{key}.content"),
@@ -321,12 +321,12 @@ pub fn build_layout(
                 },
                 children: builder.children(content, &key),
             };
-            board(background, vec![slot_node(&whole, column)], key)
+            board(background, vec![slot_node(background, &whole, column)], key)
         }
         LayoutBody::Placed { background, places } => {
             let slots: Vec<ViewNode> = places
                 .iter()
-                .filter_map(|place| builder.place(place, &key))
+                .filter_map(|place| builder.place(place, background, &key))
                 .collect();
             board(background, slots, key)
         }
@@ -338,19 +338,25 @@ fn board(background: &Background, slots: Vec<ViewNode>, key: String) -> ViewNode
         key,
         kind: ViewKind::Board {
             image: image_ref(&background.image),
-            width: background.width,
-            height: background.height,
+            width: background.visible_width(),
+            height: background.visible_height(),
+            image_width: background.width,
+            image_height: background.height,
+            crop_left: background.crop.left,
+            crop_top: background.crop.top,
         },
         children: slots,
     }
 }
 
-fn slot_node(area: &SlotArea, child: ViewNode) -> ViewNode {
+/// A slot, its place counted from the visible corner of the background:
+/// slots keep the coordinates of the whole image (docs/05 §6.6).
+fn slot_node(background: &Background, area: &SlotArea, child: ViewNode) -> ViewNode {
     ViewNode {
         key: format!("{}.slot", child.key),
         kind: ViewKind::Slot {
-            x: area.x,
-            y: area.y,
+            x: area.x.saturating_sub(background.crop.left),
+            y: area.y.saturating_sub(background.crop.top),
             width: area.width,
             height: area.height,
         },
@@ -375,7 +381,7 @@ struct InSlot<'a> {
 
 impl Builder<'_> {
     /// What a slot holds, placed in it; nothing when it is hidden.
-    fn place(&self, place: &Place, parent_key: &str) -> Option<ViewNode> {
+    fn place(&self, place: &Place, background: &Background, parent_key: &str) -> Option<ViewNode> {
         let in_slot: Builder<'_> = Builder {
             tracker: self.tracker,
             theme: self.theme,
@@ -386,7 +392,7 @@ impl Builder<'_> {
             }),
         };
         let child: ViewNode = in_slot.node(&place.node, &format!("{parent_key}.{}", place.slot))?;
-        Some(slot_node(&place.area, child))
+        Some(slot_node(background, &place.area, child))
     }
 
     fn children(&self, nodes: &[LayoutNode], parent_key: &str) -> Vec<ViewNode> {
@@ -821,7 +827,7 @@ mod tests {
     use tracker_domain::hint::{HintKind, Named};
     use tracker_domain::id::{GameId, ItemId, LayoutId, PackId};
     use tracker_domain::item::{Counter, Step, Steps};
-    use tracker_domain::layout::{Condition, Container};
+    use tracker_domain::layout::{Condition, Container, Crop};
     use tracker_domain::placement::{Adjustment, Shift};
     use tracker_domain::tracker::Command;
 
@@ -1038,6 +1044,7 @@ mod tests {
                 image: image("board"),
                 width: 200,
                 height: 100,
+                crop: Crop::NONE,
             },
             places: vec![Place {
                 slot: identifier("bow"),
