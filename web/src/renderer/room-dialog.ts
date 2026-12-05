@@ -59,11 +59,14 @@ export interface RoomDialog {
   close(): void;
 }
 
-/** Opens the dialog; `join` runs when the player confirms. */
+/** Opens the dialog; `join` runs when the player confirms, `cancelled` when
+ * the dialog closes without joining. */
 export function openRoomDialog(
   defaults: JoinRequest,
   join: (request: JoinRequest) => void,
+  cancelled: () => void = () => {},
 ): RoomDialog {
+  let joined = false;
   const dialog = document.createElement("dialog");
   dialog.className = "room-dialog";
   const form = document.createElement("form");
@@ -117,7 +120,12 @@ export function openRoomDialog(
     confirm.disabled = true;
     join({ room: room.value.trim(), password: password.value, name: name.value.trim() });
   });
-  dialog.addEventListener("close", () => dialog.remove());
+  dialog.addEventListener("close", () => {
+    dialog.remove();
+    if (!joined) {
+      cancelled();
+    }
+  });
   dialog.showModal();
   room.focus();
 
@@ -129,6 +137,7 @@ export function openRoomDialog(
       password.select();
     },
     close(): void {
+      joined = true;
       dialog.close();
     },
   };

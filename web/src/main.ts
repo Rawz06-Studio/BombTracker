@@ -149,10 +149,28 @@ async function start(): Promise<void> {
 
   let room: RoomConnection | null = null;
   let dialog: RoomDialog | null = null;
+  // A session started behind the Join dialog, shown only once the room is
+  // joined (docs/07-interface.md §3.1): no tracker behind the dialog.
+  let waitingForRoom = false;
 
   // After every message of the room: redraw, and settle the dialog.
   const roomChanged = (): void => {
     const view = engine.roomStatus().room;
+    if (waitingForRoom) {
+      if (view?.status === "connected") {
+        waitingForRoom = false;
+        dialog?.close();
+        dialog = null;
+        sessionId = newSessionId();
+        navigate(trackerOf(sessionId, view.name));
+        saveSoon();
+      } else if (view?.status === "refused") {
+        dialog?.refused(refusalText(view.refusal));
+        room?.leave();
+        room = null;
+      }
+      return;
+    }
     toolbar.updateRoom(view);
     redraw();
     saveSoon();
@@ -184,6 +202,25 @@ async function start(): Promise<void> {
     dialog = openRoomDialog(
       { room: roomName, password: "", name: engine.settingsSave().playerName },
       join,
+    );
+  };
+
+  /** Starts a session with `open` behind the Join dialog, over the screen
+   * shown now; the tracker appears once the room is joined. */
+  const joinBeforeShowing = (open: () => void, roomName: string): void => {
+    open();
+    waitingForRoom = true;
+    dialog = openRoomDialog(
+      { room: roomName, password: "", name: engine.settingsSave().playerName },
+      join,
+      () => {
+        if (waitingForRoom) {
+          waitingForRoom = false;
+          room?.leave();
+          room = null;
+        }
+        dialog = null;
+      },
     );
   };
 
@@ -421,6 +458,7 @@ async function start(): Promise<void> {
           showHome();
         },
         newTracker: () => navigate(screenPlace("new")),
+        home: () => showHome(),
         // A preset or a free composition first, then the room (docs/07-interface.md §3.1).
         joinRoom: () =>
           openRoomChoice(engine.presets().presets, (choice) => {
@@ -429,11 +467,19 @@ async function start(): Promise<void> {
               navigate(screenPlace("new"));
               return;
             }
-            startSession(() => engine.startPreset(choice.preset));
-            openJoinDialog("");
+            joinBeforeShowing(() => engine.startPreset(choice.preset), "");
           }),
         loadOpenRooms: () => fetchOpenRooms(engine, roomServer()),
-        openRoom: (name) => navigate(trackerOf(null, name)),
+        // A room already shared reopens its session; otherwise the Join
+        // dialog comes first, over the home screen.
+        openRoom: (name) => {
+          const known = recent.sessions.find((session) => session.room === name);
+          if (known !== undefined) {
+            navigate(trackerOf(known.id, name));
+          } else {
+            joinBeforeShowing(() => engine.startDefault(), name);
+          }
+        },
         showUpdate: () => {
           if (availableUpdate !== null) {
             offerUpdate(availableUpdate);
@@ -455,6 +501,7 @@ async function start(): Promise<void> {
       { packs: engine.packStatuses().packs, sources, folder: await host.packsFolder() },
       {
         back: () => navigation.back(),
+        home: () => goHome(),
         reload: () => {
           loadAll()
             .then(() => showPacks())
@@ -485,6 +532,7 @@ async function start(): Promise<void> {
       },
       {
         back: () => navigation.back(),
+        home: () => goHome(),
         setPlayerName: (name) => {
           engine.setPlayerName(name);
           saveSettings();
@@ -548,11 +596,14 @@ async function start(): Promise<void> {
       { presets: engine.presets().presets, packs: engine.layoutChoices().packs },
       {
         back: () => navigation.back(),
+        home: () => goHome(),
         start: (choice) => {
-          startSession(() => engine.startComposition(choice.preset, choice.layouts));
+          const compose = (): void => engine.startComposition(choice.preset, choice.layouts);
           if (joinAfterComposition) {
             joinAfterComposition = false;
-            openJoinDialog("");
+            joinBeforeShowing(compose, "");
+          } else {
+            startSession(compose);
           }
         },
         saveAsPreset: (choice) =>
@@ -614,21 +665,17 @@ async function start(): Promise<void> {
 
   /**
    * Opens the link of a room: the session already shared in it if there is
-   * one, else a new session, then the Join room dialog (§3.6).
+   * one, else the Join room dialog over the home screen, the tracker coming
+   * once the room is joined (§3.1, §3.6). Returns null in that case.
    */
-  const openRoomLink = async (roomName: string): Promise<Place> => {
+  const openRoomLink = async (roomName: string): Promise<Place | null> => {
     const known = recent.sessions.find((session) => session.room === roomName);
     const reopened = known === undefined ? null : await reopenSession(known.id);
     if (reopened !== null) {
       return reopened;
     }
-    engine.startDefault();
-    const id: string = newSessionId();
-    sessionId = id;
-    showTracker();
-    saveSoon();
-    openJoinDialog(roomName);
-    return trackerOf(id, roomName);
+    joinBeforeShowing(() => engine.startDefault(), roomName);
+    return null;
   };
 
   // The window remembers where it is, for the next launch and for the

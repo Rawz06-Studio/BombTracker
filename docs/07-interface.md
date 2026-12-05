@@ -84,7 +84,8 @@
 - [A] *Join room* demande d'abord **ce qu'on ouvre** : un preset (parmi ceux de l'accueil), ou une composition libre (l'écran de composition, §3.2) si on le veut vraiment ; puis la fenêtre *Join room*. Si la room existe, sa composition remplace ensuite celle choisie ; si elle est créée, c'est la composition choisie qui est partagée. *(Retour de RawZ06 : avant, on ne pouvait créer qu'une room « standard ».)*
 - [A] **Online sessions** : une section à part, sous les sessions récentes (qui restent locales), liste les **rooms ouvertes** sur le serveur (06 §6.3) : nom, titre de la composition, nombre de participants, 🔒 si elle a un mot de passe. Un clic ouvre la fenêtre *Join room* pré-remplie. [P] La liste se charge à l'ouverture de l'accueil, avec un bouton pour la rafraîchir ; hors ligne, la section dit que le serveur est injoignable.
 - [P] ⌂ dans la barre d'outils et `Ctrl+H` ramènent à l'accueil après avoir sauvegardé ; dans une room, on confirme d'abord, car on la quitte.
-- [P] Un lien de room (`/room/<nom>`, §2, §3.6) n'ouvre pas l'accueil mais directement le tracker et la fenêtre *Join room*.
+- [A] Rejoindre une room (bouton *Join room*, clic sur une room ouverte, lien de room `/room/<nom>`) affiche d'abord la fenêtre *Join room* **par-dessus l'écran en cours**, sans tracker derrière ; le tracker s'ouvre une fois la room rejointe, et *Cancel* laisse l'écran tel quel. Un lien de room dont la session est déjà dans les sessions récentes rouvre cette session. *(Retour de RawZ06 : un tracker en fond derrière la fenêtre était incohérent.)*
+- [A] Le **logo** en haut à gauche de chaque écran (accueil, composition, réglages, packs) ramène à l'accueil. *(Retour de RawZ06.)*
 
 ### 3.2 Composition [P]
 
