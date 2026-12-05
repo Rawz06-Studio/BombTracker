@@ -3,6 +3,8 @@
 All notable changes to RawZTracker, one entry per merged pull request.
 The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.11.49] - 2026-12-05
+
 ## [0.10.47] - 2026-12-05
 
 ## [0.9.45] - 2026-12-05
