@@ -200,6 +200,7 @@ pub enum ShortcutName {
     Escape,
     Home,
     JoinRoom,
+    PopOut,
 }
 
 /// The shortcut of a key, if any.

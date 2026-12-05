@@ -25,6 +25,7 @@ import {
   screenPlace,
   trackerOf,
 } from "./navigation.js";
+import { openPopOut, popOutAddress, takePopOut } from "./pop-out.js";
 import { listenToArranging } from "./renderer/arrange.js";
 import { renderComposition } from "./renderer/composition.js";
 import { showDiagnostics } from "./renderer/diagnostics.js";
@@ -152,6 +153,8 @@ async function start(): Promise<void> {
   // A session started behind the Join dialog, shown only once the room is
   // joined (docs/07-interface.md §3.1): no tracker behind the dialog.
   let waitingForRoom = false;
+  // What the player last joined with, for the small window of Ctrl+L.
+  let lastJoin: JoinRequest | null = null;
 
   // After every message of the room: redraw, and settle the dialog.
   const roomChanged = (): void => {
@@ -193,6 +196,7 @@ async function start(): Promise<void> {
 
   const join = (request: JoinRequest): void => {
     room?.leave();
+    lastJoin = request;
     engine.setPlayerName(request.name);
     saveSettings();
     room = connectRoom(engine, request, roomServer(), roomChanged);
@@ -203,6 +207,29 @@ async function start(): Promise<void> {
       { room: roomName, password: "", name: engine.settingsSave().playerName },
       join,
     );
+  };
+
+  /** Ctrl+L in the browser: the tracker and its room move into a small
+   * window; this tab goes back home (docs/07-interface.md §3.3). */
+  const popOut = async (): Promise<void> => {
+    if (host.window !== null || sessionId === null || tracker.hidden) {
+      return;
+    }
+    const id = sessionId;
+    const inRoom = room !== null ? lastJoin : null;
+    const size = trackerSize(tracker);
+    const opened = openPopOut(id, inRoom, size.width, size.height);
+    if (opened === null) {
+      window.alert("The browser blocked the small window: allow pop-ups for this site.");
+      return;
+    }
+    window.clearTimeout(saveTimer);
+    await saveNow();
+    room?.leave();
+    room = null;
+    sessionId = null;
+    opened.location.href = popOutAddress(id);
+    goHome();
   };
 
   /** Starts a session with `open` behind the Join dialog, over the screen
@@ -393,6 +420,9 @@ async function start(): Promise<void> {
         return;
       case "joinRoom":
         openJoinDialog(engine.roomStatus().room?.name ?? "");
+        return;
+      case "popOut":
+        popOut().catch((error: unknown) => console.error(error));
         return;
       case "escape":
         if (engine.view().tree?.arranging) {
@@ -654,6 +684,14 @@ async function start(): Promise<void> {
     engine.restoreSession(saved);
     sessionId = id;
     showTracker();
+    // The small window of Ctrl+L joins the room of its tab, without asking.
+    const handedOver = takePopOut(id);
+    if (handedOver !== undefined) {
+      if (handedOver !== null) {
+        join(handedOver);
+      }
+      return trackerOf(id, handedOver?.room ?? null);
+    }
     // A shared session goes back to its room, after the player confirms.
     const sharedRoom: string | null =
       recent.sessions.find((known) => known.id === id)?.room ?? null;

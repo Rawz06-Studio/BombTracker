@@ -50,16 +50,19 @@ pub enum Shortcut {
     Home,
     /// Open the "Join room" dialog.
     JoinRoom,
+    /// Move the tracker into a small window of its own (browser only).
+    PopOut,
 }
 
 /// Every shortcut, in the order of the settings screen.
-pub const ALL_SHORTCUTS: [Shortcut; 7] = [
+pub const ALL_SHORTCUTS: [Shortcut; 8] = [
     Shortcut::Escape,
     Shortcut::Undo,
     Shortcut::Redo,
     Shortcut::ToggleArranging,
     Shortcut::Reset,
     Shortcut::JoinRoom,
+    Shortcut::PopOut,
     Shortcut::Home,
 ];
 
@@ -74,6 +77,7 @@ impl Shortcut {
             Shortcut::Escape => "Show the toolbar, close",
             Shortcut::Home => "Home",
             Shortcut::JoinRoom => "Join a room",
+            Shortcut::PopOut => "Small window (browser)",
         }
     }
 }
@@ -125,6 +129,7 @@ impl Bindings {
                 (Shortcut::Reset, press("r", true, true)),
                 (Shortcut::JoinRoom, press("j", true, false)),
                 (Shortcut::Home, press("h", true, false)),
+                (Shortcut::PopOut, press("l", true, false)),
             ],
         }
     }
@@ -139,6 +144,17 @@ impl Bindings {
             }
         }
         bindings
+    }
+
+    /// Gives `shortcut` its standard keys that no other shortcut uses: for a
+    /// shortcut added after the player's bindings were saved.
+    pub fn add_standard_keys(&mut self, shortcut: Shortcut) {
+        let standard: Bindings = Bindings::standard();
+        for key in standard.keys_of(shortcut) {
+            if self.shortcut_for(key).is_none() {
+                self.keys.push((shortcut, key.clone()));
+            }
+        }
     }
 
     pub fn entries(&self) -> &[(Shortcut, KeyPress)] {
@@ -183,6 +199,21 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_new_shortcut_gets_its_standard_key_when_free() {
+        let mut bindings: Bindings =
+            Bindings::from_entries(vec![(Shortcut::Home, press("h", true, false))]);
+
+        bindings.add_standard_keys(Shortcut::PopOut);
+        bindings.add_standard_keys(Shortcut::Home);
+
+        assert_eq!(
+            bindings.shortcut_for(&press("l", true, false)),
+            Some(Shortcut::PopOut)
+        );
+        assert_eq!(bindings.keys_of(Shortcut::Home).len(), 1);
+    }
+
+    #[test]
     fn the_usual_shortcuts_are_known() {
         let bindings: Bindings = Bindings::standard();
         let find = |key: &str, command: bool, shift: bool| {
@@ -195,6 +226,7 @@ mod tests {
         assert_eq!(find("R", true, true), Some(Shortcut::Reset));
         assert_eq!(find("h", true, false), Some(Shortcut::Home));
         assert_eq!(find("j", true, false), Some(Shortcut::JoinRoom));
+        assert_eq!(find("l", true, false), Some(Shortcut::PopOut));
         assert_eq!(find("Escape", false, false), Some(Shortcut::Escape));
     }
 

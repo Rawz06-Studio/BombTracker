@@ -150,6 +150,8 @@ L'écran principal. Par défaut, **il n'affiche que les layouts**.
 
 **Comportement des items** : celui défini par le layout (04 §3.4 ; clic gauche avance, clic droit recule, clic milieu change la marque, molette pour les compteurs).
 
+- [A] **Petite fenêtre** (`Ctrl+L`, navigateur seulement) : le tracker passe dans une fenêtre popup du navigateur, sans barres, à la taille du tracker. Elle reprend la session et sa room, sans redemander le mot de passe (il passe par le stockage de session du navigateur, jamais sur le disque) ; l'onglet revient à l'accueil et quitte la room. Sur le desktop, la fenêtre est déjà à la taille du tracker : le raccourci ne fait rien. *(Retour de RawZ06.)*
+
 ### 3.4 Mode disposition [P]
 
 Activé par *Arrange* ou `Ctrl+E`. Le tracker reste visible, avec en surimpression :
@@ -306,6 +308,7 @@ Le panneau disparaît dès que le pack redevient valide. Les avertissements sont
 | `Ctrl+Shift+R` | Reset (avec confirmation) |
 | `Ctrl+J` | Rejoindre une room |
 | `Ctrl+H` | Retour à l'accueil |
+| `Ctrl+L` | Navigateur : le tracker passe dans une petite fenêtre (§3.3) |
 
 Sur macOS, `Cmd` remplace `Ctrl`. Toutes ces touches se changent dans les réglages (§3.8).
 

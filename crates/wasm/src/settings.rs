@@ -7,7 +7,9 @@ use tracker_application::settings::{ServerAddress, Settings, WindowPlace};
 use tracker_application::shortcuts::{ALL_SHORTCUTS, Bindings, KeyPress, Shortcut};
 
 /// The version of the settings format; increase it when the format changes.
-pub const SETTINGS_VERSION: u32 = 1;
+pub const SETTINGS_VERSION: u32 = 2;
+/// The shortcuts each version added, with their standard keys for older saves.
+const SHORTCUTS_ADDED_IN_2: [Shortcut; 1] = [Shortcut::PopOut];
 
 pub fn save(settings: &Settings) -> SettingsSave {
     SettingsSave {
@@ -64,6 +66,11 @@ pub fn settings(saved: SettingsSave) -> Settings {
             .map(|entry| (shortcut(entry.shortcut), key_press(entry.key)))
             .collect(),
     );
+    if saved.version < 2 {
+        for added in SHORTCUTS_ADDED_IN_2 {
+            settings.bindings.add_standard_keys(added);
+        }
+    }
     settings.always_on_top = saved.always_on_top;
     settings.window = saved.window.map(window_place);
     settings.check_updates = saved.check_updates;
@@ -113,6 +120,7 @@ pub fn shortcut_name(shortcut: Shortcut) -> ShortcutName {
         Shortcut::Escape => ShortcutName::Escape,
         Shortcut::Home => ShortcutName::Home,
         Shortcut::JoinRoom => ShortcutName::JoinRoom,
+        Shortcut::PopOut => ShortcutName::PopOut,
     }
 }
 
@@ -125,6 +133,7 @@ pub fn shortcut(name: ShortcutName) -> Shortcut {
         ShortcutName::Escape => Shortcut::Escape,
         ShortcutName::Home => Shortcut::Home,
         ShortcutName::JoinRoom => Shortcut::JoinRoom,
+        ShortcutName::PopOut => Shortcut::PopOut,
     }
 }
 
