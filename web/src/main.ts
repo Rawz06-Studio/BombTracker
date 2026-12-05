@@ -35,6 +35,7 @@ import { renderPacks } from "./renderer/packs.js";
 import { render, trackerSize } from "./renderer/render.js";
 import {
   type JoinRequest,
+  openRoomChoice,
   openRoomDialog,
   type RoomDialog,
   refusalText,
@@ -360,6 +361,8 @@ async function start(): Promise<void> {
   });
 
   const onHome = (): boolean => !home.hidden;
+  // "Join room" with a free composition: the room dialog opens once it starts.
+  let joinAfterComposition = false;
   let availableUpdate: UpdateInfo | null = null;
   // Draws the screen shown in place of the tracker again, after a pack reload.
   let refreshScreen = (): void => {};
@@ -387,6 +390,7 @@ async function start(): Promise<void> {
 
   const showHome = (): void => {
     refreshScreen = showHome;
+    joinAfterComposition = false;
     leaveTrackerView();
     renderHome(
       home,
@@ -409,10 +413,17 @@ async function start(): Promise<void> {
           showHome();
         },
         newTracker: () => navigate(screenPlace("new")),
-        joinRoom: () => {
-          startSession(() => engine.startDefault());
-          openJoinDialog("");
-        },
+        // A preset or a free composition first, then the room (docs/07-interface.md §3.1).
+        joinRoom: () =>
+          openRoomChoice(engine.presets().presets, (choice) => {
+            if (choice === "composition") {
+              joinAfterComposition = true;
+              navigate(screenPlace("new"));
+              return;
+            }
+            startSession(() => engine.startPreset(choice.preset));
+            openJoinDialog("");
+          }),
         showUpdate: () => {
           if (availableUpdate !== null) {
             offerUpdate(availableUpdate);
@@ -527,8 +538,13 @@ async function start(): Promise<void> {
       { presets: engine.presets().presets, packs: engine.layoutChoices().packs },
       {
         back: () => navigation.back(),
-        start: (choice) =>
-          startSession(() => engine.startComposition(choice.preset, choice.layouts)),
+        start: (choice) => {
+          startSession(() => engine.startComposition(choice.preset, choice.layouts));
+          if (joinAfterComposition) {
+            joinAfterComposition = false;
+            openJoinDialog("");
+          }
+        },
         saveAsPreset: (choice) =>
           savePreset((name) => engine.chosenPresetFile(name, choice.preset, choice.layouts)),
       },

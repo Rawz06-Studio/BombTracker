@@ -133,3 +133,64 @@ export function openRoomDialog(
     },
   };
 }
+
+/** A preset the player can open before joining a room. */
+export interface RoomPresetChoice {
+  id: string;
+  name: string;
+  packName: string;
+}
+
+/**
+ * Asks what to open before joining a room: a preset, or a free composition
+ * (docs/07-interface.md §3.1). If the room exists, its layouts replace the
+ * choice; if it is new, the choice is what the room shares.
+ */
+export function openRoomChoice(
+  presets: RoomPresetChoice[],
+  choose: (choice: { preset: string } | "composition") => void,
+): void {
+  const dialog = document.createElement("dialog");
+  dialog.className = "room-dialog room-choice";
+  const form = document.createElement("form");
+  form.method = "dialog";
+  const title = document.createElement("h2");
+  title.textContent = "Join room";
+  const info = document.createElement("p");
+  info.className = "room-dialog-info";
+  info.textContent =
+    "Which tracker do you open? A new room shares it; an existing room replaces it with its own.";
+  const choiceButton = (label: string, detail: string, onClick: () => void): HTMLButtonElement => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "room-choice-option";
+    const name = document.createElement("strong");
+    name.textContent = label;
+    const small = document.createElement("small");
+    small.textContent = detail;
+    button.append(name, small);
+    button.addEventListener("click", () => {
+      dialog.close();
+      onClick();
+    });
+    return button;
+  };
+  const options = presets.map((preset) =>
+    choiceButton(preset.name, preset.packName, () => choose({ preset: preset.id })),
+  );
+  const free = choiceButton("Choose layouts…", "Your own composition", () => choose("composition"));
+  free.classList.add("room-choice-free");
+  const cancel = document.createElement("button");
+  cancel.type = "button";
+  cancel.textContent = "Cancel";
+  cancel.addEventListener("click", () => dialog.close());
+  const buttons = document.createElement("div");
+  buttons.className = "room-dialog-buttons";
+  buttons.append(cancel);
+  form.append(title, info, ...options, free, buttons);
+  dialog.append(form);
+  document.body.append(dialog);
+  dialog.addEventListener("close", () => dialog.remove());
+  dialog.showModal();
+  options[0]?.focus();
+}

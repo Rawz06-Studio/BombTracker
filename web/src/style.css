@@ -272,6 +272,23 @@ body:has(#tracker:not([hidden])) {
   color: #e06060;
 }
 
+.room-choice-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  text-align: left;
+}
+
+.room-choice-option small {
+  opacity: 0.6;
+  font-size: 11px;
+}
+
+.room-dialog button.room-choice-free {
+  border-style: dashed;
+}
+
 .room-dialog-buttons {
   display: flex;
   gap: 8px;
