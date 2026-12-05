@@ -7,6 +7,7 @@ import type {
   PresetView,
   RecentSessionView,
 } from "../engine/tracker_wasm.js";
+import { brandTitle } from "./brand.js";
 
 export interface HomeContent {
   version: string;
@@ -22,6 +23,8 @@ export interface HomeActions {
   forgetRecent(id: string): void;
   newTracker(): void;
   joinRoom(): void;
+  /** The logo: the home screen again. */
+  home(): void;
   /** The open rooms of the server; rejects when it cannot be reached. */
   loadOpenRooms(): Promise<OpenRoomView[]>;
   openRoom(name: string): void;
@@ -190,7 +193,7 @@ export function renderHome(element: HTMLElement, content: HomeContent, actions: 
     update.addEventListener("click", actions.showUpdate);
     corner.append(update);
   }
-  header.append(create("h1", "home-title", "BombTracker"), corner);
+  header.append(brandTitle("BombTracker", actions.home), corner);
 
   const sections: HTMLElement[] = [];
   if (content.recent.length > 0) {

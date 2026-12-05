@@ -2,6 +2,7 @@
 // from nothing, tick the layouts, then start. The engine builds the
 // composition from these choices; this file only keeps what is ticked.
 import type { PackLayoutsView, PresetView } from "../engine/tracker_wasm.js";
+import { brandTitle } from "./brand.js";
 
 export interface CompositionContent {
   presets: PresetView[];
@@ -16,6 +17,8 @@ export interface CompositionChoice {
 
 export interface CompositionActions {
   back(): void;
+  /** The logo: back to the home screen. */
+  home(): void;
   start(choice: CompositionChoice): void;
   saveAsPreset(choice: CompositionChoice): void;
 }
@@ -65,7 +68,7 @@ export function renderComposition(
   back.type = "button";
   back.addEventListener("click", actions.back);
   const header = create("header", "home-header");
-  header.append(create("h1", "home-title", "New tracker"), back);
+  header.append(brandTitle("New tracker", actions.home), back);
 
   const select = presetSelect(content.presets, preset);
   const presetLine = create("label", "compose-line", "Start from preset ");

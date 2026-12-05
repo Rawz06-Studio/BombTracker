@@ -1,6 +1,7 @@
 // The packs screen (docs/07-interface.md §3.9): the installed packs and how
 // their last reading went. The engine keeps the statuses; this file draws them.
 import type { PackStatusView } from "../engine/tracker_wasm.js";
+import { brandTitle } from "./brand.js";
 
 export interface PacksContent {
   packs: PackStatusView[];
@@ -12,6 +13,8 @@ export interface PacksContent {
 
 export interface PacksActions {
   back(): void;
+  /** The logo: back to the home screen. */
+  home(): void;
   reload(): void;
   openFolder(): void;
 }
@@ -94,7 +97,7 @@ export function renderPacks(
   back.type = "button";
   back.addEventListener("click", actions.back);
   const header = create("header", "home-header");
-  header.append(create("h1", "home-title", "Packs"), back);
+  header.append(brandTitle("Packs", actions.home), back);
 
   const list = create("div", "pack-list");
   list.append(...content.packs.map((pack) => packCard(pack, content.sources.get(pack.folder))));

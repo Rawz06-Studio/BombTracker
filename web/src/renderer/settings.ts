@@ -1,6 +1,7 @@
 // The settings screen (docs/07-interface.md §3.8). The engine checks and keeps
 // every value; this file draws the fields and passes what the player types.
 import type { KeyInput, ShortcutEntryView, ShortcutName } from "../engine/tracker_wasm.js";
+import { brandTitle } from "./brand.js";
 
 export interface SettingsContent {
   playerName: string;
@@ -19,6 +20,8 @@ export interface SettingsContent {
 
 export interface SettingsActions {
   back(): void;
+  /** The logo: back to the home screen. */
+  home(): void;
   setPlayerName(name: string): void;
   /** Returns why the address was refused, if it was. */
   setServer(address: string): string | undefined;
@@ -273,7 +276,7 @@ export function renderSettings(
   back.type = "button";
   back.addEventListener("click", actions.back);
   const header = create("header", "home-header");
-  header.append(create("h1", "home-title", "Settings"), back);
+  header.append(brandTitle("Settings", actions.home), back);
 
   const body = create("div", "home-body settings-body");
   body.append(

@@ -660,11 +660,34 @@ body:has(#tracker:not([hidden])) {
 
 .home-header {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   padding: 16px clamp(16px, 4vw, 48px);
   border-bottom: 1px solid rgb(255 255 255 / 12%);
+}
+
+.home-brand {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.home-logo {
+  display: flex;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+.home-logo img {
+  width: 30px;
+  height: 30px;
+}
+
+.home-logo:hover img {
+  filter: brightness(1.25);
 }
 
 .home-title {
