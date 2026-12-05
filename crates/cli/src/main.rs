@@ -9,7 +9,7 @@ use std::process::ExitCode;
 use tracker_pack::diagnostic::{Diagnostic, Severity};
 use tracker_pack::disk::read_folder;
 use tracker_pack::files::PackFiles;
-use tracker_pack::pack::{PackReport, read_pack};
+use tracker_pack::pack::{PackReport, read_packs};
 
 const USAGE: &str = "\
 Usage:
@@ -64,21 +64,25 @@ fn main() -> ExitCode {
     }
 }
 
-/// Validates each pack folder; fails if any of them has an error.
+/// Validates the pack folders together, so that a pack finds the packs it
+/// requires among them; fails if any of them has an error.
 fn validate(folders: &[String]) -> ExitCode {
     let mut failed: bool = false;
+    let mut read: Vec<(&String, PackFiles)> = Vec::new();
     for folder in folders {
-        let files: PackFiles = match read_folder(Path::new(folder)) {
-            Ok(files) => files,
+        match read_folder(Path::new(folder)) {
+            Ok(files) => read.push((folder, files)),
             Err(error) => {
                 eprintln!("error: cannot read {folder}: {error}");
                 failed = true;
-                continue;
             }
-        };
-        let report: PackReport = read_pack(&files);
+        }
+    }
+    let all: Vec<&PackFiles> = read.iter().map(|(_, files)| files).collect();
+    let reports: Vec<PackReport> = read_packs(&all);
+    for ((folder, files), report) in read.iter().zip(&reports) {
         for diagnostic in &report.diagnostics {
-            println!("{}\n", diagnostic.with_source(&files));
+            println!("{}\n", diagnostic.with_source(files));
         }
         let errors: usize = count(&report.diagnostics, Severity::Error);
         let warnings: usize = count(&report.diagnostics, Severity::Warning);

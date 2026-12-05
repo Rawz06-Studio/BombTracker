@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=../../../schemas/layout.schema.json
+# The twelve songs, in the slots of the same name of any background.
+# A right click checks the song's location.
+fragment: true
+game: oot
+place:
+  - { item: zeldas-lullaby, on: { right_click: cycle_mark } }
+  - { item: eponas-song, on: { right_click: cycle_mark } }
+  - { item: sarias-song, on: { right_click: cycle_mark } }
+  - { item: suns-song, on: { right_click: cycle_mark } }
+  - { item: song-of-time, on: { right_click: cycle_mark } }
+  - { item: song-of-storms, on: { right_click: cycle_mark } }
+  - { item: minuet-of-forest, on: { right_click: cycle_mark } }
+  - { item: bolero-of-fire, on: { right_click: cycle_mark } }
+  - { item: serenade-of-water, on: { right_click: cycle_mark } }
+  - { item: requiem-of-spirit, on: { right_click: cycle_mark } }
+  - { item: nocturne-of-shadow, on: { right_click: cycle_mark } }
+  - { item: prelude-of-light, on: { right_click: cycle_mark } }

@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=../../schemas/pack.schema.json
+id: oot
+name: Ocarina of Time
+version: 0.2.0
+tracker: "0.0"
+authors: [RawZ06]
+description: Ocarina of Time Randomizer. The game, the OoT 64 tracker, keys, hints and notes.
+
+games: [oot]
+layouts: [oot64, keys, notes, hints]
+presets: [standard, keysanity, hints]
+illustration: illustration

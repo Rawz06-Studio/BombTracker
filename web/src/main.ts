@@ -46,7 +46,7 @@ import { openUpdateDialog } from "./renderer/update-dialog.js";
 import { connectRoom, type RoomConnection, roomLink, roomServerUrl } from "./room.js";
 
 /** The pack loaded first: its first preset is what "New tracker" opens. */
-const DEFAULT_PACK = "oot-standard";
+const DEFAULT_PACK = "oot";
 
 /** Waits this long after a file change, since editors write in several steps. */
 const RELOAD_DELAY_MS = 150;
@@ -246,10 +246,12 @@ async function start(): Promise<void> {
     showDiagnostics(panel, all, failed && engine.view().tree !== undefined);
   };
 
-  const load = async (packId: string): Promise<void> => {
+  /** Loads a pack; returns whether it loaded. */
+  const load = async (packId: string): Promise<boolean> => {
     const result = engine.loadPack(packId, await host.readPackFiles(packId));
     diagnosticsByPack.set(packId, result.diagnostics);
     showAllDiagnostics();
+    return result.ok;
   };
 
   listenToInputs(tracker, send);
@@ -726,9 +728,25 @@ async function start(): Promise<void> {
     const ordered = [...packs].sort((left, right) =>
       left.id === DEFAULT_PACK ? -1 : right.id === DEFAULT_PACK ? 1 : 0,
     );
+    let waiting: string[] = [];
     for (const pack of ordered) {
       sources.set(pack.id, pack.source);
-      await load(pack.id);
+      if (!(await load(pack.id))) {
+        waiting.push(pack.id);
+      }
+    }
+    // A pack read before the packs it requires loads once they are there.
+    while (waiting.length > 0) {
+      const failed: string[] = [];
+      for (const id of waiting) {
+        if (!(await load(id))) {
+          failed.push(id);
+        }
+      }
+      if (failed.length === waiting.length) {
+        break;
+      }
+      waiting = failed;
     }
     return packs.length;
   };

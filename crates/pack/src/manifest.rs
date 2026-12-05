@@ -2,7 +2,7 @@
 
 use crate::diagnostic::{Diagnostics, Position};
 use crate::read::{self, MapReader};
-use crate::yaml::Node;
+use crate::yaml::{Node, Value};
 use tracker_domain::id::{Identifier, PackId};
 
 /// The manifest file name, at the root of every pack.
@@ -22,9 +22,38 @@ pub struct Manifest {
     pub games: Vec<Identifier>,
     pub layouts: Vec<Identifier>,
     pub presets: Vec<Identifier>,
+    /// The packs this one needs, such as the pack of its game.
+    pub requires: Vec<Requirement>,
     /// The name of the image of `images/` shown on the home screen, as
     /// written, to be found once the pack's files are known.
     pub illustration: Option<Node>,
+}
+
+/// A pack another pack needs, and its lowest version (docs/05-format-packs.md §3).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Requirement {
+    pub pack: PackId,
+    /// `>= 2.0` as written, its numbers being `[2, 0]`.
+    pub written: String,
+    pub minimum: Vec<u32>,
+    pub position: Position,
+}
+
+impl Requirement {
+    /// Whether `version` (`x.y.z`) meets this requirement: the same major
+    /// version, since a new major one breaks the packs that use it
+    /// (docs/03-rules.md §7.2), and no older than the minimum.
+    pub fn accepts(&self, version: &str) -> bool {
+        let numbers: Vec<u32> = version
+            .split('.')
+            .map(|part| part.parse::<u32>().unwrap_or(0))
+            .collect();
+        let at = |list: &[u32], index: usize| -> u32 { list.get(index).copied().unwrap_or(0) };
+        if at(&numbers, 0) != at(&self.minimum, 0) {
+            return false;
+        }
+        (at(&numbers, 1), at(&numbers, 2)) >= (at(&self.minimum, 1), at(&self.minimum, 2))
+    }
 }
 
 /// Reads the manifest, or `None` if a required field cannot be read.
@@ -61,6 +90,10 @@ pub fn read_manifest(node: &Node, diagnostics: &mut Diagnostics) -> Option<Manif
         Some(value) => read::identifiers(value, diagnostics),
         None => Vec::new(),
     };
+    let requires: Vec<Requirement> = match map.optional("requires") {
+        Some(value) => read_requirements(value, diagnostics),
+        None => Vec::new(),
+    };
     let illustration: Option<Node> = map.optional("illustration").cloned();
     map.finish(diagnostics);
     Some(Manifest {
@@ -73,8 +106,48 @@ pub fn read_manifest(node: &Node, diagnostics: &mut Diagnostics) -> Option<Manif
         games,
         layouts,
         presets,
+        requires,
         illustration,
     })
+}
+
+/// `requires: { oot: ">= 0.1" }`: each pack and the lowest version it needs.
+fn read_requirements(node: &Node, diagnostics: &mut Diagnostics) -> Vec<Requirement> {
+    let Value::Map(entries) = &node.value else {
+        diagnostics.error(
+            &node.position,
+            "`requires` is a map of packs and versions, like `oot: \">= 0.1\"`".to_string(),
+        );
+        return Vec::new();
+    };
+    entries
+        .iter()
+        .filter_map(|(key, value)| {
+            let pack: Identifier = read::identifier_from(&key.text, &key.position, diagnostics)?;
+            let written: String = read::text(value, diagnostics)?;
+            let minimum: Option<Vec<u32>> = written
+                .trim()
+                .trim_start_matches(">=")
+                .trim()
+                .split('.')
+                .map(|part| part.parse::<u32>().ok())
+                .collect::<Option<Vec<u32>>>()
+                .filter(|numbers| (1..=3).contains(&numbers.len()));
+            let Some(minimum) = minimum else {
+                diagnostics.error(
+                    &value.position,
+                    format!("`{written}` is not a version requirement: write it like \">= 0.1\""),
+                );
+                return None;
+            };
+            Some(Requirement {
+                pack: PackId::new(pack),
+                written,
+                minimum,
+                position: key.position.clone(),
+            })
+        })
+        .collect()
 }
 
 /// A version made of `parts` whole numbers separated by dots, written as a text.
@@ -158,5 +231,29 @@ mod tests {
             diagnostics.as_slice()[0].message,
             "expected a text: write this decimal number in quotes"
         );
+    }
+
+    #[test]
+    fn required_packs_are_read_with_their_lowest_version() {
+        let (manifest, diagnostics) = read(
+            "id: oot-compact\nname: OoT Compact\nversion: 0.1.0\ntracker: \"0.1\"\nrequires:\n  oot: \">= 0.2\"\n",
+        );
+
+        assert!(!diagnostics.has_errors());
+        let requirement = &manifest.unwrap().requires[0];
+        assert_eq!(requirement.pack.as_str(), "oot");
+        assert_eq!(requirement.minimum, vec![0, 2]);
+    }
+
+    #[test]
+    fn a_requirement_needs_the_same_major_version_and_no_older() {
+        let (manifest, _) =
+            read("id: a\nname: A\nversion: 1.0.0\ntracker: \"0.1\"\nrequires: { oot: \"2.1\" }\n");
+        let requirement = &manifest.unwrap().requires[0];
+
+        assert!(requirement.accepts("2.1.0"));
+        assert!(requirement.accepts("2.4.3"));
+        assert!(!requirement.accepts("2.0.9"));
+        assert!(!requirement.accepts("3.0.0"));
     }
 }

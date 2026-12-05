@@ -36,7 +36,7 @@ use tracker_domain::layout::Action;
 use tracker_domain::theme::Theme;
 use tracker_pack::diagnostic::{Diagnostic, Location, Severity};
 use tracker_pack::files::PackFiles;
-use tracker_pack::pack::{LoadedPack, PackReport, read_pack};
+use tracker_pack::pack::{LoadedPack, PackReport, read_pack_with};
 use tracker_protocol::message::Refusal;
 use tracker_view::tree::ActionName;
 use tracker_view::{build_view, image_ref};
@@ -146,7 +146,8 @@ impl Engine {
     ) -> Result<Ts<LoadResult>, JsError> {
         let input: PackFilesInput = files.to_rust().map_err(js_error)?;
         let read_files: PackFiles = pack_files(input);
-        let report: PackReport = read_pack(&read_files);
+        // The packs it requires are among those already loaded (docs/05 §3).
+        let report: PackReport = read_pack_with(&read_files, &self.packs);
         let about: Option<LoadedPack> = report.pack.clone();
         let mut diagnostics: Vec<DiagnosticView> = report
             .diagnostics

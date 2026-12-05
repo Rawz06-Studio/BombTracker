@@ -6,7 +6,7 @@ screen. RawZTracker draws whatever the packs describe: nothing about a game is
 written in the app itself.
 
 This guide walks through a small pack, then lists every key. The official pack,
-[`packs/oot-standard`](packs/oot-standard), is the reference example: open its
+[`packs/oot`](packs/oot), is the reference example: open its
 files next to this guide.
 
 You need no programming knowledge, only a text editor. The
@@ -182,6 +182,8 @@ games: [oot]                 # folders under games/
 layouts: [items, notes]      # files under layouts/, offered to the player
 presets: [side-by-side]      # files under presets/
 illustration: artwork        # an image of images/, behind the presets on the home screen
+requires:                    # packs this one needs, such as the pack of its game
+  oot: ">= 0.2"
 ```
 
 | Key | Required | When absent |
@@ -190,6 +192,14 @@ illustration: artwork        # an image of images/, behind the presets on the ho
 | `authors`, `description` | no | empty |
 | `games`, `layouts`, `presets` | no | none |
 | `illustration` | no | no artwork |
+| `requires` | no | no other pack needed |
+
+A pack can bring only layouts and use the game of another pack: name that pack
+in `requires` with its lowest version, and write its items as usual. The pack
+loads only when the required pack is installed, in the same major version and
+no older (`>= 0.2` takes 0.2.0 or 0.9.1, not 1.0.0). The official `oot-compact`
+pack works this way with `oot`. Themes, fonts, backgrounds and fragments stay
+in each pack: copy the ones you need.
 
 Only the layouts listed here are offered to the player. Fragments (§6.4) and
 themes are read because a layout names them.
@@ -526,7 +536,7 @@ place:
   left corner), not both.
 - An empty slot gives a warning.
 
-[`packs/oot-standard/backgrounds/oot64.yaml`](packs/oot-standard/backgrounds/oot64.yaml)
+[`packs/oot/backgrounds/oot64.yaml`](packs/oot/backgrounds/oot64.yaml)
 is a complete example.
 
 ## 8. Hints and notes

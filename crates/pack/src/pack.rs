@@ -6,7 +6,7 @@ use crate::diagnostic::{Diagnostic, Diagnostics, Position};
 use crate::files::PackFiles;
 use crate::game::{GameContext, load, read_game};
 use crate::layout::{LayoutContext, ReadState, background_of, read_layout, theme_of};
-use crate::manifest::{MANIFEST_FILE, Manifest, read_manifest};
+use crate::manifest::{MANIFEST_FILE, Manifest, Requirement, read_manifest};
 use crate::preset::{PresetContext, read_preset};
 use crate::suggest::with_suggestion;
 use crate::theme::{decor_image, read_theme};
@@ -50,11 +50,18 @@ pub struct PackReport {
     pub diagnostics: Vec<Diagnostic>,
 }
 
-/// Reads the pack made of `files`.
+/// Reads the pack made of `files`, alone.
 pub fn read_pack(files: &PackFiles) -> PackReport {
+    read_pack_with(files, &[])
+}
+
+/// Reads the pack made of `files`; the packs it `requires` are looked for in
+/// `available`, and their games are known to its layouts.
+pub fn read_pack_with(files: &PackFiles, available: &[LoadedPack]) -> PackReport {
     let mut diagnostics: Diagnostics = Diagnostics::new();
     let mut read_files: BTreeSet<String> = BTreeSet::new();
-    let pack: Option<LoadedPack> = read_everything(files, &mut read_files, &mut diagnostics);
+    let pack: Option<LoadedPack> =
+        read_everything(files, available, &mut read_files, &mut diagnostics);
     warn_about_unused_files(files, &read_files, &mut diagnostics);
     if let Some(loaded) = &pack {
         warn_about_unused_assets(files, loaded, &mut diagnostics);
@@ -66,8 +73,33 @@ pub fn read_pack(files: &PackFiles) -> PackReport {
     }
 }
 
+/// Reads several packs that may need each other: each pass gives every
+/// pack the ones read so far, until no more pack loads.
+pub fn read_packs(all: &[&PackFiles]) -> Vec<PackReport> {
+    let mut reports: Vec<PackReport> = all.iter().map(|files| read_pack(files)).collect();
+    loop {
+        let loaded: Vec<LoadedPack> = reports
+            .iter()
+            .filter_map(|report| report.pack.clone())
+            .collect();
+        let next: Vec<PackReport> = all
+            .iter()
+            .map(|files| read_pack_with(files, &loaded))
+            .collect();
+        let gained: bool = next
+            .iter()
+            .zip(&reports)
+            .any(|(after, before)| after.pack.is_some() && before.pack.is_none());
+        reports = next;
+        if !gained {
+            return reports;
+        }
+    }
+}
+
 fn read_everything(
     files: &PackFiles,
+    available: &[LoadedPack],
     read_files: &mut BTreeSet<String>,
     diagnostics: &mut Diagnostics,
 ) -> Option<LoadedPack> {
@@ -84,7 +116,12 @@ fn read_everything(
         .filter_map(|game| read_game(game, &game_context, read_files, diagnostics))
         .collect();
 
-    let items: BTreeMap<ItemId, ItemDefinition> = games
+    let required_games: Vec<&Game> = required_packs(&manifest.requires, available, diagnostics)
+        .into_iter()
+        .flat_map(|pack| &pack.games)
+        .collect();
+    let known_games: Vec<&Game> = games.iter().chain(required_games).collect();
+    let items: BTreeMap<ItemId, ItemDefinition> = known_games
         .iter()
         .flat_map(|game| {
             game.items
@@ -92,7 +129,7 @@ fn read_everything(
                 .map(|item| (item.id().clone(), item.clone()))
         })
         .collect();
-    let hint_catalogs: BTreeMap<GameId, HintCatalog> = games
+    let hint_catalogs: BTreeMap<GameId, HintCatalog> = known_games
         .iter()
         .map(|game| (game.id.clone(), game.hints.clone()))
         .collect();
@@ -183,6 +220,41 @@ fn read_everything(
         presets,
         illustration,
     })
+}
+
+/// The packs of `requires` among `available`; a missing pack or a version
+/// too old is an error.
+fn required_packs<'a>(
+    requires: &[Requirement],
+    available: &'a [LoadedPack],
+    diagnostics: &mut Diagnostics,
+) -> Vec<&'a LoadedPack> {
+    requires
+        .iter()
+        .filter_map(|requirement| {
+            let Some(pack) = available.iter().find(|pack| pack.id == requirement.pack) else {
+                diagnostics.error(
+                    &requirement.position,
+                    format!(
+                        "this pack needs the pack `{}` {}: install it",
+                        requirement.pack, requirement.written
+                    ),
+                );
+                return None;
+            };
+            if !requirement.accepts(&pack.version) {
+                diagnostics.error(
+                    &requirement.position,
+                    format!(
+                        "this pack needs `{}` {}, but version {} is installed",
+                        requirement.pack, requirement.written, pack.version
+                    ),
+                );
+                return None;
+            }
+            Some(pack)
+        })
+        .collect()
 }
 
 /// Reads `backgrounds/<name>.yaml` once into `backgrounds`. Returns whether

@@ -111,6 +111,8 @@ illustration: illustration  # facultatif : une image de images/, par son nom
 | `id`, `name`, `version`, `tracker` | oui | |
 | `authors`, `description` | non | vide |
 | `requires` | non | aucune dépendance |
+
+- [P] `requires` : chaque pack nécessaire et sa version minimale (`">= 0.2"`, ou `"0.2"`). Le pack nécessaire doit être installé, dans la **même majeure** et pas plus ancien (03 §7.2), sinon c'est une erreur. Ses jeux sont connus des layouts du pack, comme les siens. Thèmes, polices, fonds et fragments restent propres à chaque pack : un pack copie ceux dont il a besoin.
 | `games`, `layouts`, `presets` | non | aucun |
 | `illustration` | non | aucune |
 
