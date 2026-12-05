@@ -74,7 +74,7 @@
 
 - [A] L'application **s'ouvre sur l'accueil**. Dans le navigateur, son adresse (`/settings`, `/tracker/<session>`, `/room/<nom>`…) rouvre cet endroit (§2).
 - **Sessions récentes** : une session = une composition + son état. Un clic la rouvre telle quelle.
-- **Presets** : ceux des packs installés et ceux enregistrés par l'utilisateur.
+- **Presets** : ceux des packs installés et ceux enregistrés par l'utilisateur. [A] Les packs officiels offrent *OoT 64* seul, *OoT 64 + Keysanity + Hints*, et chaque compact seul (*Compact*, *Compact Franco*, *Compact RSL*, *Compact Rupees of Time*). *(Retour de RawZ06.)*
 - **New tracker** ouvre l'écran de composition (§3.2).
 - ⚙ ouvre les réglages (§3.8), ⟳ indique la version et signale une mise à jour disponible.
 - [P] Une session récente garde son titre, sa room éventuelle et l'heure de sa dernière sauvegarde. Titre : le nom du preset dont elle montre exactement les layouts, sinon les noms de ses layouts joints par « + ». La liste garde les **10** dernières sessions, la plus récente en haut ; au-delà, la plus ancienne est oubliée et sa sauvegarde supprimée. ✕ retire une session de la liste. Ces règles sont dans le moteur (`tracker-application`, module `recent`).

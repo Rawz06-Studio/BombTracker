@@ -83,11 +83,17 @@ fn preset_layouts(folder: &str) -> Vec<(String, Vec<String>)> {
 }
 
 #[test]
-fn the_oot_pack_has_a_standard_and_a_keysanity_preset() {
+fn the_oot_pack_offers_oot64_alone_and_with_keys_and_hints() {
     let presets: Vec<(String, Vec<String>)> = preset_layouts("oot");
 
-    let names: Vec<&str> = presets.iter().map(|(name, _)| name.as_str()).collect();
-    assert_eq!(names, vec!["standard", "keysanity", "hints"]);
-    let keysanity: &Vec<String> = &presets[1].1;
-    assert_eq!(keysanity, &vec!["oot64", "keys", "notes"]);
+    assert_eq!(
+        presets,
+        vec![
+            ("oot64".to_string(), vec!["oot64".to_string()]),
+            (
+                "oot64-keys-hints".to_string(),
+                vec!["oot64".to_string(), "keys".to_string(), "hints".to_string()]
+            ),
+        ]
+    );
 }

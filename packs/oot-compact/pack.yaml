@@ -9,3 +9,5 @@ requires:
   oot: ">= 0.2"
 
 layouts: [compact, compact-franco, compact-rsl, compact-rot]
+presets: [compact, compact-franco, compact-rsl, compact-rot]
+illustration: illustration

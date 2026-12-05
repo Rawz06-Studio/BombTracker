@@ -8,5 +8,5 @@ description: Ocarina of Time Randomizer. The game, the OoT 64 tracker, keys, hin
 
 games: [oot]
 layouts: [oot64, keys, notes, hints]
-presets: [standard, keysanity, hints]
+presets: [oot64, oot64-keys-hints]
 illustration: illustration

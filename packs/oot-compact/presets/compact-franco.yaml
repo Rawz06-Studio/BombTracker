@@ -1,0 +1,3 @@
+# yaml-language-server: $schema=../../../schemas/preset.schema.json
+name: Compact Franco
+layouts: [compact-franco]

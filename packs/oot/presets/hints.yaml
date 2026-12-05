@@ -1,6 +1,0 @@
-# yaml-language-server: $schema=../../../schemas/preset.schema.json
-name: Hints
-arrangement:
-  row:
-    - oot64
-    - column: [hints, notes]

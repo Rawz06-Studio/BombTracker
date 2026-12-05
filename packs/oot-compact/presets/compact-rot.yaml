@@ -1,6 +1,3 @@
 # yaml-language-server: $schema=../../../schemas/preset.schema.json
-name: Standard
-arrangement:
-  row:
-    - oot64
-    - notes
+name: Compact Rupees of Time
+layouts: [compact-rot]
