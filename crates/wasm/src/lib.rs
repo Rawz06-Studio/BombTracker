@@ -27,6 +27,7 @@ use tracker_application::library::{Library, ThemedLayout};
 use tracker_application::recent::{RecentSession, Remembered, forget, remember, session_title};
 use tracker_application::session::Session;
 use tracker_application::settings::Settings;
+use tracker_application::zoom::Zoom;
 use tracker_domain::composition::{Composition, Edge, Preset};
 use tracker_domain::game::Game;
 use tracker_domain::hint::{Hint, HintSlot};
@@ -229,6 +230,7 @@ impl Engine {
         let mut session: Session = self.fresh_session(composition)?;
         let states: save::SavedStates = save::states(&saved, session.tracker());
         session.restore(states.items, states.notes, states.hints);
+        session.set_zoom(save::zoom(&saved));
         self.session = Some(session);
         self.sync_room();
         Ok(())
@@ -757,15 +759,10 @@ fn apply_input(session: &mut Session, event: InputEvent) -> Result<(), JsError> 
             session.move_layout(&layout, &target, domain_edge(edge));
             Ok(())
         }
-        InputEvent::Resize { path, shares } => {
-            let indices: Vec<usize> = if path.is_empty() {
-                Vec::new()
-            } else {
-                path.split('.')
-                    .map(|part| part.parse::<usize>().map_err(js_error))
-                    .collect::<Result<Vec<usize>, JsError>>()?
-            };
-            session.resize(&indices, &shares);
+        InputEvent::SetZoom { percent } => {
+            let zoom: Zoom = Zoom::from_percent(percent)
+                .ok_or_else(|| JsError::new(&format!("no zoom of {percent}%")))?;
+            session.set_zoom(zoom);
             Ok(())
         }
         InputEvent::SetHint {

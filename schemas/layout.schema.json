@@ -25,13 +25,6 @@
       "$ref": "#/$defs/nodes",
       "description": "Rows and grids, drawn over the background if there is one. A layout or a fragment has content or place."
     },
-    "resize": {
-      "enum": [
-        "scale",
-        "reflow"
-      ],
-      "description": "scale (default): the layout grows with the window. reflow: items keep their size and automatic grids fill the width."
-    },
     "background": {
       "$ref": "#/$defs/identifier",
       "description": "A file of backgrounds/, without .yaml: the image drawn behind the layout and its named slots."
@@ -212,16 +205,9 @@
               ],
               "properties": {
                 "columns": {
-                  "oneOf": [
-                    {
-                      "type": "integer",
-                      "minimum": 1
-                    },
-                    {
-                      "const": "auto"
-                    }
-                  ],
-                  "description": "A number, or auto to fill the width in reflow mode."
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "The number of columns."
                 },
                 "gap": {
                   "type": "integer",
@@ -322,7 +308,7 @@
               "minimum": 1
             },
             "hints": {
-              "description": "A hint list: [kinds] or { list, kinds, max, locations }.",
+              "description": "A hint list: [kinds] or { list, kinds, max, locations, width }.",
               "oneOf": [
                 {
                   "type": "array",
@@ -355,10 +341,20 @@
                       "items": {
                         "$ref": "#/$defs/identifier"
                       }
+                    },
+                    "width": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "Width of the list, in logical units (300 by default)."
                     }
                   }
                 }
               ]
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Width of a note, in logical units (240 by default)."
             }
           },
           "additionalProperties": false
@@ -391,16 +387,9 @@
               ],
               "properties": {
                 "columns": {
-                  "oneOf": [
-                    {
-                      "type": "integer",
-                      "minimum": 1
-                    },
-                    {
-                      "const": "auto"
-                    }
-                  ],
-                  "description": "A number, or auto to fill the width in reflow mode."
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "The number of columns."
                 },
                 "gap": {
                   "type": "integer",
@@ -501,7 +490,7 @@
               "minimum": 1
             },
             "hints": {
-              "description": "A hint list: [kinds] or { list, kinds, max, locations }.",
+              "description": "A hint list: [kinds] or { list, kinds, max, locations, width }.",
               "oneOf": [
                 {
                   "type": "array",
@@ -534,6 +523,11 @@
                       "items": {
                         "$ref": "#/$defs/identifier"
                       }
+                    },
+                    "width": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "Width of the list, in logical units (300 by default)."
                     }
                   }
                 }
@@ -546,6 +540,11 @@
             "content": {
               "$ref": "#/$defs/nodes",
               "description": "Nodes put in the slot, one under the other."
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Width of a note, in logical units (240 by default)."
             }
           },
           "additionalProperties": false

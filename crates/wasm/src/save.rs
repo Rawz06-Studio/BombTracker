@@ -3,14 +3,16 @@
 use crate::dto::{ArrangementSave, HintSave, ItemSave, NoteSave, PartSave, SessionSave};
 use crate::hints::{HintParts, hint_from_parts};
 use tracker_application::session::Session;
-use tracker_domain::composition::{Arrangement, Composition, Direction, Part, Split};
+use tracker_application::zoom::Zoom;
+use tracker_domain::composition::{Arrangement, Composition, Direction, Split};
 use tracker_domain::hint::{Hint, HintSlot, HintValue};
 use tracker_domain::id::{Identifier, ItemId, LayoutId};
 use tracker_domain::item::ItemState;
 use tracker_domain::tracker::Tracker;
 
 /// The version of the save format; increase it when the format changes.
-pub const SAVE_VERSION: u32 = 1;
+/// 2: splits lost their shares, and the zoom is saved. Version 1 is still read.
+pub const SAVE_VERSION: u32 = 2;
 
 pub fn save(session: &Session) -> SessionSave {
     let composition: &Composition = session.composition();
@@ -63,7 +65,15 @@ pub fn save(session: &Session) -> SessionSave {
                 done: hint.done,
             })
             .collect(),
+        zoom: Some(session.zoom().percent()),
     }
+}
+
+/// The zoom of a save; x1 when absent or unknown.
+pub fn zoom(save: &SessionSave) -> Zoom {
+    save.zoom
+        .and_then(Zoom::from_percent)
+        .unwrap_or(Zoom::Normal)
 }
 
 fn save_arrangement(arrangement: &Arrangement) -> ArrangementSave {
@@ -77,8 +87,7 @@ fn save_arrangement(arrangement: &Arrangement) -> ArrangementSave {
                 .parts
                 .iter()
                 .map(|part| PartSave {
-                    share: part.share,
-                    arrangement: save_arrangement(&part.arrangement),
+                    arrangement: save_arrangement(part),
                 })
                 .collect(),
         },
@@ -101,14 +110,9 @@ fn restore_arrangement(saved: &ArrangementSave) -> Option<Arrangement> {
     match saved {
         ArrangementSave::Pane { layout } => LayoutId::parse(layout).ok().map(Arrangement::Pane),
         ArrangementSave::Split { row, parts } => {
-            let parts: Vec<Part> = parts
+            let parts: Vec<Arrangement> = parts
                 .iter()
-                .filter_map(|part| {
-                    restore_arrangement(&part.arrangement).map(|arrangement| Part {
-                        share: part.share,
-                        arrangement,
-                    })
-                })
+                .filter_map(|part| restore_arrangement(&part.arrangement))
                 .collect();
             Some(Arrangement::Split(Split {
                 direction: if *row {

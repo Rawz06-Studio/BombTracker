@@ -338,7 +338,7 @@ mod tests {
     use super::*;
     use crate::diagnostic::{Location, Position, Severity};
     use tracker_domain::composition::Arrangement;
-    use tracker_domain::layout::{Action, Align, GridColumns, LayoutBody, LayoutNode, Resize};
+    use tracker_domain::layout::{Action, Align, LayoutBody, LayoutNode};
     use tracker_domain::placement::Anchor;
 
     fn pack_files(extra: &[(&str, &str)]) -> PackFiles {
@@ -793,21 +793,14 @@ mod tests {
     }
 
     #[test]
-    fn a_background_layout_cannot_reflow() {
-        let files = files_with_board(
-            "name: Board\ngame: oot\nresize: reflow\nbackground: bord\ncontent: [fire-arrow]\n",
-        );
+    fn an_unknown_background_is_reported() {
+        let files =
+            files_with_board("name: Board\ngame: oot\nbackground: bord\ncontent: [fire-arrow]\n");
 
         let report = read_pack(&files);
 
         let found: Vec<String> = messages(&report);
         assert!(found.contains(&"unknown background `bord`: write it in backgrounds/bord.yaml: did you mean `board`?".to_string()));
-        assert!(
-            found.contains(
-                &"a layout with a background has the size of its image: remove `resize: reflow`"
-                    .to_string()
-            )
-        );
     }
 
     #[test]
@@ -1011,7 +1004,7 @@ mod tests {
     }
 
     #[test]
-    fn a_reflow_layout_can_use_automatic_columns() {
+    fn layouts_no_longer_resize() {
         let files = pack_files(&[(
             "layouts/compact.yaml",
             "name: Compact\ngame: oot\nresize: reflow\ncontent:\n  - grid:\n      columns: auto\n      items: [bomb-bag, hookshot]\n",
@@ -1019,24 +1012,17 @@ mod tests {
 
         let report = read_pack(&files);
 
-        assert_eq!(messages(&report), Vec::<String>::new());
-        let layout = &report.pack.unwrap().layouts[0];
-        assert_eq!(layout.resize, Resize::Reflow);
-        let LayoutNode::Grid(grid) = layout.nodes()[0] else {
-            panic!("the node is a grid");
-        };
-        assert_eq!(grid.columns(), GridColumns::Automatic);
+        assert_eq!(
+            messages(&report),
+            vec![
+                "layouts keep their size and the player zooms them: remove `resize`",
+                "layouts keep their size, so a grid has a number of columns: write it, like `columns: 6`",
+            ]
+        );
     }
 
     #[test]
-    fn layouts_scale_with_the_window_by_default() {
-        let pack = read_pack(&pack_files(&[])).pack.unwrap();
-
-        assert_eq!(pack.layouts[0].resize, Resize::Scale);
-    }
-
-    #[test]
-    fn presets_arrange_layouts_with_shares() {
+    fn presets_arrange_layouts_side_by_side() {
         let files = pack_files(&[
             (
                 "pack.yaml",
@@ -1052,7 +1038,7 @@ mod tests {
             ),
             (
                 "presets/keysanity.yaml",
-                "name: Keysanity\narrangement:\n  row:\n    - compact: 70%\n    - column: [keys, hints]\n",
+                "name: Keysanity\narrangement:\n  row:\n    - compact\n    - column: [keys, hints]\n",
             ),
         ]);
 
@@ -1064,9 +1050,33 @@ mod tests {
         let Some(Arrangement::Split(row)) = preset.composition.arrangement() else {
             panic!("the preset is a row");
         };
-        assert_eq!(row.parts[0].share, 70);
-        assert_eq!(row.parts[1].share, 30);
+        assert_eq!(row.parts.len(), 2);
         assert_eq!(preset.composition.layouts().len(), 3);
+    }
+
+    #[test]
+    fn a_preset_part_has_no_share() {
+        let files = pack_files(&[
+            (
+                "pack.yaml",
+                "id: oot-test\nname: OoT Test\nversion: 1.0.0\ntracker: \"0.1\"\ngames: [oot]\nlayouts: [compact, keys]\npresets: [keysanity]\n",
+            ),
+            (
+                "layouts/keys.yaml",
+                "name: Keys\ngame: oot\ncontent: [hookshot]\n",
+            ),
+            (
+                "presets/keysanity.yaml",
+                "name: Keysanity\narrangement:\n  row:\n    - compact: 70%\n    - keys\n",
+            ),
+        ]);
+
+        let report = read_pack(&files);
+
+        assert!(messages(&report).contains(
+            &"layouts keep their size, so a part has no share: write `- compact` without a percentage"
+                .to_string()
+        ));
     }
 
     #[test]

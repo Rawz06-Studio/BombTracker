@@ -4,7 +4,7 @@
 //! name: Keysanity
 //! arrangement:
 //!   row:
-//!     - compact: 70%
+//!     - compact
 //!     - column: [keys, hints]
 //! ```
 
@@ -13,7 +13,7 @@ use crate::read::{self, MapReader};
 use crate::suggest::with_suggestion;
 use crate::yaml::{Node, Value};
 use std::collections::BTreeSet;
-use tracker_domain::composition::{Arrangement, Composition, Direction, Part, Preset, Split};
+use tracker_domain::composition::{Arrangement, Composition, Direction, Preset, Split};
 use tracker_domain::id::{Identifier, LayoutId, PackId};
 
 /// What reading a preset needs to know: its pack and that pack's layouts.
@@ -76,13 +76,7 @@ fn row_of(
         1 => panes.pop(),
         _ => Some(Arrangement::Split(Split {
             direction: Direction::Row,
-            parts: panes
-                .into_iter()
-                .map(|arrangement| Part {
-                    share: 100,
-                    arrangement,
-                })
-                .collect(),
+            parts: panes,
         })),
     }
 }
@@ -130,8 +124,9 @@ fn read_arrangement(
     }
 }
 
-/// The parts of a split: `compact`, `compact: 70%` or a nested split. Parts
-/// without a share split what the others leave equally.
+/// The parts of a split: `compact` or a nested split. Layouts keep their
+/// size (docs/05-format-packs.md §6.5), so a part has no share: `compact: 70%`
+/// is an error that says so.
 fn read_split(
     direction: Direction,
     node: &Node,
@@ -139,22 +134,26 @@ fn read_split(
     diagnostics: &mut Diagnostics,
 ) -> Option<Arrangement> {
     let entries: &[Node] = read::list(node, diagnostics)?;
-    let mut parts: Vec<(Option<u32>, Arrangement)> = Vec::new();
+    let mut parts: Vec<Arrangement> = Vec::new();
     for entry in entries {
-        let part: Option<(Option<u32>, Arrangement)> = match &entry.value {
-            // `- compact: 70%`: a layout and its share.
+        let part: Option<Arrangement> = match &entry.value {
+            // `- compact: 70%`: the share of the old format.
             Value::Map(pairs)
                 if pairs.len() == 1
                     && pairs
                         .first()
                         .is_some_and(|(key, _)| key.text != "row" && key.text != "column") =>
             {
-                pairs.first().and_then(|(key, share_node)| {
-                    let share: u32 = percentage(share_node, diagnostics)?;
-                    let layout: LayoutId =
-                        layout_name(&key.text, &key.position, context, diagnostics)?;
-                    Some((Some(share), Arrangement::Pane(layout)))
-                })
+                if let Some((key, _)) = pairs.first() {
+                    diagnostics.error(
+                        &entry.position,
+                        format!(
+                            "layouts keep their size, so a part has no share: write `- {}` without a percentage",
+                            key.text
+                        ),
+                    );
+                }
+                None
             }
             Value::Null
             | Value::Boolean(_)
@@ -162,23 +161,10 @@ fn read_split(
             | Value::Float(_)
             | Value::Text(_)
             | Value::List(_)
-            | Value::Map(_) => {
-                read_arrangement(entry, context, diagnostics).map(|arrangement| (None, arrangement))
-            }
+            | Value::Map(_) => read_arrangement(entry, context, diagnostics),
         };
         parts.extend(part);
     }
-    let given: u32 = parts.iter().filter_map(|(share, _)| *share).sum();
-    let without_share: u32 =
-        u32::try_from(parts.iter().filter(|(share, _)| share.is_none()).count()).unwrap_or(1);
-    let remaining: u32 = (100u32.saturating_sub(given) / without_share.max(1)).max(1);
-    let parts: Vec<Part> = parts
-        .into_iter()
-        .map(|(share, arrangement)| Part {
-            share: share.unwrap_or(remaining),
-            arrangement,
-        })
-        .collect();
     if parts.len() < 2 {
         diagnostics.error(
             &node.position,
@@ -187,24 +173,6 @@ fn read_split(
         return None;
     }
     Some(Arrangement::Split(Split { direction, parts }))
-}
-
-/// `70%` or `70`.
-fn percentage(node: &Node, diagnostics: &mut Diagnostics) -> Option<u32> {
-    let written: String = read::text(node, diagnostics)?;
-    let parsed: Option<u32> = written
-        .trim_end_matches('%')
-        .trim()
-        .parse()
-        .ok()
-        .filter(|share| (1..=100).contains(share));
-    if parsed.is_none() {
-        diagnostics.error(
-            &node.position,
-            format!("`{written}` is not a share: write it like 70%"),
-        );
-    }
-    parsed
 }
 
 fn layout_reference(

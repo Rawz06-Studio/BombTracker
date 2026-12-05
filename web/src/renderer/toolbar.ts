@@ -33,6 +33,11 @@ function roomIndicator(room: RoomView): { state: string; text: string } {
   }
 }
 
+/** A zoom in percent as the menu writes it: x1, x1.5, x2. */
+function zoomLabel(percent: number): string {
+  return `x${percent / 100}`;
+}
+
 /** How close to the top edge the pointer brings the toolbar, in pixels. */
 const REVEAL_ZONE = 6;
 
@@ -74,6 +79,8 @@ export function createToolbar(element: HTMLElement, actions: ToolbarActions): To
   const arrange = button("Arrange", () =>
     actions.send({ type: tree?.arranging ? "stopArranging" : "startArranging" }),
   );
+  const zoom = menu("x1");
+  zoom.root.classList.add("zoom-menu");
   const reset = button("Reset", () => actions.reset());
   const room = menu("Room");
   room.root.classList.add("room-menu");
@@ -81,10 +88,24 @@ export function createToolbar(element: HTMLElement, actions: ToolbarActions): To
   home.setAttribute("aria-label", "Home");
   undo.title = "Undo (Ctrl+Z)";
   redo.title = "Redo (Ctrl+Shift+Z)";
-  arrange.title = "Move, resize and hide layouts (Ctrl+E)";
+  arrange.title = "Move and hide layouts (Ctrl+E)";
   reset.title = "Every item back to its start (Ctrl+Shift+R)";
-  element.replaceChildren(home, undo, redo, layouts.root, arrange, presets.root, reset, room.root);
+  element.replaceChildren(
+    home,
+    undo,
+    redo,
+    layouts.root,
+    arrange,
+    presets.root,
+    zoom.root,
+    reset,
+    room.root,
+  );
   const roomSummary = room.root.querySelector("summary");
+  const zoomSummary = zoom.root.querySelector("summary");
+  if (zoomSummary !== null) {
+    zoomSummary.title = "Zoom: draw the tracker bigger";
+  }
 
   const show = (): void => element.classList.add("visible");
   const hide = (): void => {
@@ -111,6 +132,21 @@ export function createToolbar(element: HTMLElement, actions: ToolbarActions): To
       redo.disabled = !next.canRedo;
       arrange.classList.toggle("pressed", next.arranging);
       arrange.setAttribute("aria-pressed", String(next.arranging));
+
+      if (zoomSummary !== null) {
+        zoomSummary.textContent = `🔍 ${zoomLabel(next.zoom)}`;
+      }
+      zoom.list.replaceChildren(
+        ...next.zooms.map((percent) => {
+          const choice = button(zoomLabel(percent), () => {
+            zoom.root.open = false;
+            actions.send({ type: "setZoom", percent });
+          });
+          choice.classList.toggle("pressed", percent === next.zoom);
+          choice.setAttribute("aria-pressed", String(percent === next.zoom));
+          return choice;
+        }),
+      );
 
       layouts.list.replaceChildren(
         ...next.layouts.map((layout) => {

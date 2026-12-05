@@ -372,7 +372,6 @@ columns and grids**, never pixel positions (except over a background, §7).
 name: Items
 game: oot              # the game of the item names
 theme: dark            # optional: themes/dark.yaml
-resize: scale          # scale (the default) or reflow
 
 content:
   - row: [deku-stick, deku-nut, bomb-bag, bow, fire-arrow, dins-fire]
@@ -382,12 +381,9 @@ content:
       items: [gold-skulltula, forest-medallion, forest-small-key]
 ```
 
-- `resize: scale`: the layout is drawn at its natural size, then scaled to fill
-  its area. It looks the same at every size.
-- `resize: reflow`: grids with `columns: auto` fit as many columns as the width
-  allows; items keep their size.
-
-Sizes are in **logical units**: 1 unit is 1 pixel at scale 1.
+Sizes are in **logical units**: 1 unit is 1 pixel at zoom x1. A layout keeps
+the size it is written with: the window takes the size of the tracker, and the
+player makes it bigger with the zoom of the toolbar (x1, x1.5, x2).
 
 ### 6.2 Nodes
 
@@ -398,11 +394,11 @@ Each entry of `content` is a node. A plain name is an item.
 | item | `- hookshot` | `item: hookshot`, with `style`, `on` |
 | `row` | `row: [a, b, c]` | `row:` with `gap`, `align`, `content` |
 | `column` | `column: [a, b, c]` | `column:` with `gap`, `align`, `content` |
-| `grid` | | `columns` (a number, or `auto` in reflow), `gap`, `items` |
+| `grid` | | `columns` (a number), `gap`, `items` |
 | `text` | `text: Songs` | with `style` |
 | `image` | `image: separator` | with `size` |
 | `spacer` | `spacer: 8` | |
-| `note` | `note: notes` | with `lines` (§8) |
+| `note` | `note: notes` | with `lines` and `width` (§8) |
 | `hints` | `hints: [woth]` | `kinds`, `list`, `max`, `locations` (§8) |
 | `popup` | | `trigger` (the item that opens it), `content` |
 | `link` | | `link: https://…` with `text` or `image` |
@@ -527,7 +523,7 @@ place:
   layout's background. Backgrounds that name their slots the same way share
   their lists this way; only the positions differ.
 - A layout has either `place:` or `content:` (drawn over the image from the top
-  left corner), not both. It always scales: `resize: reflow` is refused.
+  left corner), not both.
 - An empty slot gives a warning.
 
 [`packs/oot-standard/backgrounds/oot64.yaml`](packs/oot-standard/backgrounds/oot64.yaml)
@@ -578,6 +574,7 @@ content:
       list: sometimes
       kinds: [sometimes, dual, free]      # the first kind is the default of a new line
       max: 6
+      width: 360                          # in logical units, 300 by default
 ```
 
 `list` names where the hints are kept: two hint lists with the same `list`
@@ -587,7 +584,7 @@ show the same hints. It is the first kind when absent.
 
 `note: notes` is a free text area. Its identifier works like `list`: two notes
 with the same identifier share their text. `lines` sets its height (3 by
-default).
+default) and `width` its width (240 logical units by default).
 
 ## 9. Themes and styles
 
@@ -625,14 +622,15 @@ A preset is a ready-to-use arrangement of layouts, offered on the home screen.
 name: Keysanity
 arrangement:
   row:
-    - items: 50%
-    - column:
-        - keys: 25%
-        - notes                 # shares what the others leave
+    - items
+    - column:                   # keys above notes, at the right of the items
+        - keys
+        - notes
 ```
 
-- `row` and `column` nest freely. A part without a percentage shares equally
-  what the others leave.
+- `row` and `column` nest freely. Each layout keeps its size: a row is as wide
+  as its layouts side by side, a column as tall as its layouts one under the
+  other. There is no percentage.
 - A plain name is a layout of the same pack; `pack/layout` is a layout of
   another pack.
 - Without `arrangement`, `layouts: [a, b]` puts layouts side by side.

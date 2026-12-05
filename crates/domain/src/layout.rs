@@ -15,8 +15,6 @@ pub struct Layout {
     pub name: String,
     /// The theme of the pack this layout uses; the standard theme if absent.
     pub theme: Option<Identifier>,
-    /// How the layout follows the size of its window.
-    pub resize: Resize,
     pub body: LayoutBody,
 }
 
@@ -103,23 +101,6 @@ impl SlotAdjustments {
             .find(|(name, _)| name == mark)
             .map(|(_, adjustment)| adjustment)
     }
-}
-
-/// How a layout follows the size of its window (docs/05-format-packs.md §6.5).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Resize {
-    /// Drawn at its natural size, then scaled to fill the window.
-    Scale,
-    /// Items keep their size; grids with automatic columns fill the width.
-    Reflow,
-}
-
-/// The number of columns of a grid.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum GridColumns {
-    Fixed(u32),
-    /// As many as the width allows (`columns: auto`).
-    Automatic,
 }
 
 /// One node of a layout.
@@ -276,6 +257,8 @@ pub struct LinkNode {
 pub struct NoteNode {
     pub note: Identifier,
     pub lines: u32,
+    /// In logical units: a layout keeps its size (docs/05-format-packs.md §6.5).
+    pub width: u32,
 }
 
 /// A hint list: its lines keep the hints the player writes.
@@ -289,6 +272,8 @@ pub struct HintsNode {
     /// The kinds a line can hold; the first one is chosen by default.
     pub kinds: Vec<Identifier>,
     pub lines: HintLines,
+    /// In logical units: a layout keeps its size (docs/05-format-packs.md §6.5).
+    pub width: u32,
 }
 
 /// The lines of a hint list.
@@ -347,7 +332,7 @@ pub enum Align {
 /// The children of a grid.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Grid {
-    columns: GridColumns,
+    columns: u32,
     pub gap: Option<u32>,
     pub children: Vec<LayoutNode>,
 }
@@ -360,11 +345,11 @@ pub enum GridError {
 
 impl Grid {
     pub fn new(
-        columns: GridColumns,
+        columns: u32,
         gap: Option<u32>,
         children: Vec<LayoutNode>,
     ) -> Result<Grid, GridError> {
-        if columns == GridColumns::Fixed(0) {
+        if columns == 0 {
             return Err(GridError::NoColumns);
         }
         Ok(Grid {
@@ -374,7 +359,7 @@ impl Grid {
         })
     }
 
-    pub fn columns(&self) -> GridColumns {
+    pub fn columns(&self) -> u32 {
         self.columns
     }
 }

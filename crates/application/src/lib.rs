@@ -8,3 +8,4 @@ pub mod recent;
 pub mod session;
 pub mod settings;
 pub mod shortcuts;
+pub mod zoom;

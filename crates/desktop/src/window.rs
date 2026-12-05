@@ -2,7 +2,7 @@
 //! (docs/07-interface.md §5).
 
 use serde::{Deserialize, Serialize};
-use tauri::{Monitor, PhysicalPosition, PhysicalSize, Position, Size, Window};
+use tauri::{LogicalSize, Monitor, PhysicalPosition, PhysicalSize, Position, Size, Window};
 
 /// The place and size of the window, in pixels of the screen, as the web app
 /// sends and receives it (`WindowPlaceView`).
@@ -64,6 +64,28 @@ pub fn move_to(window: &Window, place: WindowPlace) -> Result<(), String> {
         window.center().map_err(|error| error.to_string())?;
     }
     Ok(())
+}
+
+/// Gives the window the size of the tracker, in logical pixels, and keeps the
+/// player from resizing it: layouts keep their size (docs/07-interface.md §5).
+pub fn fit_to(window: &Window, width: f64, height: f64) -> Result<(), String> {
+    window
+        .set_resizable(false)
+        .map_err(|error| error.to_string())?;
+    let size: LogicalSize<f64> = LogicalSize::new(
+        width.max(f64::from(MIN_WIDTH)),
+        height.max(f64::from(MIN_HEIGHT)),
+    );
+    window
+        .set_size(Size::Logical(size))
+        .map_err(|error| error.to_string())
+}
+
+/// Lets the player resize the window again, away from the tracker.
+pub fn release(window: &Window) -> Result<(), String> {
+    window
+        .set_resizable(true)
+        .map_err(|error| error.to_string())
 }
 
 pub fn set_on_top(window: &Window, on_top: bool) -> Result<(), String> {

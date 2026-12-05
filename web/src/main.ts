@@ -14,8 +14,9 @@ import initEngine, {
   rememberSession,
   type SettingsSave,
   type ShortcutName,
+  type WindowPlaceView,
 } from "./engine/tracker_wasm.js";
-import type { Host, UpdateInfo } from "./host/host.js";
+import type { Host, UpdateInfo, WindowControl } from "./host/host.js";
 import { isDesktop, tauriHost } from "./host/tauri.js";
 import { webHost } from "./host/web.js";
 import {
@@ -33,7 +34,7 @@ import { closeHintEditor, openHintEditor } from "./renderer/hint-editor.js";
 import { renderHome } from "./renderer/home.js";
 import { listenToInputs } from "./renderer/inputs.js";
 import { renderPacks } from "./renderer/packs.js";
-import { fitPanes, render } from "./renderer/render.js";
+import { render, trackerSize } from "./renderer/render.js";
 import {
   type JoinRequest,
   openRoomDialog,
@@ -167,7 +168,7 @@ async function start(): Promise<void> {
       title,
       room: engine.roomStatus().room?.name,
       savedAt: Date.now(),
-      window: host.window === null ? undefined : await host.window.place(),
+      window: host.window === null ? undefined : await freeWindowPlace(host.window),
     });
     recent = { sessions: remembered.sessions };
     await host.saveRecent(recent);
@@ -282,6 +283,7 @@ async function start(): Promise<void> {
     document.documentElement.style.background = tree.background;
     render(tracker, tree, { assetUrl: (asset) => host.assetUrl(asset) });
     toolbar.update(tree);
+    fitWindow();
   };
 
   const send = (input: InputEvent): void => {
@@ -306,7 +308,58 @@ async function start(): Promise<void> {
   listenToInputs(tracker, send);
   listenToHints(tracker, engine, send);
   listenToArranging(tracker, send);
-  new ResizeObserver(() => fitPanes(tracker)).observe(tracker);
+
+  // On the desktop the window takes the size of the tracker, and follows it
+  // when a layout, a font or the zoom changes it (docs/07-interface.md §5).
+  // The other screens get back the window the player had there.
+  let freePlace: WindowPlaceView | null = null;
+  let fitted = { width: 0, height: 0 };
+  // One window change at a time, in the order asked.
+  let windowQueue: Promise<void> = Promise.resolve();
+  const queueWindow = (change: (control: WindowControl) => Promise<void>): void => {
+    const control = host.window;
+    if (control === null) {
+      return;
+    }
+    windowQueue = windowQueue
+      .then(() => change(control))
+      .catch((error: unknown) => console.error("Cannot change the window", error));
+  };
+  const fitWindow = (): void => {
+    if (tracker.hidden) {
+      return;
+    }
+    const size = trackerSize(tracker);
+    if (size.width === 0 || (size.width === fitted.width && size.height === fitted.height)) {
+      return;
+    }
+    fitted = size;
+    queueWindow((control) => control.fitTo(size.width, size.height));
+  };
+  new ResizeObserver(fitWindow).observe(tracker);
+  const holdWindow = (): void =>
+    queueWindow(async (control) => {
+      freePlace ??= await control.place();
+    });
+  const releaseWindow = (): void => {
+    fitted = { width: 0, height: 0 };
+    queueWindow(async (control) => {
+      const place = freePlace;
+      freePlace = null;
+      await control.release();
+      if (place !== null) {
+        const now = await control.place();
+        await control.moveTo({ ...now, width: place.width, height: place.height });
+      }
+    });
+  };
+  /** Where the window is, with the size of the free window, to open it again. */
+  const freeWindowPlace = async (control: WindowControl): Promise<WindowPlaceView> => {
+    const place = await control.place();
+    return freePlace === null
+      ? place
+      : { ...place, width: freePlace.width, height: freePlace.height };
+  };
 
   document.addEventListener("keydown", (event) => {
     if (event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement) {
@@ -363,6 +416,7 @@ async function start(): Promise<void> {
   let refreshScreen = (): void => {};
 
   const showTracker = (): void => {
+    holdWindow();
     home.hidden = true;
     tracker.hidden = false;
     toolbarElement.hidden = false;
@@ -372,6 +426,9 @@ async function start(): Promise<void> {
 
   /** Hides the tracker for a screen drawn in its place. */
   const leaveTrackerView = (): void => {
+    if (!tracker.hidden) {
+      releaseWindow();
+    }
     tracker.hidden = true;
     toolbarElement.hidden = true;
     toolbar.hide();
@@ -552,8 +609,10 @@ async function start(): Promise<void> {
   };
 
   const openRecent = async (session: RecentSessionView): Promise<void> => {
+    // The tracker gives the window its size; the session only keeps its place.
     if (session.window && host.window !== null) {
-      await host.window.moveTo(session.window);
+      const now = await host.window.place();
+      await host.window.moveTo({ ...session.window, width: now.width, height: now.height });
     }
     await navigation.go(trackerOf(session.id, session.room ?? null));
   };
@@ -603,8 +662,11 @@ async function start(): Promise<void> {
   host.window?.onChange(() => {
     window.clearTimeout(windowTimer);
     windowTimer = window.setTimeout(() => {
-      host.window
-        ?.place()
+      if (host.window === null) {
+        return;
+      }
+      // The size to open with is the one of the free window, not the tracker's.
+      freeWindowPlace(host.window)
         .then((place) => {
           engine.setWindowPlace(place);
           saveSettings();

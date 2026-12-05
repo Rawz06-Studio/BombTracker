@@ -23,8 +23,14 @@ pub struct ViewTree {
     pub background: String,
     /// The pack fonts the tree uses, to load before drawing.
     pub fonts: Vec<FontFace>,
-    /// Whether layouts can be moved, resized and hidden right now.
+    /// Whether layouts can be moved and hidden right now.
     pub arranging: bool,
+    /// How big the tracker is drawn, in percent: 100, 150 or 200. Layouts
+    /// keep their size otherwise, and the window follows the tracker
+    /// (docs/05-format-packs.md §6.5).
+    pub zoom: u32,
+    /// The zooms the player can choose, in percent.
+    pub zooms: Vec<u32>,
     pub can_undo: bool,
     pub can_redo: bool,
     /// Every layout of the loaded packs, for the Layouts menu.
@@ -108,7 +114,7 @@ pub enum ViewKind {
     },
     /// `columns` absent: as many columns of `item_size` as the width allows.
     Grid {
-        columns: Option<u32>,
+        columns: u32,
         gap: u32,
         item_size: u32,
     },
@@ -137,6 +143,8 @@ pub enum ViewKind {
         note: String,
         text: String,
         lines: u32,
+        /// In logical units.
+        width: u32,
         look: TextLook,
     },
     /// A hint list: one row per line, written or not. The editor needs the
@@ -146,15 +154,14 @@ pub enum ViewKind {
         game: String,
         kinds: Vec<HintKindView>,
         rows: Vec<HintRowView>,
+        /// In logical units.
+        width: u32,
         look: TextLook,
     },
-    /// Zones of the window side by side or one under the other; `shares`
-    /// gives each child its part of the space. `path` identifies the split
-    /// when a separator is dragged.
+    /// Zones of the window side by side or one under the other, each at the
+    /// size of its layouts.
     Split {
         direction: SplitDirection,
-        shares: Vec<u32>,
-        path: String,
     },
     /// A zone showing one layout; its only child is the layout's content.
     Pane {
@@ -162,9 +169,6 @@ pub enum ViewKind {
         name: String,
         background: String,
         pixelated: bool,
-        /// Scale the layout to fill the zone (`resize: scale`); otherwise it
-        /// keeps its size and automatic grids fill the width.
-        scale_to_fit: bool,
     },
     /// A layout drawn over a background image of `width` x `height`
     /// pixels; its children are `Slot`s.

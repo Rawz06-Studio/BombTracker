@@ -2,7 +2,7 @@
 name: Keysanity
 arrangement:
   row:
-    - oot64: 50%
+    - oot64
     - column:
-        - keys: 25%
+        - keys
         - notes

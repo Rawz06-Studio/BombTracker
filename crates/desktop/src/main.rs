@@ -49,6 +49,16 @@ fn move_window(window: Window, place: WindowPlace) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn fit_window(window: Window, width: f64, height: f64) -> Result<(), String> {
+    window::fit_to(&window, width, height)
+}
+
+#[tauri::command]
+fn release_window(window: Window) -> Result<(), String> {
+    window::release(&window)
+}
+
+#[tauri::command]
 fn set_always_on_top(window: Window, on_top: bool) -> Result<(), String> {
     window::set_on_top(&window, on_top)
 }
@@ -152,6 +162,8 @@ fn main() -> Result<(), tauri::Error> {
             install_update,
             window_place,
             move_window,
+            fit_window,
+            release_window,
             set_always_on_top,
             list_packs,
             read_pack,

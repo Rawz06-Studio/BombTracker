@@ -21,6 +21,11 @@ export interface WindowControl {
   place(): Promise<WindowPlaceView>;
   /** Moves and resizes the window; a place out of every screen is not used. */
   moveTo(place: WindowPlaceView): Promise<void>;
+  /** Gives the window the size of the tracker, in CSS pixels; the player
+   * cannot resize it then (docs/07-interface.md §5). */
+  fitTo(width: number, height: number): Promise<void>;
+  /** Lets the player resize the window again, away from the tracker. */
+  release(): Promise<void>;
   setAlwaysOnTop(onTop: boolean): Promise<void>;
   /** Calls `changed` each time the window moves or is resized. */
   onChange(changed: () => void): void;

@@ -96,7 +96,7 @@ mod tests {
     use super::*;
     use crate::library::ThemedLayout;
     use tracker_domain::id::{Identifier, PackId};
-    use tracker_domain::layout::{Layout, LayoutBody, Resize};
+    use tracker_domain::layout::{Layout, LayoutBody};
     use tracker_domain::theme::Theme;
 
     fn layout_id(name: &str) -> LayoutId {
@@ -112,7 +112,6 @@ mod tests {
                 id: layout_id(name),
                 name: shown_name.to_string(),
                 theme: None,
-                resize: Resize::Scale,
                 body: LayoutBody::Flow {
                     background: None,
                     content: Vec::new(),

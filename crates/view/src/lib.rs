@@ -12,15 +12,16 @@ use crate::tree::{
     ViewKind, ViewNode, ViewTree,
 };
 use tracker_application::session::Session;
+use tracker_application::zoom::Zoom;
 use tracker_domain::asset::{AssetPath, Image};
 use tracker_domain::composition::{Arrangement, Direction};
 use tracker_domain::hint::{Hint, HintCatalog, HintField, HintSlot, HintValue};
 use tracker_domain::id::{Identifier, ItemId, LayoutId};
 use tracker_domain::item::{ItemDefinition, ItemState, MarkValue, Progression};
 use tracker_domain::layout::{
-    Action, Align as LayoutAlign, Background, GridColumns, HintLines, HintsNode, ImageNode,
-    ItemActions, ItemNode, Layout, LayoutBody, LayoutNode, LinkLabel, LinkNode, NoteNode, Place,
-    PopupNode, Resize, SlotAdjustments, SlotArea, TextNode,
+    Action, Align as LayoutAlign, Background, HintLines, HintsNode, ImageNode, ItemActions,
+    ItemNode, Layout, LayoutBody, LayoutNode, LinkLabel, LinkNode, NoteNode, Place, PopupNode,
+    SlotAdjustments, SlotArea, TextNode,
 };
 use tracker_domain::placement::{Anchor, Placement};
 use tracker_domain::theme::{Font, Rendering, Style, Theme};
@@ -146,6 +147,8 @@ pub fn build_view(session: &Session) -> ViewTree {
         background,
         fonts,
         arranging: session.is_arranging(),
+        zoom: session.zoom().percent(),
+        zooms: Zoom::ALL.into_iter().map(Zoom::percent).collect(),
         can_undo: session.can_undo(),
         can_redo: session.can_redo(),
         layouts,
@@ -178,7 +181,7 @@ fn arrangement_node(
             let mut children: Vec<ViewNode> = Vec::new();
             for (index, part) in split.parts.iter().enumerate() {
                 path.push(index);
-                children.push(arrangement_node(session, &part.arrangement, path, fonts));
+                children.push(arrangement_node(session, part, path, fonts));
                 path.pop();
             }
             ViewNode {
@@ -188,8 +191,6 @@ fn arrangement_node(
                         Direction::Row => SplitDirection::Row,
                         Direction::Column => SplitDirection::Column,
                     },
-                    shares: split.parts.iter().map(|part| part.share).collect(),
-                    path: path_text,
                 },
                 children,
             }
@@ -232,7 +233,6 @@ fn pane_node(session: &Session, layout_id: &LayoutId, fonts: &mut Vec<FontFace>)
             name: themed.layout.name.clone(),
             background: theme.background.as_str().to_string(),
             pixelated: theme.rendering == Rendering::Pixelated,
-            scale_to_fit: themed.layout.resize == Resize::Scale,
         },
         children: vec![content],
     }
@@ -404,10 +404,7 @@ impl Builder<'_> {
             ),
             LayoutNode::Grid(grid) => (
                 ViewKind::Grid {
-                    columns: match grid.columns() {
-                        GridColumns::Fixed(count) => Some(count),
-                        GridColumns::Automatic => None,
-                    },
+                    columns: grid.columns(),
                     item_size: self.theme.item_size,
                     gap: grid.gap.unwrap_or(self.theme.gap),
                 },
@@ -490,6 +487,7 @@ impl Builder<'_> {
             note: node.note.as_str().to_string(),
             text: self.tracker.note(&node.note).to_string(),
             lines: node.lines,
+            width: node.width,
             look: self.text_look(None, None),
         }
     }
@@ -527,6 +525,7 @@ impl Builder<'_> {
             game: node.game.to_string(),
             kinds,
             rows,
+            width: node.width,
             look: self.text_look(None, None),
         }
     }
@@ -848,7 +847,6 @@ mod tests {
             id: LayoutId::new(pack(), identifier("compact")),
             name: "Compact".to_string(),
             theme: None,
-            resize: Resize::Scale,
             body: flow(vec![LayoutNode::Row(Container {
                 gap: Some(8),
                 align: None,
@@ -1070,14 +1068,11 @@ mod tests {
 
         let tree = build_view(&session);
 
-        let ViewKind::Split {
-            direction, shares, ..
-        } = &tree.root.kind
-        else {
+        let ViewKind::Split { direction } = &tree.root.kind else {
             panic!("two layouts make a split");
         };
         assert_eq!(*direction, SplitDirection::Row);
-        assert_eq!(shares.len(), 2);
+        assert_eq!(tree.root.children.len(), 2);
         assert!(matches!(tree.root.children[1].kind, ViewKind::Pane { .. }));
         assert_eq!(tree.layouts.len(), 2);
     }

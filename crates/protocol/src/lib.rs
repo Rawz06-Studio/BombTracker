@@ -11,4 +11,5 @@ pub mod state;
 
 /// The version of the protocol (docs/03-rules.md §7.3). Increase it when
 /// messages change in a way an older client cannot read.
-pub const PROTOCOL_VERSION: u32 = 1;
+/// 2: splits lost their shares, layouts keep their size.
+pub const PROTOCOL_VERSION: u32 = 2;

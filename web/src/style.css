@@ -18,21 +18,29 @@ body {
   overflow: hidden;
 }
 
-/* The zones fill the window. */
-#tracker {
-  position: fixed;
-  inset: 0;
-  display: flex;
+/* In a browser the window does not follow the tracker: scroll to see it all. */
+body:has(#tracker:not([hidden])) {
+  overflow: auto;
 }
 
-#tracker > * {
-  flex: 1 1 0;
+/* Layouts keep the size they are defined with; the window follows the
+   tracker, and the zoom makes the whole of it bigger (docs/05-format-packs.md
+   §6.5). The zoom comes from the view tree. */
+#tracker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  width: max-content;
+  transform-origin: 0 0;
 }
 
 .node-split {
   display: flex;
-  min-width: 0;
-  min-height: 0;
+}
+
+.node-split > * {
+  flex: none;
 }
 
 .split-row {
@@ -43,38 +51,25 @@ body {
   flex-direction: column;
 }
 
+/* A zone of a row takes the height of the row, and a zone of a column its
+   width, so that the background of each layout leaves no hole. */
 .node-pane {
   position: relative;
   display: flex;
   flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
 }
 
 .pane-body {
   position: relative;
-  flex: 1 1 0;
-  min-height: 0;
+  flex: 1 0 auto;
   padding: 8px;
-  overflow: hidden;
 }
 
-/* resize: scale — the layout is scaled from its top left corner. */
-.pane-body[data-scale="true"] > * {
+.pane-body > * {
   width: max-content;
-  transform-origin: 0 0;
 }
 
-/* resize: reflow — the layout takes the width and grids fill it. */
-.pane-body[data-scale="false"] {
-  overflow: auto;
-}
-
-.pane-body[data-scale="false"] > .node-column {
-  align-items: stretch;
-}
-
+/* Over the layout, so that arranging does not change the size of the window. */
 .pane-header {
   display: none;
 }
@@ -87,20 +82,7 @@ body {
   font-size: 14px;
 }
 
-/* Arranging: zones are outlined, named and separated by draggable gaps. */
-#tracker.arranging .node-split {
-  gap: 6px;
-  background: rgb(255 255 255 / 12%);
-}
-
-#tracker.arranging .split-row {
-  cursor: col-resize;
-}
-
-#tracker.arranging .split-column {
-  cursor: row-resize;
-}
-
+/* Arranging: zones are outlined and named. */
 #tracker.arranging .node-pane {
   cursor: default;
   outline: 1px dashed rgb(255 255 255 / 45%);
@@ -108,6 +90,11 @@ body {
 }
 
 #tracker.arranging .pane-header {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 5;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -468,12 +455,12 @@ body {
 }
 
 .note-input {
-  min-width: 160px;
+  box-sizing: border-box;
   padding: 4px;
   border: 1px solid rgb(255 255 255 / 20%);
   border-radius: 4px;
   background: rgb(0 0 0 / 25%);
-  resize: vertical;
+  resize: none;
 }
 
 .node-popup {
@@ -497,7 +484,6 @@ body {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  min-width: 180px;
 }
 
 .hint-row {

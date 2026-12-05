@@ -11,15 +11,15 @@ use std::collections::BTreeMap;
     rename_all_fields = "camelCase"
 )]
 pub enum ArrangementData {
-    Pane { layout: String },
-    Split { row: bool, parts: Vec<PartData> },
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PartData {
-    pub share: u32,
-    pub arrangement: ArrangementData,
+    Pane {
+        layout: String,
+    },
+    /// Zones side by side (`row`) or one under the other, each at the size
+    /// of its layouts.
+    Split {
+        row: bool,
+        parts: Vec<ArrangementData>,
+    },
 }
 
 /// The layouts on screen.

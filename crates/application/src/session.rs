@@ -1,6 +1,7 @@
 //! A tracking session: the state of the items and the layouts on screen.
 
 use crate::library::{Library, ThemedLayout};
+use crate::zoom::Zoom;
 use tracker_domain::composition::{Composition, Edge};
 use tracker_domain::hint::{Hint, HintSlot};
 use tracker_domain::id::{Identifier, ItemId, LayoutId};
@@ -29,8 +30,11 @@ pub struct Session {
     /// The trigger item of the popup open now. It belongs to this screen
     /// only: it is neither saved nor undone.
     open_popup: Option<ItemId>,
-    /// Whether the layouts can be moved and resized (docs/07-interface.md §3.4).
+    /// Whether the layouts can be moved (docs/07-interface.md §3.4).
     arranging: bool,
+    /// How big the tracker is drawn. Each player's own: saved with the
+    /// session, never undone nor shared in a room (docs/04-modele-domaine.md §8).
+    zoom: Zoom,
 }
 
 impl Session {
@@ -47,6 +51,7 @@ impl Session {
             redo: Vec::new(),
             open_popup: None,
             arranging: false,
+            zoom: Zoom::Normal,
         })
     }
 
@@ -64,6 +69,7 @@ impl Session {
             redo: Vec::new(),
             open_popup: None,
             arranging: previous.arranging,
+            zoom: previous.zoom,
         })
     }
 
@@ -85,6 +91,14 @@ impl Session {
 
     pub fn is_arranging(&self) -> bool {
         self.arranging
+    }
+
+    pub fn zoom(&self) -> Zoom {
+        self.zoom
+    }
+
+    pub fn set_zoom(&mut self, zoom: Zoom) {
+        self.zoom = zoom;
     }
 
     pub fn can_undo(&self) -> bool {
@@ -251,12 +265,6 @@ impl Session {
         self.composition.move_next_to(layout, target, edge);
     }
 
-    /// New shares for the parts of a split; a drag of a separator ends here.
-    pub fn resize(&mut self, path: &[usize], shares: &[u32]) {
-        self.remember();
-        self.composition.resize(path, shares);
-    }
-
     /// Replaces the composition, such as with a preset.
     pub fn use_composition(&mut self, composition: Composition) {
         self.remember();
@@ -342,7 +350,7 @@ mod tests {
     use tracker_domain::hint::HintCatalog;
     use tracker_domain::id::{GameId, PackId};
     use tracker_domain::item::{ItemDefinition, Progression};
-    use tracker_domain::layout::{ItemActions, ItemNode, Layout, LayoutBody, LayoutNode, Resize};
+    use tracker_domain::layout::{ItemActions, ItemNode, Layout, LayoutBody, LayoutNode};
     use tracker_domain::theme::Theme;
 
     fn identifier(text: &str) -> Identifier {
@@ -363,7 +371,6 @@ mod tests {
                 id: layout_id(name),
                 name: name.to_string(),
                 theme: None,
-                resize: Resize::Scale,
                 body: LayoutBody::Flow {
                     background: None,
                     content: vec![LayoutNode::Item(ItemNode {
@@ -401,6 +408,23 @@ mod tests {
         let mut composition = Composition::empty();
         composition.add(layout_id("compact"));
         Session::open(library(), composition).unwrap()
+    }
+
+    #[test]
+    fn a_session_opens_at_zoom_x1() {
+        assert_eq!(session().zoom(), Zoom::Normal);
+    }
+
+    #[test]
+    fn the_zoom_is_kept_when_packs_reload_and_is_not_undone() {
+        let mut session = session();
+        session.act(bow(), Action::Advance).unwrap();
+
+        session.set_zoom(Zoom::Double);
+        session.undo();
+        let reopened = Session::reopen(&session, library()).unwrap();
+
+        assert_eq!(reopened.zoom(), Zoom::Double);
     }
 
     #[test]

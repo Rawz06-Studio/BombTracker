@@ -27,42 +27,18 @@ export function render(container: HTMLElement, tree: ViewTree, context: RenderCo
   if (element !== previous) {
     container.replaceChildren(element);
   }
-  fitPanes(container);
-  // Pane headers and fonts change sizes after this frame: fit again.
-  window.requestAnimationFrame(() => fitPanes(container));
+  // Layouts keep their size; the zoom makes all of them bigger (docs/05 §6.5).
+  container.dataset.zoom = String(tree.zoom);
+  container.style.transform = tree.zoom === 100 ? "" : `scale(${tree.zoom / 100})`;
 }
 
-/**
- * `resize: scale`: each layout is drawn at its natural size, then scaled so
- * that it fills its zone without changing its proportions.
- */
-export function fitPanes(container: HTMLElement): void {
-  for (const body of Array.from(container.querySelectorAll<HTMLElement>(".pane-body"))) {
-    const content = body.firstElementChild;
-    if (!(content instanceof HTMLElement)) {
-      continue;
-    }
-    content.style.transform = "";
-    if (body.dataset.scale !== "true") {
-      continue;
-    }
-    const width = content.offsetWidth;
-    const height = content.offsetHeight;
-    const style = getComputedStyle(body);
-    const availableWidth =
-      body.clientWidth -
-      Number.parseFloat(style.paddingLeft) -
-      Number.parseFloat(style.paddingRight);
-    const availableHeight =
-      body.clientHeight -
-      Number.parseFloat(style.paddingTop) -
-      Number.parseFloat(style.paddingBottom);
-    if (width === 0 || height === 0) {
-      continue;
-    }
-    const scale = Math.min(availableWidth / width, availableHeight / height);
-    content.style.transform = `scale(${scale})`;
-  }
+/** The size of the tracker on screen, zoom included, in CSS pixels. */
+export function trackerSize(container: HTMLElement): { width: number; height: number } {
+  const zoom = Number(container.dataset.zoom ?? "100") / 100;
+  return {
+    width: Math.ceil(container.offsetWidth * zoom),
+    height: Math.ceil(container.offsetHeight * zoom),
+  };
 }
 
 const loadedFonts = new Set<string>();
@@ -96,17 +72,6 @@ function renderNode(
     // A pane keeps its header; its layout goes in its body.
     const host = node.kind.type === "pane" ? childOfClass(element, "div", "pane-body") : element;
     renderChildren(host, node.children, context);
-    if (node.kind.type === "pane") {
-      host.dataset.scale = String(node.kind.scaleToFit);
-    }
-  }
-  if (node.kind.type === "split") {
-    const shares = node.kind.shares;
-    Array.from(element.children).forEach((child, index) => {
-      if (child instanceof HTMLElement) {
-        child.style.flex = `${shares[index] ?? 1} 1 0`;
-      }
-    });
   }
   return element;
 }
@@ -169,10 +134,7 @@ function applyKind(element: HTMLElement, kind: ViewKind, context: RenderContext)
     case "grid":
       element.className = "node-grid";
       style.gap = `${kind.gap}px`;
-      style.gridTemplateColumns =
-        kind.columns === undefined || kind.columns === null
-          ? `repeat(auto-fill, ${kind.itemSize}px)`
-          : `repeat(${kind.columns}, max-content)`;
+      style.gridTemplateColumns = `repeat(${kind.columns}, max-content)`;
       return;
     case "text":
       element.className = "node-text";
@@ -212,6 +174,7 @@ function applyKind(element: HTMLElement, kind: ViewKind, context: RenderContext)
       const input = childOfClass(element, "textarea", "note-input");
       input.dataset.note = kind.note;
       input.rows = kind.lines;
+      input.style.width = `${kind.width}px`;
       input.spellcheck = false;
       applyLook(input, kind.look);
       // Never overwrite what the player is typing.
@@ -229,7 +192,6 @@ function applyKind(element: HTMLElement, kind: ViewKind, context: RenderContext)
       return;
     case "split":
       element.className = `node-split split-${kind.direction}`;
-      element.dataset.path = kind.path;
       return;
     case "pane": {
       element.className = "node-pane";
@@ -275,6 +237,7 @@ function applyKind(element: HTMLElement, kind: ViewKind, context: RenderContext)
 /** The lines of a hint list; the editor reads them back from their data. */
 function applyHints(element: HTMLElement, kind: Extract<ViewKind, { type: "hints" }>): void {
   element.className = "node-hints";
+  element.style.width = `${kind.width}px`;
   element.dataset.hintList = kind.list;
   element.dataset.hintGame = kind.game;
   element.dataset.hintKinds = JSON.stringify(kind.kinds);

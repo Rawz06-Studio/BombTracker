@@ -109,10 +109,9 @@ pub enum InputEvent {
         target: String,
         edge: EdgeName,
     },
-    /// New shares for the parts of the split at `path` ("0.1"; "" for the root).
-    Resize {
-        path: String,
-        shares: Vec<u32>,
+    /// Draws the tracker bigger: 100, 150 or 200 percent.
+    SetZoom {
+        percent: u32,
     },
     UsePreset {
         preset: String,
@@ -222,6 +221,9 @@ pub struct SessionSave {
     pub notes: Vec<NoteSave>,
     #[serde(default)]
     pub hints: Vec<HintSave>,
+    /// The zoom in percent (docs/07-interface.md §3.3); x1 when absent.
+    #[serde(default)]
+    pub zoom: Option<u32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
@@ -248,10 +250,11 @@ pub enum ArrangementSave {
     Split { row: bool, parts: Vec<PartSave> },
 }
 
+/// A zone of a split. Saves of version 1 also have a `share`, which is no
+/// longer read: layouts keep their size (docs/05-format-packs.md §6.5).
 #[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
 #[serde(rename_all = "camelCase")]
 pub struct PartSave {
-    pub share: u32,
     pub arrangement: ArrangementSave,
 }
 

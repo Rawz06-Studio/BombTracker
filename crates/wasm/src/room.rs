@@ -22,8 +22,7 @@ use tracker_protocol::PROTOCOL_VERSION;
 use tracker_protocol::client::{SyncClient, UpdateOutcome};
 use tracker_protocol::message::{ClientMessage, Refusal, ServerMessage};
 use tracker_protocol::state::{
-    ArrangementData, Change, CompositionData, HintData, ItemData, PartData, RoomState, hint_key,
-    hint_slot,
+    ArrangementData, Change, CompositionData, HintData, ItemData, RoomState, hint_key, hint_slot,
 };
 
 /// Where the room stands.
@@ -269,10 +268,7 @@ fn arrangement_data(saved: &ArrangementSave) -> ArrangementData {
             row: *row,
             parts: parts
                 .iter()
-                .map(|part| PartData {
-                    share: part.share,
-                    arrangement: arrangement_data(&part.arrangement),
-                })
+                .map(|part| arrangement_data(&part.arrangement))
                 .collect(),
         },
     }
@@ -288,8 +284,7 @@ fn arrangement_save(data: &ArrangementData) -> ArrangementSave {
             parts: parts
                 .iter()
                 .map(|part| PartSave {
-                    share: part.share,
-                    arrangement: arrangement_save(&part.arrangement),
+                    arrangement: arrangement_save(part),
                 })
                 .collect(),
         },
@@ -300,6 +295,8 @@ fn arrangement_save(data: &ArrangementData) -> ArrangementSave {
 fn as_save(state: &RoomState) -> SessionSave {
     SessionSave {
         version: save::SAVE_VERSION,
+        // The zoom is each player's own: a room does not carry it.
+        zoom: None,
         arrangement: state.composition.arrangement.as_ref().map(arrangement_save),
         hidden: state.composition.hidden.clone(),
         items: state

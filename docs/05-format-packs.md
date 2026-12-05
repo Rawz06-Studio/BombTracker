@@ -374,8 +374,8 @@ Chaque entrée de `content` est un nœud. Une **liste de noms** est la forme cou
 | `item` | `- hookshot` | `item`, `style`, `size`, `show` (`image`, `text`, `mark`), `on` (actions) |
 | `text` | `text: Songs` | `text`, `style` |
 | `image` | `image: separator` | `image`, `size` |
-| `hints` | `hints: [woth, barren]` | `kinds`, `max`, `style` ; pour `always` : `locations` (les emplacements écrits en dur) |
-| `note` | `note: notes` | identifiant de la note, `lines` |
+| `hints` | `hints: [woth, barren]` | `kinds`, `max`, `style`, `width` [P] (300 par défaut) ; pour `always` : `locations` (les emplacements écrits en dur) |
+| `note` | `note: notes` | identifiant de la note, `lines`, `width` [P] (240 par défaut) |
 | `popup` | | `trigger` (l'item qui l'ouvre), `content` |
 | `link` | | `text` ou `image`, `url` |
 | `spacer` | `spacer: 8` | taille |
@@ -404,7 +404,7 @@ content:
 Le nœud `hints` [P] :
 
 - forme courte : `hints: [woth]`, une liste libre de 5 lignes ;
-- forme longue : `kinds` (les types acceptés, le premier par défaut), `list` (le nom de la liste dans l'état, par défaut le premier type), `max` (nombre de lignes, 5 par défaut) ou `locations` (une ligne par emplacement écrit en dur, pour un type dont le premier champ est un emplacement) ;
+- forme longue : `kinds` (les types acceptés, le premier par défaut), `list` (le nom de la liste dans l'état, par défaut le premier type), `width` (la largeur en unités logiques, 300 par défaut : un layout garde sa taille, §6.5), `max` (nombre de lignes, 5 par défaut) ou `locations` (une ligne par emplacement écrit en dur, pour un type dont le premier champ est un emplacement) ;
 - le layout doit avoir un `game:`.
 
 Exemple de layout de hints :

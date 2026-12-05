@@ -26,6 +26,14 @@ const tauriWindow: WindowControl = {
     return invoke("move_window", { place });
   },
 
+  fitTo(width: number, height: number): Promise<void> {
+    return invoke("fit_window", { width, height });
+  },
+
+  release(): Promise<void> {
+    return invoke("release_window");
+  },
+
   setAlwaysOnTop(onTop: boolean): Promise<void> {
     return invoke("set_always_on_top", { onTop });
   },

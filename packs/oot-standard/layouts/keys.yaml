@@ -4,7 +4,6 @@
 name: Keys
 game: oot
 theme: dark
-resize: scale
 
 content:
   - row:

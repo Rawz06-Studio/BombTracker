@@ -1,5 +1,7 @@
-//! Compositions: several layouts on screen and how they share the window
-//! (docs/04-modele-domaine.md §7, docs/05-format-packs.md §8).
+//! Compositions: several layouts on screen and how they are placed
+//! (docs/04-modele-domaine.md §7, docs/05-format-packs.md §8). Layouts keep
+//! their size: a zone measures what its layouts measure, side by side or one
+//! under the other.
 
 use crate::id::LayoutId;
 use std::collections::BTreeSet;
@@ -33,19 +35,8 @@ pub enum Arrangement {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Split {
     pub direction: Direction,
-    pub parts: Vec<Part>,
+    pub parts: Vec<Arrangement>,
 }
-
-/// A zone of a split and its share of the space. Shares are weights: two
-/// parts of 70 and 30 take 70 % and 30 %.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Part {
-    pub share: u32,
-    pub arrangement: Arrangement,
-}
-
-/// The share given to a new part when nothing else says.
-const DEFAULT_SHARE: u32 = 100;
 
 /// The layouts on screen, their arrangement and the ones hidden for now.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -110,24 +101,12 @@ impl Composition {
         self.arrangement = Some(match self.arrangement.take() {
             None => pane,
             Some(Arrangement::Split(mut split)) if split.direction == Direction::Row => {
-                split.parts.push(Part {
-                    share: DEFAULT_SHARE,
-                    arrangement: pane,
-                });
+                split.parts.push(pane);
                 Arrangement::Split(split)
             }
             Some(existing) => Arrangement::Split(Split {
                 direction: Direction::Row,
-                parts: vec![
-                    Part {
-                        share: DEFAULT_SHARE,
-                        arrangement: existing,
-                    },
-                    Part {
-                        share: DEFAULT_SHARE,
-                        arrangement: pane,
-                    },
-                ],
+                parts: vec![existing, pane],
             }),
         });
     }
@@ -166,23 +145,6 @@ impl Composition {
             self.hidden.insert(layout.clone());
         }
     }
-
-    /// Gives new shares to the parts of the split found at `path` (indices of
-    /// parts from the root). Ignored if the path or the count is wrong.
-    pub fn resize(&mut self, path: &[usize], shares: &[u32]) {
-        let Some(arrangement) = self.arrangement.as_mut() else {
-            return;
-        };
-        let Some(Arrangement::Split(split)) = arrangement_at(arrangement, path) else {
-            return;
-        };
-        if split.parts.len() != shares.len() || shares.iter().all(|share| *share == 0) {
-            return;
-        }
-        for (part, share) in split.parts.iter_mut().zip(shares) {
-            part.share = *share;
-        }
-    }
 }
 
 fn collect_layouts<'a>(arrangement: &'a Arrangement, layouts: &mut Vec<&'a LayoutId>) {
@@ -190,7 +152,7 @@ fn collect_layouts<'a>(arrangement: &'a Arrangement, layouts: &mut Vec<&'a Layou
         Arrangement::Pane(layout) => layouts.push(layout),
         Arrangement::Split(split) => {
             for part in &split.parts {
-                collect_layouts(&part.arrangement, layouts);
+                collect_layouts(part, layouts);
             }
         }
     }
@@ -208,19 +170,14 @@ fn without(arrangement: &Arrangement, removed: &dyn Fn(&LayoutId) -> bool) -> Op
             }
         }
         Arrangement::Split(split) => {
-            let mut parts: Vec<Part> = split
+            let mut parts: Vec<Arrangement> = split
                 .parts
                 .iter()
-                .filter_map(|part| {
-                    without(&part.arrangement, removed).map(|kept| Part {
-                        share: part.share,
-                        arrangement: kept,
-                    })
-                })
+                .filter_map(|part| without(part, removed))
                 .collect();
             match parts.len() {
                 0 => None,
-                1 => parts.pop().map(|part| part.arrangement),
+                1 => parts.pop(),
                 _ => Some(Arrangement::Split(Split {
                     direction: split.direction,
                     parts,
@@ -242,15 +199,9 @@ fn insert_next_to(
                 Edge::Left | Edge::Right => Direction::Row,
                 Edge::Top | Edge::Bottom => Direction::Column,
             };
-            let moved: Part = Part {
-                share: DEFAULT_SHARE,
-                arrangement: Arrangement::Pane(layout.clone()),
-            };
-            let existing: Part = Part {
-                share: DEFAULT_SHARE,
-                arrangement: Arrangement::Pane(pane),
-            };
-            let parts: Vec<Part> = match edge {
+            let moved: Arrangement = Arrangement::Pane(layout.clone());
+            let existing: Arrangement = Arrangement::Pane(pane);
+            let parts: Vec<Arrangement> = match edge {
                 Edge::Left | Edge::Top => vec![moved, existing],
                 Edge::Right | Edge::Bottom => vec![existing, moved],
             };
@@ -262,27 +213,10 @@ fn insert_next_to(
             parts: split
                 .parts
                 .into_iter()
-                .map(|part| Part {
-                    share: part.share,
-                    arrangement: insert_next_to(part.arrangement, layout, target, edge),
-                })
+                .map(|part| insert_next_to(part, layout, target, edge))
                 .collect(),
         }),
     }
-}
-
-fn arrangement_at<'a>(
-    arrangement: &'a mut Arrangement,
-    path: &[usize],
-) -> Option<&'a mut Arrangement> {
-    let Some((first, rest)) = path.split_first() else {
-        return Some(arrangement);
-    };
-    let Arrangement::Split(split) = arrangement else {
-        return None;
-    };
-    let part: &mut Part = split.parts.get_mut(*first)?;
-    arrangement_at(&mut part.arrangement, rest)
 }
 
 #[cfg(test)]
@@ -347,7 +281,7 @@ mod tests {
             panic!("expected a row");
         };
         assert_eq!(row.parts.len(), 2);
-        let Arrangement::Split(column) = &row.parts[1].arrangement else {
+        let Arrangement::Split(column) = &row.parts[1] else {
             panic!("keys and hints share a column");
         };
         assert_eq!(column.direction, Direction::Column);
@@ -366,21 +300,6 @@ mod tests {
             composition.arrangement(),
             Some(&Arrangement::Pane(layout("keys")))
         );
-    }
-
-    #[test]
-    fn a_split_can_be_resized() {
-        let mut composition = Composition::empty();
-        composition.add(layout("compact"));
-        composition.add(layout("keys"));
-
-        composition.resize(&[], &[70, 30]);
-
-        let Some(Arrangement::Split(split)) = composition.arrangement() else {
-            panic!("expected a split");
-        };
-        assert_eq!(split.parts[0].share, 70);
-        assert_eq!(split.parts[1].share, 30);
     }
 }
 

@@ -14,9 +14,9 @@ use tracker_domain::hint::{HintCatalog, HintField};
 use tracker_domain::id::{GameId, Identifier, ItemId, LayoutId, PackId};
 use tracker_domain::item::ItemDefinition;
 use tracker_domain::layout::{
-    Action, Align, Condition, Container, Grid, GridColumns, HintLines, HintsNode, ImageNode,
-    ItemActions, ItemNode, Layout, LayoutBody, LayoutNode, LinkLabel, LinkNode, NoteNode, Place,
-    PopupNode, Resize, TextNode,
+    Action, Align, Condition, Container, Grid, HintLines, HintsNode, ImageNode, ItemActions,
+    ItemNode, Layout, LayoutBody, LayoutNode, LinkLabel, LinkNode, NoteNode, Place, PopupNode,
+    TextNode,
 };
 
 /// What reading a layout needs to know: the items, styles and files it may use.
@@ -92,6 +92,12 @@ const DEFAULT_HINT_LINES: u32 = 5;
 /// The number of lines of a note that does not say.
 const DEFAULT_NOTE_LINES: u32 = 3;
 
+/// The width of a note that does not say, in logical units.
+const DEFAULT_NOTE_WIDTH: u32 = 240;
+
+/// The width of a hint list that does not say, in logical units.
+const DEFAULT_HINTS_WIDTH: u32 = 300;
+
 /// What reading changes: the problems found and the files read.
 pub struct ReadState<'a> {
     pub diagnostics: &'a mut Diagnostics,
@@ -148,9 +154,12 @@ pub fn read_layout(
         .optional("game")
         .and_then(|value| read::identifier(value, state.diagnostics))
         .map(GameId::new);
-    let resize: Option<Resize> = map
-        .optional("resize")
-        .and_then(|value| read_resize(value, state.diagnostics));
+    if let Some(resize) = map.optional("resize") {
+        state.diagnostics.error(
+            &resize.position,
+            "layouts keep their size and the player zooms them: remove `resize`".to_string(),
+        );
+    }
     // Read by `theme_of` before the layout; marked as known here.
     let _theme: Option<&Node> = map.optional("theme");
     if let Some(fragment) = map.optional("fragment") {
@@ -170,14 +179,6 @@ pub fn read_layout(
         default_game: default_game.as_ref(),
         context,
     };
-    let resize: Resize = resize.unwrap_or(Resize::Scale);
-    if let (Some(background), Resize::Reflow) = (background_node, resize) {
-        state.diagnostics.error(
-            &background.position,
-            "a layout with a background has the size of its image: remove `resize: reflow`"
-                .to_string(),
-        );
-    }
     let body: LayoutBody = match (content_node, place_node) {
         (Some(content), None) => LayoutBody::Flow {
             background: context
@@ -221,7 +222,6 @@ pub fn read_layout(
         id,
         name: name?,
         theme: context.theme.cloned(),
-        resize,
         body,
     })
 }
@@ -549,8 +549,12 @@ impl NodeReader<'_> {
                     .take("lines")
                     .and_then(|lines_node| read::unsigned(lines_node, state.diagnostics))
                     .unwrap_or(DEFAULT_NOTE_LINES);
+                let width: u32 = options
+                    .take("width")
+                    .and_then(|width_node| read::unsigned(width_node, state.diagnostics))
+                    .unwrap_or(DEFAULT_NOTE_WIDTH);
                 read::identifier(value, state.diagnostics)
-                    .map(|note| LayoutNode::Note(NoteNode { note, lines }))
+                    .map(|note| LayoutNode::Note(NoteNode { note, lines, width }))
             }
             "popup" => self.popup(value, state).map(LayoutNode::Popup),
             "hints" => self.hints(value, state.diagnostics).map(LayoutNode::Hints),
@@ -715,6 +719,7 @@ impl NodeReader<'_> {
                 list: None,
                 max: None,
                 locations: None,
+                width: None,
             },
             Value::Null
             | Value::Boolean(_)
@@ -727,12 +732,14 @@ impl NodeReader<'_> {
                 let list: Option<&Node> = map.optional("list");
                 let max: Option<&Node> = map.optional("max");
                 let locations: Option<&Node> = map.optional("locations");
+                let width: Option<&Node> = map.optional("width");
                 map.finish(diagnostics);
                 HintListOptions {
                     kinds: kinds?,
                     list,
                     max,
                     locations,
+                    width,
                 }
             }
         };
@@ -752,11 +759,16 @@ impl NodeReader<'_> {
             (None, Some(max)) => HintLines::Free(read::unsigned(max, diagnostics)?),
             (None, None) => HintLines::Free(DEFAULT_HINT_LINES),
         };
+        let width: u32 = match options.width {
+            Some(width) => read::unsigned(width, diagnostics)?,
+            None => DEFAULT_HINTS_WIDTH,
+        };
         Some(HintsNode {
             list,
             game: game.clone(),
             kinds,
             lines,
+            width,
         })
     }
 
@@ -788,7 +800,7 @@ impl NodeReader<'_> {
     /// `grid: { columns: 6, gap: 4, items: [...] }` (`content` works too).
     fn grid(&self, node: &Node, state: &mut ReadState<'_>) -> Option<Grid> {
         let mut map: MapReader<'_> = MapReader::of(node, "a grid", state.diagnostics)?;
-        let columns: Option<GridColumns> = map
+        let columns: Option<u32> = map
             .required("columns", state.diagnostics)
             .and_then(|value| grid_columns(value, state.diagnostics));
         let gap: Option<u32> = map
@@ -1176,12 +1188,17 @@ fn read_action(node: &Node, diagnostics: &mut Diagnostics) -> Option<Action> {
     }
 }
 
-/// `columns: 6`, or `columns: auto` to fill the width in reflow mode.
-fn grid_columns(node: &Node, diagnostics: &mut Diagnostics) -> Option<GridColumns> {
+/// `columns: 6`. Layouts keep their size, so there is no `columns: auto`.
+fn grid_columns(node: &Node, diagnostics: &mut Diagnostics) -> Option<u32> {
     if node.value == Value::Text("auto".to_string()) {
-        return Some(GridColumns::Automatic);
+        diagnostics.error(
+            &node.position,
+            "layouts keep their size, so a grid has a number of columns: write it, like `columns: 6`"
+                .to_string(),
+        );
+        return None;
     }
-    read::unsigned(node, diagnostics).map(GridColumns::Fixed)
+    read::unsigned(node, diagnostics)
 }
 
 /// `align: start`, `center` or `end`.
@@ -1205,28 +1222,13 @@ fn read_align(node: &Node, diagnostics: &mut Diagnostics) -> Option<Align> {
     }
 }
 
-/// `resize: scale` (the default) or `resize: reflow`.
-fn read_resize(node: &Node, diagnostics: &mut Diagnostics) -> Option<Resize> {
-    let written: String = read::text(node, diagnostics)?;
-    match written.as_str() {
-        "scale" => Some(Resize::Scale),
-        "reflow" => Some(Resize::Reflow),
-        other => {
-            diagnostics.error(
-                &node.position,
-                format!("unknown resize `{other}`: expected scale or reflow"),
-            );
-            None
-        }
-    }
-}
-
 /// The keys of the long form of a hint list.
 struct HintListOptions<'a> {
     kinds: &'a Node,
     list: Option<&'a Node>,
     max: Option<&'a Node>,
     locations: Option<&'a Node>,
+    width: Option<&'a Node>,
 }
 
 /// The hint kinds of a list, each declared by the game.
