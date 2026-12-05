@@ -1,4 +1,4 @@
-# RawZTracker — 06. Architecture technique
+# BombTracker — 06. Architecture technique
 
 > Comment le code est organisé et comment les morceaux communiquent.
 > Applique les décisions de 02 §3 (Tauri, engine Rust en WASM partout, rendu TypeScript minimal) et les règles de 03 (Clean Architecture, une crate par couche).
@@ -40,7 +40,7 @@ Principes :
 ## 2. Organisation du dépôt [P]
 
 ```
-RawZTracker/
+BombTracker/
 ├── Cargo.toml                 # workspace Rust
 ├── crates/
 │   ├── domain/                # tracker-domain       couche 1
@@ -170,7 +170,7 @@ Objectif : **quelques centaines de lignes de TypeScript**, sans framework d'inte
 
 Rechargement à chaud (desktop) :
 
-- L'app desktop lit les packs officiels (livrés avec l'app) et ceux de `Documents/RawZTracker/packs`. Un pack de ce dossier **remplace** le pack officiel du même nom : pour modifier un pack officiel, on en copie le dossier là. En développement (`pnpm desktop`), les packs officiels sont lus directement dans `packs/` du dépôt.
+- L'app desktop lit les packs officiels (livrés avec l'app) et ceux de `Documents/BombTracker/packs`. Un pack de ce dossier **remplace** le pack officiel du même nom : pour modifier un pack officiel, on en copie le dossier là. En développement (`pnpm desktop`), les packs officiels sont lus directement dans `packs/` du dépôt.
 - `tracker-desktop` surveille ces dossiers ; la version web en développement (`pnpm dev`) fait de même via Vite.
 - À chaque modification, l'engine recharge le pack. **S'il contient des erreurs, l'ancienne version reste affichée** et un panneau liste les erreurs ; dès que le fichier est corrigé, le tracker se met à jour.
 
@@ -246,9 +246,9 @@ Une fenêtre détachée (pour OBS) doit montrer le même état que la fenêtre p
 
 Règle : **YAML pour ce qu'un humain écrit, JSON pour ce que la machine écrit.**
 
-[P] Sessions : chaque session est sauvegardée sous son identifiant (lettres, chiffres et tirets seulement), et la liste des sessions récentes à part. Desktop : `sessions/<id>.json` et `recent.json` dans le dossier de données de l'application. Web : les clés `rawztracker.session.<id>` et `rawztracker.recent` du `localStorage`. L'ancienne sauvegarde unique (`session.json`, `rawztracker.session`) n'est pas reprise : on est en pré-alpha (03 §6.0).
+[P] Sessions : chaque session est sauvegardée sous son identifiant (lettres, chiffres et tirets seulement), et la liste des sessions récentes à part. Desktop : `sessions/<id>.json` et `recent.json` dans le dossier de données de l'application. Web : les clés `bombtracker.session.<id>` et `bombtracker.recent` du `localStorage`. L'ancienne sauvegarde unique (`session.json`, `bombtracker.session`) n'est pas reprise : on est en pré-alpha (03 §6.0).
 
-[P] Réglages : `settings.json` dans le dossier de données de l'application (desktop), la clé `rawztracker.settings` (web). JSON versionné : nom dans les rooms, serveur de rooms, et toutes les touches de tous les raccourcis. Une valeur illisible reprend sa valeur standard. Sur le web, l'ancien nom gardé sous `rawztracker.playerName` est repris tant qu'aucun réglage n'a été enregistré.
+[P] Réglages : `settings.json` dans le dossier de données de l'application (desktop), la clé `bombtracker.settings` (web). JSON versionné : nom dans les rooms, serveur de rooms, et toutes les touches de tous les raccourcis. Une valeur illisible reprend sa valeur standard. Sur le web, l'ancien nom gardé sous `bombtracker.playerName` est repris tant qu'aucun réglage n'a été enregistré.
 
 ---
 
@@ -279,7 +279,7 @@ Règle : **YAML pour ce qu'un humain écrit, JSON pour ce que la machine écrit.
 4. Release GitHub avec les exécutables et les notes de version ; manifeste de mise à jour signé pour l'updater de Tauri.
 5. Déploiement du serveur.
 
-[P] Les builds desktop sont un workflow réutilisable, `.github/workflows/desktop.yml` : la release l'appelle pour son tag et joint les exécutables à la release. Lancé à la main depuis l'onglet *Actions* (*Desktop builds*, *Run workflow*), il construit le commit choisi **sans release, sans tag ni version** : les exécutables, nommés `RawZTracker-<version>-test-<commit>-<système>…`, restent 14 jours en artefacts du workflow, pour tester une version avant de la publier. Comme la release, il ne part jamais tout seul tant que le dépôt est privé (03 §6.0). macOS : signature locale (`signingIdentity: "-"`), voir ci-dessous.
+[P] Les builds desktop sont un workflow réutilisable, `.github/workflows/desktop.yml` : la release l'appelle pour son tag et joint les exécutables à la release. Lancé à la main depuis l'onglet *Actions* (*Desktop builds*, *Run workflow*), il construit le commit choisi **sans release, sans tag ni version** : les exécutables, nommés `BombTracker-<version>-test-<commit>-<système>…`, restent 14 jours en artefacts du workflow, pour tester une version avant de la publier. Comme la release, il ne part jamais tout seul tant que le dépôt est privé (03 §6.0). macOS : signature locale (`signingIdentity: "-"`), voir ci-dessous.
 
 ### Déploiement du serveur [A]
 
@@ -295,9 +295,9 @@ Règle : **YAML pour ce qu'un humain écrit, JSON pour ce que la machine écrit.
 
 - [P] Le `Dockerfile` à la racine construit le serveur, le moteur WebAssembly et la version web ; l'image sert la version web (`WEB_DIR=/srv/web`) et les rooms (`/ws`) sur le port 3000, sans droits (utilisateur `nobody`). Le serveur s'arrête tout de suite au `SIGTERM` de `docker stop` : les rooms ne vivent qu'en mémoire, il n'y a rien à enregistrer.
 - [A] ~~Publication de l'image~~ : la CI la pousse sur le registre de GitHub (GHCR).
-- [P] La CI construit l'image à chaque push, sans la publier, pour garder le `Dockerfile` en état. Chaque release (03 §8) la publie : `ghcr.io/rawz06-studio/rawztracker:<version>` et `:latest`, pour `linux/amd64` seulement (un serveur Dokploy courant ; ARM se fera à la demande). Le cache de build de GitHub Actions sert aux deux.
+- [P] La CI construit l'image à chaque push, sans la publier, pour garder le `Dockerfile` en état. Chaque release (03 §8) la publie : `ghcr.io/rawz06-studio/bombtracker:<version>` et `:latest`, pour `linux/amd64` seulement (un serveur Dokploy courant ; ARM se fera à la demande). Le cache de build de GitHub Actions sert aux deux.
 - [P] Le paquet GHCR hérite de la visibilité du dépôt grâce à l'étiquette `org.opencontainers.image.source` ; s'il est créé privé, RawZ06 le rend public (ou donne un jeton de lecture à Dokploy).
-- [P] Déploiement : si le secret `DOKPLOY_DEPLOY_URL` (webhook de déploiement de l'application Dokploy) existe, la release l'appelle après la publication et Dokploy tire la nouvelle image ; sans lui, on déploie à la main depuis Dokploy. Côté Dokploy : application de type image Docker `ghcr.io/rawz06-studio/rawztracker:latest`, port 3000, domaine et HTTPS par Traefik ([?] nom de domaine).
+- [P] Déploiement : si le secret `DOKPLOY_DEPLOY_URL` (webhook de déploiement de l'application Dokploy) existe, la release l'appelle après la publication et Dokploy tire la nouvelle image ; sans lui, on déploie à la main depuis Dokploy. Côté Dokploy : application de type image Docker `ghcr.io/rawz06-studio/bombtracker:latest`, port 3000, domaine et HTTPS par Traefik ([?] nom de domaine).
 
 ### Formats distribués [A]
 
@@ -309,7 +309,7 @@ Règle : **YAML pour ce qu'un humain écrit, JSON pour ce que la machine écrit.
 | Linux | **`.deb`** | Non (mise à jour manuelle) | Pour Debian et Ubuntu. |
 | Web | Aucun | Toujours à jour | Servie par le serveur. |
 
-[A] Les fichiers portent le **nom du système**, pas celui de l'architecture : `RawZTracker-<version>-macOS.dmg`, `RawZTracker-<version>-Windows-setup.exe`, `RawZTracker-<version>-Linux.AppImage`, `RawZTracker-<version>-Linux-Debian-Ubuntu.deb`.
+[A] Les fichiers portent le **nom du système**, pas celui de l'architecture : `BombTracker-<version>-macOS.dmg`, `BombTracker-<version>-Windows-setup.exe`, `BombTracker-<version>-Linux.AppImage`, `BombTracker-<version>-Linux-Debian-Ubuntu.deb`.
 
 Écartés pour l'instant (Could, à la demande des joueurs) : `.exe` portable ou zip Windows (pas de mise à jour automatique, WebView2 non garanti), `.msi`, `.rpm`, Snap, Flatpak.
 
@@ -319,13 +319,15 @@ Toutes les métadonnées sont renseignées, sur toutes les plateformes, depuis l
 
 | Information | Valeur |
 | --- | --- |
-| Nom du produit | `RawZTracker` |
+| Nom du produit | `BombTracker` |
 | Éditeur / entreprise | `RawZ06-Studio` |
 | Site web | `https://rawz06.fr` |
 | Copyright | `© RawZ06-Studio` |
 | Version | `x.y.build` (03 §7.1) |
 | Description | `Item tracker for randomizers` |
-| Identifiant d'application | `fr.rawz06.rawztracker` |
+| Identifiant d'application | `fr.rawz06.bombtracker` |
+
+[A] L'application s'appelait RawZTracker jusqu'à la 0.12 et s'appelle **BombTracker** depuis (décision de RawZ06). Pour que les joueurs gardent leurs fichiers, l'app desktop déplace au démarrage l'ancien dossier de données (`fr.rawz06.rawztracker`) et `Documents/RawZTracker` vers leurs nouveaux noms, s'ils n'existent pas encore ; la version web reprend les clés `rawztracker.*` du navigateur sous `bombtracker.*`. Le dépôt GitHub garde son nom tant que RawZ06 ne le renomme pas.
 
 Où elles apparaissent :
 

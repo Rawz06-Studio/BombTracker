@@ -9,6 +9,7 @@
 
 mod packs;
 mod protocol;
+mod rename;
 mod storage;
 mod update;
 mod window;
@@ -136,6 +137,9 @@ fn main() -> Result<(), tauri::Error> {
             protocol::serve(&folders, &request)
         })
         .setup(|app| {
+            // Before anything reads them, so the player keeps their files.
+            rename::move_old_folders(&app.path().app_data_dir()?, &app.path().document_dir()?)
+                .map_err(|error| format!("Cannot move the RawZTracker folders: {error}"))?;
             let folders: PackFolders = pack_folders(app.handle())?;
             watch_packs(app.handle(), &folders)?;
             app.manage(folders);
@@ -144,7 +148,7 @@ fn main() -> Result<(), tauri::Error> {
                 presets: app
                     .path()
                     .document_dir()?
-                    .join("RawZTracker")
+                    .join(rename::DOCUMENTS_FOLDER)
                     .join("presets"),
             });
             Ok(())
@@ -184,7 +188,11 @@ fn main() -> Result<(), tauri::Error> {
 }
 
 fn pack_folders(app: &AppHandle) -> Result<PackFolders, Box<dyn std::error::Error>> {
-    let user: PathBuf = app.path().document_dir()?.join("RawZTracker").join("packs");
+    let user: PathBuf = app
+        .path()
+        .document_dir()?
+        .join(rename::DOCUMENTS_FOLDER)
+        .join("packs");
     fs::create_dir_all(&user)?;
     Ok(PackFolders {
         official: official_packs(app)?,

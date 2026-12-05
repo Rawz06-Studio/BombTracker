@@ -61,7 +61,7 @@ const RELOAD_DELAY_MS = 150;
 const SAVE_DELAY_MS = 400;
 
 /** Where the web version kept the name shown in rooms before the settings. */
-const OLD_PLAYER_NAME_KEY = "rawztracker.playerName";
+const OLD_PLAYER_NAME_KEY = "bombtracker.playerName";
 
 /** Puts the desktop window where it was last, and above the others if asked. */
 async function placeWindow(host: Host, settings: SettingsSave): Promise<void> {
@@ -526,7 +526,7 @@ async function start(): Promise<void> {
               return `You have the latest version (${engineVersion()}).`;
             }
             offerUpdate(update);
-            return `RawZTracker ${update.version} is available.`;
+            return `BombTracker ${update.version} is available.`;
           } catch (error: unknown) {
             return `Cannot check for updates: ${String(error)}`;
           }

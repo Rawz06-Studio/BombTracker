@@ -1,4 +1,4 @@
-# RawZTracker — 05. Format des packs
+# BombTracker — 05. Format des packs
 
 > Comment on écrit un pack : dossiers, fichiers YAML, images, règles de validation.
 > S'appuie sur le modèle du domaine (04). Le public visé est un **joueur qui n'est pas développeur** (02 §1).

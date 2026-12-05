@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "game.schema.json",
-  "title": "RawZTracker game (games/<id>/game.yaml)",
+  "title": "BombTracker game (games/<id>/game.yaml)",
   "type": "object",
   "additionalProperties": false,
   "required": [

@@ -190,7 +190,7 @@ export function renderHome(element: HTMLElement, content: HomeContent, actions: 
     update.addEventListener("click", actions.showUpdate);
     corner.append(update);
   }
-  header.append(create("h1", "home-title", "RawZTracker"), corner);
+  header.append(create("h1", "home-title", "BombTracker"), corner);
 
   const sections: HTMLElement[] = [];
   if (content.recent.length > 0) {

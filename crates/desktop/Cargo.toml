@@ -10,7 +10,7 @@ publish = false
 workspace = true
 
 [[bin]]
-name = "rawztracker"
+name = "bombtracker"
 path = "src/main.rs"
 
 [dependencies]

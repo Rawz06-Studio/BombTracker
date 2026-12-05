@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "theme.schema.json",
-  "title": "RawZTracker theme (themes/<id>.yaml)",
+  "title": "BombTracker theme (themes/<id>.yaml)",
   "description": "Every key is optional: a theme only writes what differs from the standard theme.",
   "type": "object",
   "additionalProperties": false,

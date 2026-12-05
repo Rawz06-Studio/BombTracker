@@ -12,7 +12,7 @@ use tracker_pack::files::PackFiles;
 pub struct PackFolders {
     /// The packs shipped with the app.
     pub official: PathBuf,
-    /// `Documents/RawZTracker/packs`, where players add their own packs.
+    /// `Documents/BombTracker/packs`, where players add their own packs.
     pub user: PathBuf,
 }
 

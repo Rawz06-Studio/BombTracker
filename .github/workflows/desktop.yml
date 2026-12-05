@@ -99,6 +99,6 @@ jobs:
         if: inputs.release == ''
         uses: actions/upload-artifact@v4
         with:
-          name: RawZTracker-${{ matrix.name }}
+          name: BombTracker-${{ matrix.name }}
           path: release-files/*
           retention-days: 14

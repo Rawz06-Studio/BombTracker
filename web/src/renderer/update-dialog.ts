@@ -59,7 +59,7 @@ export function openUpdateDialog(update: UpdateInfo, actions: UpdateActions): vo
     create(
       "p",
       "update-versions",
-      `RawZTracker ${update.version} (you have ${update.currentVersion})`,
+      `BombTracker ${update.version} (you have ${update.currentVersion})`,
     ),
   );
   const notes = create("div", "update-notes");

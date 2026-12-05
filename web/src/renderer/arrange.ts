@@ -4,7 +4,7 @@
 // decides the new arrangement.
 import type { EdgeName, InputEvent } from "../engine/tracker_wasm.js";
 
-const LAYOUT_TYPE = "text/rawztracker-layout";
+const LAYOUT_TYPE = "text/bombtracker-layout";
 const EDGES: EdgeName[] = ["left", "right", "top", "bottom"];
 
 /** The side of `rect` closest to the point. */

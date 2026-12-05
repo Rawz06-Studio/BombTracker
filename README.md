@@ -1,6 +1,6 @@
-<p align="center"><img src="assets/brand/logo.svg" alt="RawZTracker" width="420"></p>
+<p align="center"><img src="assets/brand/logo.svg" alt="BombTracker" width="420"></p>
 
-# RawZTracker
+# BombTracker
 
 An item tracker for randomizers, starting with the
 [Ocarina of Time Randomizer](https://ootrandomizer.com/), built for players and
@@ -38,7 +38,7 @@ first time, since the app is not signed.
 Each release publishes a Docker image with the room server and the web app:
 
 ```bash
-docker run -p 3000:3000 ghcr.io/rawz06-studio/rawztracker:latest
+docker run -p 3000:3000 ghcr.io/rawz06-studio/bombtracker:latest
 ```
 
 The web app is then on http://localhost:3000. Put it behind a reverse proxy for
@@ -81,9 +81,9 @@ AI agents and new contributors start with [`AGENTS.md`](AGENTS.md).
 
 ## How AI is used
 
-RawZTracker is built with an AI coding assistant. Here is what that means.
+BombTracker is built with an AI coding assistant. Here is what that means.
 
-- **The idea is human.** RawZTracker is RawZ06's idea: what the tracker does,
+- **The idea is human.** BombTracker is RawZ06's idea: what the tracker does,
   for whom, and how it should feel come from RawZ06, not from the AI. It
   replaces two older trackers and a Rust proof of concept.
 - **The architecture is decided and checked by a developer.** RawZ06 chose the

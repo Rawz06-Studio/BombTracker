@@ -13,7 +13,7 @@ use tracker_server::hub::Hub;
 /// A web folder with the app page and one pack file, unique to this run.
 fn web_folder() -> PathBuf {
     let folder: PathBuf =
-        std::env::temp_dir().join(format!("rawztracker-web-{}", std::process::id()));
+        std::env::temp_dir().join(format!("bombtracker-web-{}", std::process::id()));
     std::fs::create_dir_all(folder.join("packs")).unwrap();
     std::fs::write(folder.join("index.html"), "the app").unwrap();
     std::fs::write(folder.join("packs/index.json"), "[]").unwrap();

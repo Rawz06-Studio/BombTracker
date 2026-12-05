@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Gives the installers of one platform readable names, such as
-# RawZTracker-0.1.13-macOS.dmg, in the release-files folder
+# BombTracker-0.1.13-macOS.dmg, in the release-files folder
 # (docs/06-architecture.md §9).
 #
 # Usage: name-installers.sh <version> <rust target>
@@ -20,7 +20,7 @@ copy() {
     echo "missing installer: $pattern" >&2
     exit 1
   fi
-  cp "$found" "$out/RawZTracker-${version}-${name}"
+  cp "$found" "$out/BombTracker-${version}-${name}"
 }
 
 # An installer, and the signature the updater checks before installing it.

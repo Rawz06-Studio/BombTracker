@@ -1,4 +1,4 @@
-# RawZTracker — 01. Analyse de l'existant
+# BombTracker — 01. Analyse de l'existant
 
 > Étape 1 du cahier des charges : s'imprégner de l'ancien tracker (RawZLinsoTracker Rust v0.7.0) et de l'écosystème OoTR,
 > pour poser les bases du nouveau tracker.

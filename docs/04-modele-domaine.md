@@ -1,4 +1,4 @@
-# RawZTracker — 04. Modèle du domaine
+# BombTracker — 04. Modèle du domaine
 
 > Ce que le tracker manipule, indépendamment du YAML, de l'écran et du réseau (couche 1 de la Clean Architecture, voir 03 §2.3).
 > Le format YAML (05) et l'architecture technique (06) découleront de ce modèle.

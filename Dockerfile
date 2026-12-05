@@ -1,9 +1,9 @@
 # The room server, serving the web version next to its rooms
 # (docs/06-architecture.md §9, server deployment: Docker, Dokploy, Traefik).
-# Each release publishes it as ghcr.io/rawz06-studio/rawztracker.
+# Each release publishes it as ghcr.io/rawz06-studio/bombtracker.
 #
-#   docker build -t rawztracker .
-#   docker run -p 3000:3000 rawztracker
+#   docker build -t bombtracker .
+#   docker run -p 3000:3000 bombtracker
 
 # 1. Rust: the server and the engine compiled to WebAssembly.
 FROM rust:1.99-bookworm AS engine
@@ -32,8 +32,8 @@ RUN pnpm exec tsc --noEmit && pnpm exec vite build
 
 # 3. The image itself: the server binary and the built web version.
 FROM debian:bookworm-slim
-LABEL org.opencontainers.image.title="RawZTracker" \
-      org.opencontainers.image.description="RawZTracker room server and web version" \
+LABEL org.opencontainers.image.title="BombTracker" \
+      org.opencontainers.image.description="BombTracker room server and web version" \
       org.opencontainers.image.source="https://github.com/Rawz06-Studio/RawZTracker"
 COPY --from=engine /src/target/release/tracker-server /usr/local/bin/tracker-server
 COPY --from=web /src/dist /srv/web

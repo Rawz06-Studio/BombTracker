@@ -137,7 +137,7 @@ function updatesSection(
   atStart.type = "checkbox";
   atStart.checked = check;
   atStart.addEventListener("change", () => actions.setCheckUpdates(atStart.checked));
-  const result = create("p", "settings-help", `You have RawZTracker ${content.version}.`);
+  const result = create("p", "settings-help", `You have BombTracker ${content.version}.`);
   const now = create("button", "home-action", "Check for updates");
   now.type = "button";
   now.addEventListener("click", () => {

@@ -25,9 +25,38 @@ async function fetchText(url: string): Promise<string> {
 }
 
 /** The keys of the recent sessions in the browser's storage. */
-const RECENT_KEY = "rawztracker.recent";
-const SETTINGS_KEY = "rawztracker.settings";
-const SESSION_KEY_PREFIX = "rawztracker.session.";
+const RECENT_KEY = "bombtracker.recent";
+const SETTINGS_KEY = "bombtracker.settings";
+const SESSION_KEY_PREFIX = "bombtracker.session.";
+
+/** The prefix of the keys before the app was renamed BombTracker. */
+const OLD_KEY_PREFIX = "rawztracker.";
+const KEY_PREFIX = "bombtracker.";
+
+/**
+ * Moves what the browser saved under the old name to the new one, so that
+ * players keep their settings and sessions. A key already saved under the new
+ * name wins. Runs once, when the module loads, before anything is read.
+ */
+function moveOldKeys(): void {
+  const oldKeys: string[] = [];
+  for (let index = 0; index < window.localStorage.length; index++) {
+    const key = window.localStorage.key(index);
+    if (key?.startsWith(OLD_KEY_PREFIX)) {
+      oldKeys.push(key);
+    }
+  }
+  for (const oldKey of oldKeys) {
+    const newKey = KEY_PREFIX + oldKey.slice(OLD_KEY_PREFIX.length);
+    const value = window.localStorage.getItem(oldKey);
+    if (value !== null && window.localStorage.getItem(newKey) === null) {
+      window.localStorage.setItem(newKey, value);
+    }
+    window.localStorage.removeItem(oldKey);
+  }
+}
+
+moveOldKeys();
 
 function readJson<T>(key: string): T | null {
   const saved = window.localStorage.getItem(key);
@@ -78,7 +107,7 @@ export const webHost: Host = {
   },
 
   watchPacks(changed: (packId: string) => void): void {
-    import.meta.hot?.on("rawztracker:pack-changed", (data: { pack: string }) => {
+    import.meta.hot?.on("bombtracker:pack-changed", (data: { pack: string }) => {
       changed(data.pack);
     });
   },

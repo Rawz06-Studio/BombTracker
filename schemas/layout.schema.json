@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "layout.schema.json",
-  "title": "RawZTracker layout or fragment (layouts/<id>.yaml)",
+  "title": "BombTracker layout or fragment (layouts/<id>.yaml)",
   "type": "object",
   "additionalProperties": false,
   "properties": {

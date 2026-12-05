@@ -7,7 +7,7 @@ use std::path::PathBuf;
 pub struct Storage {
     /// The app's own data folder: the recent sessions.
     pub data: PathBuf,
-    /// `Documents/RawZTracker/presets`: presets saved from the app.
+    /// `Documents/BombTracker/presets`: presets saved from the app.
     pub presets: PathBuf,
 }
 
@@ -135,7 +135,7 @@ mod tests {
     #[test]
     fn sessions_are_kept_by_id() {
         let folder: PathBuf =
-            std::env::temp_dir().join(format!("rawztracker-{}", std::process::id()));
+            std::env::temp_dir().join(format!("bombtracker-{}", std::process::id()));
         let storage: Storage = Storage {
             data: folder.clone(),
             presets: folder.join("presets"),

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "pack.schema.json",
-  "title": "RawZTracker pack manifest (pack.yaml)",
+  "title": "BombTracker pack manifest (pack.yaml)",
   "description": "The root of a pack: what it is and which games and layouts it offers.",
   "type": "object",
   "additionalProperties": false,

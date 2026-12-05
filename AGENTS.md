@@ -5,7 +5,7 @@ Read this file first, then the documents it points to. Everything decided so far
 
 ## 1. The project in a few lines
 
-RawZTracker is an item tracker for randomizers, starting with the
+BombTracker is an item tracker for randomizers, starting with the
 [Ocarina of Time Randomizer](https://ootrandomizer.com/), for players and restreams.
 It replaces two older trackers (an online one in VueJS, an offline one in Python, "LinSoTracker") and a Rust proof of concept.
 

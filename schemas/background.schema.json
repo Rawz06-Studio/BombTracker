@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "background.schema.json",
-  "title": "RawZTracker background (backgrounds/<id>.yaml)",
+  "title": "BombTracker background (backgrounds/<id>.yaml)",
   "type": "object",
   "additionalProperties": false,
   "required": ["image", "size", "slots"],

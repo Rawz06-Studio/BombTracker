@@ -1,4 +1,4 @@
-# RawZTracker — 07. Interface
+# BombTracker — 07. Interface
 
 > Les écrans de l'application et leur comportement.
 > Le **contenu** du tracker (items, hints, mise en page) vient entièrement des packs (05). Ce document décrit **tout le reste** : l'interface de l'application autour des layouts.
@@ -56,7 +56,7 @@
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│  RawZTracker                                   ⚙  ⟳ 0.4.37   │
+│  BombTracker                                   ⚙  ⟳ 0.4.37   │
 ├──────────────────────────────────────────────────────────────┤
 │  Recent sessions                                             │
 │   ▸ Keysanity — oot                   2 hours ago            │
@@ -252,7 +252,7 @@ Menu de la room : liste des participants, copier le **lien de la room** (sans le
 - *Open packs folder* : ouvre le dossier dans l'explorateur de fichiers, pour ajouter un pack à la main.
 - Onglet **Store** (Should) : parcourir, installer, mettre à jour.
 - [P] L'écran s'ouvre par *▦ Packs* sur l'accueil. Chaque pack est une carte : nom, version, auteurs, description, badge *official* (livré avec l'application, ou servi par le serveur sur le web) ou *user* (ajouté par le joueur), et état de sa dernière lecture : *OK*, des avertissements, ou des erreurs. Avec des erreurs, la carte dit si la dernière version valide reste utilisée ou si le pack n'est pas chargé ; un clic déplie les messages (§3.10).
-- [P] *⟳ Reload packs* relit tous les packs, y compris ceux ajoutés à la main. *Open packs folder* (desktop seulement) ouvre `Documents/RawZTracker/packs` dans le gestionnaire de fichiers du système, sans nouvelle dépendance. La version web n'a pas de dossier de packs.
+- [P] *⟳ Reload packs* relit tous les packs, y compris ceux ajoutés à la main. *Open packs folder* (desktop seulement) ouvre `Documents/BombTracker/packs` dans le gestionnaire de fichiers du système, sans nouvelle dépendance. La version web n'a pas de dossier de packs.
 - [P] L'écran se met à jour tout seul quand un fichier de pack change.
 - [P] La section *Packs* des réglages (§3.8) montre le dossier des packs, *Open packs folder* et *⟳ Reload packs*.
 
@@ -276,7 +276,7 @@ Le panneau disparaît dès que le pack redevient valide. Les avertissements sont
 
 ```
 ┌─ Update available ─────────────────────┐
-│ RawZTracker 0.5.42 (you have 0.4.37)   │
+│ BombTracker 0.5.42 (you have 0.4.37)   │
 │                                        │
 │ Features                               │
 │  • Add dual hints                      │

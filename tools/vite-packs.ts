@@ -42,7 +42,7 @@ const CONTENT_TYPES: Record<string, string> = {
 
 export function packs(packsFolder: string): Plugin {
   return {
-    name: "rawztracker-packs",
+    name: "bombtracker-packs",
     configureServer(server) {
       // Tells the page which pack changed, so that it reloads it in place.
       server.watcher.add(packsFolder);
@@ -52,7 +52,7 @@ export function packs(packsFolder: string): Plugin {
         }
         const pack = relative(packsFolder, path).split(sep)[0];
         if (pack !== undefined && pack !== "") {
-          server.ws.send({ type: "custom", event: "rawztracker:pack-changed", data: { pack } });
+          server.ws.send({ type: "custom", event: "bombtracker:pack-changed", data: { pack } });
         }
       });
       server.middlewares.use("/packs", (request, response, next) => {

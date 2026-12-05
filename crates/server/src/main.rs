@@ -35,7 +35,7 @@ async fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    println!("RawZTracker server on {}", config.bind);
+    println!("BombTracker server on {}", config.bind);
     let app = tracker_server::app(hub, config.web_dir.as_deref());
     tokio::select! {
         served = tracker_server::serve(listener, app) => match served {
@@ -47,7 +47,7 @@ async fn main() -> ExitCode {
         },
         () = stop_requested() => {
             // Rooms live in memory only: there is nothing to save.
-            println!("RawZTracker server stopped");
+            println!("BombTracker server stopped");
             ExitCode::SUCCESS
         }
     }

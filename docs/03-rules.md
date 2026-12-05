@@ -1,4 +1,4 @@
-# RawZTracker — 03. Règles de développement
+# BombTracker — 03. Règles de développement
 
 > Les pratiques communes du projet, pour que tout le monde (humains et IA) écrive le code de la même façon.
 > Légende : **[A]** = règle posée par RawZ06, **[P]** = proposition à valider.

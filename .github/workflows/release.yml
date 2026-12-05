@@ -79,7 +79,7 @@ jobs:
       - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${{ steps.version.outputs.tag }}" --title "RawZTracker ${{ steps.version.outputs.tag }}" --notes-file RELEASE_NOTES.md --latest
+        run: gh release create "${{ steps.version.outputs.tag }}" --title "BombTracker ${{ steps.version.outputs.tag }}" --notes-file RELEASE_NOTES.md --latest
 
   docker:
     name: Docker image
@@ -89,7 +89,7 @@ jobs:
       contents: read
       packages: write
     env:
-      IMAGE: ghcr.io/rawz06-studio/rawztracker
+      IMAGE: ghcr.io/rawz06-studio/bombtracker
       # Dokploy pulls the new image when its deploy webhook is called; nothing
       # is deployed until this secret is set.
       DOKPLOY_DEPLOY_URL: ${{ secrets.DOKPLOY_DEPLOY_URL }}

@@ -2,7 +2,7 @@
 
 A **pack** is a folder of YAML files and images. It describes a game (its
 items, hint zones, lists of values) and **layouts** that place those items on
-screen. RawZTracker draws whatever the packs describe: nothing about a game is
+screen. BombTracker draws whatever the packs describe: nothing about a game is
 written in the app itself.
 
 This guide walks through a small pack, then lists every key. The official pack,
@@ -30,7 +30,7 @@ You need no programming knowledge, only a text editor. The
 ## 1. Try it in five minutes
 
 1. In the desktop app, open **Settings → Packs → Open packs folder**. It opens
-   `Documents/RawZTracker/packs`.
+   `Documents/BombTracker/packs`.
 2. Create a folder `my-pack` there, with these files:
 
    ```
@@ -110,12 +110,12 @@ If something is wrong, the **Packs** screen shows the pack in red. Click the
 status line: each error gives the file, the line, the column and, most of the
 time, a suggestion. Fix the file, then **⟳ Reload packs** again.
 
-> The browser version of RawZTracker only shows the official packs. Write and
+> The browser version of BombTracker only shows the official packs. Write and
 > test your packs with the desktop app.
 
 ## 2. How a pack is read
 
-RawZTracker does not scan the folders. It starts from `pack.yaml` and **follows
+BombTracker does not scan the folders. It starts from `pack.yaml` and **follows
 the names** written in it:
 
 ```
@@ -174,7 +174,7 @@ and `preset`, in [`schemas/`](schemas).
 id: my-pack                  # the pack's identifier, unique among all packs
 name: My Pack                # shown in the app
 version: 1.0.0               # your pack's version
-tracker: "0.2"               # the RawZTracker version the pack was written for, x.y
+tracker: "0.2"               # the BombTracker version the pack was written for, x.y
 authors: [Your Name]
 description: A small tracker for Ocarina of Time.
 
@@ -342,7 +342,7 @@ From the most general to the most precise:
 
 ## 5. Images
 
-An image is named **without its extension**. RawZTracker looks for it:
+An image is named **without its extension**. BombTracker looks for it:
 
 1. in the **sprite sheets** of the game (`sheets.yaml`, below);
 2. in the game's `images/` folder, then in the pack's `images/` folder, as
@@ -659,7 +659,7 @@ arrangement:
 
 ## 11. Checking a pack
 
-RawZTracker checks the whole pack **when it loads it**. Any error stops the
+BombTracker checks the whole pack **when it loads it**. Any error stops the
 pack from loading and is shown with its place and a suggestion:
 
 ```
@@ -700,4 +700,4 @@ cargo run -p tracker-cli -- validate path/to/my-pack
 | A label shows the value's id | The list value has no `label`. | Add `label:`, or `label: ""` to show nothing. |
 | A hint list is refused | The layout has no `game:`. | Add `game: oot` at the top of the layout. |
 | An image is ambiguous | The same image name in two places (a sheet and a folder, or two folders). | Rename one of them. |
-| The pack does not appear | It is not in the packs folder, or not reloaded. | Check `Documents/RawZTracker/packs/<pack>/pack.yaml`, then **⟳ Reload packs**. |
+| The pack does not appear | It is not in the packs folder, or not reloaded. | Check `Documents/BombTracker/packs/<pack>/pack.yaml`, then **⟳ Reload packs**. |

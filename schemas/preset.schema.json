@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "preset.schema.json",
-  "title": "RawZTracker preset (presets/<id>.yaml)",
+  "title": "BombTracker preset (presets/<id>.yaml)",
   "description": "A ready-made composition: layouts and where they go. Layouts keep their size.",
   "type": "object",
   "additionalProperties": false,
