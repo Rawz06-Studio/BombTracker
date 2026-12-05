@@ -63,6 +63,7 @@ oot-standard/
 ```
 
 - Tous les dossiers sont facultatifs : un pack peut ne contenir que des layouts (et dépendre d'un pack qui fournit le jeu).
+- [A] **Packs officiels** : le pack `oot` fournit le jeu OoT et tous ses layouts (OoT64 pour le jeu hors stream, clés, hints, notes…) et ses presets. Le pack `oot-compact` ne contient que les layouts Compact pensés pour le stream (Compact, Compact FR/Franco, Compact RSL, Compact RoT…) et dépend de `oot` (`requires`).
 
 ### Arbre de chargement [A]
 
@@ -346,7 +347,6 @@ Formats acceptés : PNG, WebP, SVG. Polices : TTF, OTF, WOFF2.
 name: Compact
 game: oot               # jeu par défaut des références d'items
 theme: dark             # facultatif, sinon le thème par défaut
-resize: scale           # scale (tout grandit) ou reflow (les grilles se réorganisent)
 
 content:
   - row: [deku-stick, deku-nut, bomb-bag, bow, fire-arrow, dins-fire]
@@ -370,7 +370,7 @@ Chaque entrée de `content` est un nœud. Une **liste de noms** est la forme cou
 | --- | --- | --- |
 | `row` | `row: [a, b, c]` | `gap`, `align`, `content` |
 | `column` | `column: [a, b, c]` | `gap`, `align`, `content` |
-| `grid` | | `columns` (nombre, ou `auto` en reflow), `gap`, `items` ou `content` |
+| `grid` | | `columns` (nombre), `gap`, `items` ou `content` |
 | `item` | `- hookshot` | `item`, `style`, `size`, `show` (`image`, `text`, `mark`), `on` (actions) |
 | `text` | `text: Songs` | `text`, `style` |
 | `image` | `image: separator` | `image`, `size` |
@@ -440,11 +440,12 @@ visible_if: { any: [ { item: hookshot }, { item: mm/hookshot } ] }
 - Un **style** est un ensemble nommé de propriétés défini dans le thème (§7), appliqué avec `style: big`.
 - [A] **On factorise, on ne paramètre pas.** Pas de composants à paramètres, pas de variables, pas de boucles. On préfère un peu de redondance à des paramètres : chaque bloc écrit en entier peut être ajusté finement, sans contrainte imposée par un modèle commun.
 
-### 6.5 Taille et redimensionnement
+### 6.5 Taille [A]
 
 - Les tailles s'expriment en **unités logiques** : 1 unité = 1 pixel à l'échelle 1.
-- `resize: scale` : le layout est calculé à sa taille naturelle, puis agrandi ou réduit pour remplir sa zone. Rendu identique à toutes les tailles.
-- `resize: reflow` : les grilles avec `columns: auto` placent autant de colonnes que la largeur le permet ; les tailles d'items restent fixes.
+- [A] Un layout s'affiche à sa **taille de définition** (sa taille naturelle, ou celle de son fond) : il ne s'agrandit pas avec la fenêtre. La fenêtre prend la taille du tracker (07 §5).
+- [A] Le seul agrandissement est le **zoom** choisi par le joueur (x1, x1.5, x2, 07 §3.3) : il multiplie toutes les tailles, le rendu reste identique.
+- [P] Plus de clé `resize` ni de `columns: auto` : sans fenêtre qui change de taille, le `reflow` n'a plus d'usage. `resize:` dans un layout est une erreur qui dit de l'enlever.
 - Les images SVG restent nettes à toutes les échelles. Les images bitmap peuvent demander un rendu `pixelated` (thème) pour le pixel art.
 
 ### 6.6 Fonds et emplacements [A]
@@ -489,7 +490,18 @@ place:
 - [A] **Un emplacement par ligne**, pas de raccourci pour déclarer une rangée : c'est explicite et ça accepte les espacements irréguliers. Un raccourci pourra venir plus tard si c'est pénible.
 - Un layout a soit `place:` (les éléments vont dans les emplacements), soit `content:` (rangées et grilles, dessinées par-dessus l'image en partant du coin haut gauche). Les deux ensemble sont une erreur.
 - [P] Dans un emplacement, l'image de l'item **remplit** l'emplacement (le plus petit côté pour un rectangle, en haut à gauche) ; son texte et ses marques se placent par rapport à l'item (§4.3). Un autre nœud (note, hints, colonne…) prend la taille de l'emplacement.
-- [P] Un layout avec un fond a la **taille de l'image** et se redimensionne toujours en `scale` : `resize: reflow` avec un fond est une erreur.
+- [P] Un layout avec un fond a la **taille de l'image**, ou celle de son rognage (`crop`, ci-dessous).
+- [A] **Rognage** : un fond peut déclarer `crop`, la partie de l'image qui s'affiche. Il sert à enlever un bord (le cadre du haut d'OoT64) pour coller un autre layout contre celui-ci sans bord entre les deux.
+
+```yaml
+# backgrounds/oot64.yaml
+image: oot64-background
+size: 335x433
+crop: { top: 12 }                # [P] pixels retirés de chaque côté : top, bottom, left, right (0 par défaut)
+```
+
+- [P] Les emplacements gardent leurs coordonnées **dans l'image entière** : rogner ne les déplace pas, on n'a rien à recalculer. La taille du layout devient celle de l'image rognée.
+- [P] Erreurs : rognage plus grand que l'image, emplacement qui tombe (même en partie) dans la partie rognée.
 - Erreurs : fond, image ou emplacement inconnu (avec suggestion), deux éléments dans le même emplacement, emplacement qui sort de l'image. Avertissement : emplacement laissé vide.
 
 ---

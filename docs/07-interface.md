@@ -59,9 +59,12 @@
 │  RawZTracker                                   ⚙  ⟳ 0.4.37   │
 ├──────────────────────────────────────────────────────────────┤
 │  Recent sessions                                             │
-│   ▸ Keysanity — oot-standard          2 hours ago            │
+│   ▸ Keysanity — oot                   2 hours ago            │
 │   ▸ OoTxMM shared — room "zelda-cup"  yesterday              │
 │                                                              │
+│  Online sessions                                             │
+│   ▸ zelda-cup        Standard           ● 3                  │
+│   ▸ 🔒 weekly-42      Keysanity          ● 5                  │
 │  Presets                                                     │
 │   [ Standard ]  [ Keysanity ]  [ Hints ]  [ OoTxMM ]         │
 │                                                              │
@@ -78,7 +81,8 @@
 - [P] Rouvrir une session partagée rouvre son état local, puis propose de rejoindre sa room (la fenêtre *Join room*, pré-remplie) : on ne rejoint jamais une room sans le demander.
 - [P] Chaque preset est une carte, avec l'`illustration` de son pack en fond (05 §3) ; la grille de cartes s'adapte à la largeur de la fenêtre.
 - [P] Un clic sur un preset ouvre une **nouvelle** session (tous les items à leur départ), même si une session récente montre déjà ce preset.
-- [P] *Join room* ouvre le premier preset du premier pack et la fenêtre *Join room* ; la composition de la room remplace ensuite la sienne.
+- [A] *Join room* demande d'abord **ce qu'on ouvre** : un preset (parmi ceux de l'accueil), ou une composition libre (l'écran de composition, §3.2) si on le veut vraiment ; puis la fenêtre *Join room*. Si la room existe, sa composition remplace ensuite celle choisie ; si elle est créée, c'est la composition choisie qui est partagée. *(Retour de RawZ06 : avant, on ne pouvait créer qu'une room « standard ».)*
+- [A] **Online sessions** : une section à part, sous les sessions récentes (qui restent locales), liste les **rooms ouvertes** sur le serveur (06 §6.3) : nom, titre de la composition, nombre de participants, 🔒 si elle a un mot de passe. Un clic ouvre la fenêtre *Join room* pré-remplie. [P] La liste se charge à l'ouverture de l'accueil, avec un bouton pour la rafraîchir ; hors ligne, la section dit que le serveur est injoignable.
 - [P] ⌂ dans la barre d'outils et `Ctrl+H` ramènent à l'accueil après avoir sauvegardé ; dans une room, on confirme d'abord, car on la quitte.
 - [P] Un lien de room (`/room/<nom>`, §2, §3.6) n'ouvre pas l'accueil mais directement le tracker et la fenêtre *Join room*.
 
@@ -129,7 +133,7 @@ L'écran principal. Par défaut, **il n'affiche que les layouts**.
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│ ⌂  ↶ ↷  ▦ Layouts ▾  ✥ Arrange  ⇄ Room: zelda-cup ● 3   ⋯    │
+│ ⌂  ↶ ↷  ▦ Layouts ▾  ✥ Arrange  ⇄ Room: zelda-cup ● 3  🔍 x1 ▾  ⋯ │
 └──────────────────────────────────────────────────────────────┘
 ```
 
@@ -140,6 +144,7 @@ L'écran principal. Par défaut, **il n'affiche que les layouts**.
 | ▦ Layouts | Afficher / masquer chaque layout, en ajouter ou en retirer. |
 | ✥ Arrange | Mode disposition (§3.4). |
 | ⇄ Room | État de la room (§3.6). |
+| 🔍 Zoom | [A] x1 (par défaut), x1.5, x2 : agrandit tout le tracker, et la fenêtre avec (§5). [P] Gardé avec la session ; propre à chacun dans une room (04 §8). |
 | ⋯ | Reset, enregistrer comme preset, fenêtre toujours au premier plan, détacher un layout (Should). |
 
 **Comportement des items** : celui défini par le layout (04 §3.4 ; clic gauche avance, clic droit recule, clic milieu change la marque, molette pour les compteurs).
@@ -155,26 +160,28 @@ Activé par *Arrange* ou `Ctrl+E`. Le tracker reste visible, avec en surimpressi
 
 `Esc` ou *Done* quitte le mode. La disposition est enregistrée avec la session (et partagée dans une room, 04 §8).
 
-### 3.5 Saisie des hints [P]
+### 3.5 Saisie des hints [A]
 
-Un clic sur une case de hint ouvre une petite fenêtre de saisie, à côté de la case :
+*(Retour de RawZ06 avant la 1.0 : beaucoup de joueurs tenaient leurs hints dans un tableur. La saisie se fait donc **comme dans un tableur** : une case = une entrée. Remplace la fenêtre de saisie.)*
+
+Chaque liste de hints est un **tableau** : une ligne par hint, une colonne par champ du type (05 §4.1). [P] Une liste par type, comme aujourd'hui (WotH, Barren, Path, Always, Sometimes, Dual, notes).
 
 ```
-┌─ Sometimes ───────────────────┐
-│ Location  [ anju█           ] │
-│   ▸ Anju's Chickens           │
-│     Anju's Mask               │
-│ Item      [                 ] │
-│ Note      [                 ] │
-└───────────────────────────────┘
+ Sometimes ─────────────────┬──────────────┬──────────────
+ Location                   │ Item         │ Note
+ Anju's Chickens            │ Bow          │
+ anju█                      │              │
+   ▸ Anju's Chickens        │              │
+     Anju's Mask            │              │
 ```
 
-- **Recherche au fil de la frappe** dans la liste concernée (zones, emplacements, objectifs, items), `↑` `↓` pour choisir, `Entrée` pour valider et passer au champ suivant.
-- **Always** : l'emplacement est déjà rempli par le layout, le curseur commence sur l'item.
-- **Dual** : deux paires emplacement / item à la suite.
-- **Note** : texte libre, toujours disponible.
-- `Esc` annule ; clic droit sur un hint rempli : le marquer comme traité (barré), ou ne plus l'être.
-- [P] Le bouton *Clear* de la fenêtre de saisie efface la ligne ; *Save* (ou `Entrée` dans la note) l'enregistre.
+- [A] Un clic sur une case (ou les flèches) la sélectionne ; **taper écrit directement dedans**, sans fenêtre.
+- [A] **Autocomplétion** au fil de la frappe dans la liste du champ (zones, objectifs, emplacements, items) : `↑` `↓` pour choisir, `Tab` ou `Entrée` pour valider. [A] **Pas d'autocomplétion** dans une case explicitement libre (champ `text`, notes, type `free`).
+- [P] Comme dans un tableur : `Tab` passe à la case de droite, `Entrée` à la ligne du dessous, `Suppr` vide la case, `Esc` annule la saisie en cours, double-clic ou `F2` modifie le contenu sans l'effacer.
+- [P] Une case de liste n'accepte qu'une valeur de la liste ; un texte qui ne correspond à rien reste en rouge et n'est pas enregistré (la note de la ligne reste libre pour ça).
+- **Always** : la colonne emplacement est remplie par le layout et ne se modifie pas.
+- **Dual** : deux paires de colonnes emplacement / item.
+- Clic droit sur une ligne remplie : la marquer comme traitée (barrée), ou ne plus l'être.
 
 ### 3.6 Rooms [P]
 
@@ -305,12 +312,13 @@ Sur macOS, `Cmd` remplace `Ctrl`. Toutes ces touches se changent dans les régla
 
 ## 5. Fenêtre (desktop) [P]
 
-- Taille et position **mémorisées par session**.
+- Position et zoom **mémorisés par session**.
 - Option **toujours au premier plan** (pratique quand le jeu tourne sur le même écran).
-- Le contenu se redimensionne avec la fenêtre selon le mode de chaque layout (`scale` ou `reflow`, 05 §6.5).
-- [P] Chaque session récente garde la place et la taille de la fenêtre à sa dernière sauvegarde ; la rouvrir remet la fenêtre ainsi. Une nouvelle session garde la fenêtre telle qu'elle est.
+- [A] La fenêtre prend **la taille du tracker** (sa taille de définition × le zoom, 05 §6.5), et la suit quand on ajoute, masque ou déplace un layout, ou qu'on change le zoom. Le contenu ne se redimensionne plus avec la fenêtre.
+- [?] Disposition : avec des layouts à taille fixe, les séparateurs du mode disposition (§3.4) n'ont plus de proportion à régler ; la taille de chaque zone découlerait de celle de ses layouts. À confirmer par RawZ06.
+- [P] Chaque session récente garde la place de la fenêtre et son zoom à sa dernière sauvegarde ; la rouvrir remet la fenêtre ainsi. Une nouvelle session garde la place de la fenêtre, au zoom x1.
 - [P] L'application rouvre aussi la fenêtre là où elle était au dernier lancement (gardé dans les réglages). Une place dont le haut de la fenêtre ne tombe sur aucun écran (écran débranché) n'est pas reprise : la fenêtre est centrée, avec sa taille.
-- [P] Taille de la première ouverture : 960×680, pour que l'accueil soit lisible ; le minimum reste 200×150.
+- [P] Taille de la première ouverture : 960×680, pour que l'accueil soit lisible ; les écrans autres que le tracker (accueil, composition, réglages) gardent une fenêtre libre, le minimum reste 200×150.
 - [P] *Always on top* est dans les réglages, section *General* (§3.8), desktop seulement : le navigateur ne laisse pas une page passer au premier plan.
 - [P] La fenêtre est pilotée par des commandes de l'application desktop (`tracker-desktop`, module `window`), sans permission Tauri supplémentaire.
 

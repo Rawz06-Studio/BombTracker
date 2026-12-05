@@ -135,8 +135,8 @@ Aujourd'hui, pour avoir A et B ensemble, il faut écrire un layout AB.
 
 ### 2.4 Redimensionnement [A]
 
-- **B-R1** [A] Tracker **redimensionnable**, pas figé sur la taille de base.
-- **B-R2** [P] Deux comportements au choix par layout : **mise à l'échelle** (tout grossit, proportions gardées) ou **reflow** (les grilles changent de nombre de colonnes).
+- **B-R1** [A] Le tracker garde **sa taille de définition** : il ne suit pas la taille de la fenêtre, c'est la fenêtre qui prend la taille du tracker. Un **zoom** (x1, x1.5, x2), choisi dans le menu de la barre d'outils, l'agrandit à la demande. *(Retour de RawZ06 avant la 1.0 : remplace « tracker redimensionnable ».)*
+- **B-R2** [P] ~~Deux comportements au choix par layout : mise à l'échelle ou reflow~~ : plus de `reflow`, puisque la fenêtre suit le tracker (05 §6.5).
 - **B-R3** [P] Rendu net à toutes les tailles : SVG ou images haute résolution, pas de pixels flous (sauf choix du pixel art).
 - **B-R4** [P] Fond transparent ou couleur unie pour l'incrustation OBS (chroma key).
 
@@ -239,7 +239,7 @@ Principe : la **v1 remplace les deux trackers actuels** (Vue en ligne, Python ho
 | Format | YAML ; fichiers séparés (données du jeu, layouts, thème) ; placement en flux ; une image par item ou planche ; références par nom ; validation avec fichier et ligne ; schéma VS Code ; rechargement à chaud. |
 | Items | Primitives couvrant les comportements existants : on/off, étapes, paliers, compteur, label cyclique, sous-panneau, enfants selon l'état, go mode, lien. |
 | Composition | Combiner des layouts ; masquer / afficher ; disposition paramétrable (zones, tailles) ; items rangés par jeu ; presets enregistrés. |
-| Taille | Redimensionnable : mise à l'échelle et reflow. |
+| Taille | Taille de définition fixe, zoom x1 / x1.5 / x2 à la demande. |
 | Hints | Hints structurés (WotH, Barren, Path, emplacement) et texte libre. |
 | En ligne | Rooms partagées comme aujourd'hui (mise à jour optimiste, révisions). |
 | Confort | Sauvegardes, reset, annuler / rétablir, raccourcis clavier. |

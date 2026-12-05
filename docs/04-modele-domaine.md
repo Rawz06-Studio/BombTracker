@@ -203,7 +203,7 @@ Choix fait pendant le développement de M4, à valider :
 - Un hint est écrit, ou effacé, en entier (`SetHint`, un hint vide efface la ligne) ; `ToggleHintDone` le marque comme traité. Cela remplace `AddHint` / `EditHint` / `RemoveHint` du §4.2.
 - Le hint garde son jeu (`game`), son type, une valeur par champ du type (vide tant qu'elle n'est pas remplie), une note libre et `done`.
 
-Les listes proposées à la saisie (zones, objectifs, emplacements, items) viennent du jeu : la saisie se fait par recherche dans une liste (02, B-H3). [A] Un champ texte libre reste toujours disponible, pour un emplacement absent de la liste ou une précision.
+Les listes proposées à la saisie (zones, objectifs, emplacements, items) viennent du jeu : la saisie se fait dans un tableau, une case par champ, avec **autocomplétion** dans la liste du champ (02, B-H3 ; 07 §3.5). [A] Pas d'autocomplétion dans une case explicitement libre (champ `text`, type `free`). [A] Un champ texte libre reste toujours disponible, pour un emplacement absent de la liste ou une précision.
 
 ---
 
@@ -257,7 +257,7 @@ Le jeu déclare ses settings (`oot/keysanity: bool`, `oot/mq-dungeons: 0..12`…
 ## 8. Room
 
 - [A] **Tout est partagé, tout le monde voit la même chose** : l'état des items, les **hints**, et la **composition entière** (layouts, layouts masqués, disposition, liens, settings). Un changement de composition fait par un participant s'applique chez tous.
-- [P] Seule la **taille de la fenêtre** reste propre à chacun : la disposition est partagée en proportions, et chaque écran la met à son échelle.
+- [P] Seul le **zoom** (07 §3.3) reste propre à chacun : tout le monde voit le même tracker, à la même taille de définition, agrandi ou non selon son choix.
 - [A] **Une room = un seul état = un coureur.** Pour un restream à plusieurs coureurs, on ouvre une room par coureur.
 - [A] **Pas de limite de participants** : n'importe qui ayant le nom de la room (et son mot de passe, s'il y en a un) peut la rejoindre et modifier l'état.
 - [A] **Mot de passe facultatif**, choisi à la création de la room, pour empêcher les intrus de la rejoindre.

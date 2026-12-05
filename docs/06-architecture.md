@@ -56,7 +56,7 @@ RawZTracker/
 │   ├── renderer/              # arbre de vue → DOM
 │   ├── host/                  # web.ts, tauri.ts
 │   └── index.html
-├── packs/                     # packs officiels (oot-standard…)
+├── packs/                     # packs officiels (oot, oot-compact)
 ├── docs/
 └── .github/workflows/
 ```
@@ -194,6 +194,7 @@ Rechargement à chaud (desktop) :
 | Client → serveur | Contenu |
 | --- | --- |
 | `Hello` | version du protocole (03 §7.3), version du tracker |
+| `ListRooms` | demande la liste des rooms ouvertes (accueil, 07 §3.1) |
 | `Join` | nom de la room, mot de passe (facultatif), nom affiché du participant ; composition et mot de passe choisi si la room est nouvelle |
 | `SetItem` | identifiant, `ItemState` |
 | `SetHint` / `RemoveHint` | hint complet / identifiant |
@@ -204,6 +205,7 @@ Rechargement à chaud (desktop) :
 | --- | --- |
 | `Welcome` / `Refused` | accepté, ou refusé avec la raison (version incompatible, mot de passe incorrect, room pleine…) |
 | `Participants` | liste des noms affichés, envoyée à chaque arrivée ou départ |
+| `Rooms` | réponse à `ListRooms` : pour chaque room ouverte, son nom, s'il y a un mot de passe, le nombre de participants et le titre de sa composition |
 | `Snapshot` | état complet de la room, composition, révision (à la connexion et à la reconnexion) |
 | `Update` | un changement, sa révision, l'identifiant de la connexion qui l'a fait |
 
@@ -223,6 +225,7 @@ Rechargement à chaud (desktop) :
   - derrière Traefik, l'adresse du joueur est la **dernière** entrée de `X-Forwarded-For` (celle qu'ajoute le proxy ; les précédentes peuvent être forgées) ;
   - nom de room : 64 caractères au plus ; nom de participant : tronqué à 32 caractères ;
   - un participant trop lent pour suivre (plus de 256 messages en retard) est déconnecté ; il se reconnecte et reçoit un `Snapshot`.
+- [A] **Liste des rooms ouvertes** : l'accueil les affiche (07 §3.1). [P] Une room protégée y figure avec un cadenas, mais ni ses participants ni son contenu ne sont donnés. Le serveur ne lit pas les packs : le titre de la composition est fourni par le client qui l'envoie.
 - [A] **Gardées en mémoire uniquement** (perdues si le serveur redémarre).
 - [A] **Supprimées après une période sans activité**, réglable par variable d'environnement : `ROOM_IDLE_TIMEOUT`, **12 h par défaut**. Toute modification de l'état remet le compteur à zéro.
 - Reconnexion automatique : le client renvoie `Join`, reçoit un `Snapshot` et réapplique ses changements non confirmés.

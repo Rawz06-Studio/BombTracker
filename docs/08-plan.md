@@ -93,7 +93,7 @@ Tickets techniques (`chore`, `ci`, `build`) : ils ne changent que le build.
 | 2.10 | `feat(cli): validate packs and generate the schema` | `tracker validate`, `tracker schema`, validation des packs officiels en CI. |
 | 2.11 | `feat(desktop): reload packs when files change` | Surveillance, rechargement, dernière version valide conservée (06 §5). |
 | 2.12 | `feat: show pack errors in a panel` | Panneau d'erreurs (07 §3.10). |
-| 2.13 | `feat(view): scale or reflow layouts with the window` | `resize: scale / reflow` (05 §6.5). |
+| 2.13 | `feat(view): scale or reflow layouts with the window` | `resize: scale / reflow` (05 §6.5). Remplacé par 7.7 : taille fixe et zoom. |
 
 ### M3 — Composition et sessions
 
@@ -116,7 +116,7 @@ Tickets techniques (`chore`, `ci`, `build`) : ils ne changent que le build.
 | 4.1 | `feat(domain): add hints` | `Hint`, commandes `AddHint` / `EditHint` / `RemoveHint` (04 §5). |
 | 4.2 | `feat(pack): define zones, goals, locations and hint kinds` | `game.yaml` (05 §4.1). |
 | 4.3 | `feat(pack): add the hints node` | Nœud `hints`, emplacements Always en dur. |
-| 4.4 | `feat: enter hints with the keyboard` | Fenêtre de saisie avec recherche (07 §3.5). |
+| 4.4 | `feat: enter hints with the keyboard` | Fenêtre de saisie avec recherche (07 §3.5). Remplacée par 7.8 : saisie façon tableur. |
 | 4.5 | `feat: add dual hints and free notes` | Deux emplacements, texte libre. |
 | 4.6 | `feat: mark hints as done` | Marquer / effacer un hint. |
 | 4.7 | `feat(packs): add the OoT hints layout` | Layout officiel de hints. |
@@ -157,6 +157,12 @@ Tickets techniques (`chore`, `ci`, `build`) : ils ne changent que le build.
 | 7.2 | `feat(packs): add the OoT keys layout` | Démontre la composition « keysanity ». |
 | 7.3 | `feat(packs): add the OoT standard and keysanity presets` | Presets prêts à l'emploi, avec leur disposition (05 §8). |
 | 7.6 | `feat: design the definitive logo` | [A] Le logo actuel (grille + nom) est **provisoire, pour les versions 0.x**. Logo définitif avant la 1.0, nom converti en tracés. |
+| 7.7 | `feat!: keep the tracker at its defined size and zoom on demand` | [A] Retour de RawZ06. Taille de définition, zoom x1 / x1.5 / x2 dans la barre d'outils, la fenêtre suit le tracker ; retrait de `resize` et `columns: auto` (05 §6.5, 07 §3.3, §5). |
+| 7.8 | `feat!: enter hints like in a spreadsheet` | [A] Retour de RawZ06. Une case = une entrée, autocomplétion sauf dans les cases libres (07 §3.5, 04 §5.3). |
+| 7.9 | `feat: choose a preset or a composition when joining a room` | [A] Retour de RawZ06. Plus seulement le premier preset (07 §3.1). |
+| 7.10 | `feat(packs)!: split the official pack into oot and oot-compact` | [A] Retour de RawZ06. `oot` : le jeu, OoT64, clés, hints, notes, presets ; `oot-compact` : les layouts Compact seulement (05 §2). |
+| 7.11 | `feat(pack): crop backgrounds` | [A] Retour de RawZ06. `crop` dans `backgrounds/*.yaml`, pour coller un layout sous OoT64 sans bord (05 §6.6). |
+| 7.12 | `feat: list open rooms on the home screen` | [A] Retour de RawZ06. Section *Online sessions*, messages `ListRooms` / `Rooms` (07 §3.1, 06 §6.2-6.3). |
 | 7.4 | `docs: write the pack author guide` | Guide en anglais pour écrire un pack (format, exemples, erreurs fréquentes). |
 | 7.5 | `feat!: release 1.0` | Passage à la majeure `1` : lancement manuel du workflow *Release* avec l'option *major* (03 §7.1). |
 
