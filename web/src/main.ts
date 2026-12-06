@@ -100,6 +100,13 @@ function element(selector: string): HTMLElement {
   return found;
 }
 
+/** Resolves at the next frame, once the page has its new size. */
+function nextFrame(): Promise<void> {
+  return new Promise((resolve) => {
+    window.requestAnimationFrame(() => resolve());
+  });
+}
+
 async function start(): Promise<void> {
   await initEngine();
   const host: Host = isDesktop() ? tauriHost : webHost;
@@ -397,6 +404,7 @@ async function start(): Promise<void> {
     sessionPlace = null;
     queueWindow(async (control) => {
       await control.fitTo(size.width, size.height, fromHome && place === null);
+      await showWholeTracker(control, size);
       if (place !== null) {
         const now = await control.place();
         await control.moveTo({ ...now, x: place.x, y: place.y });
@@ -404,6 +412,23 @@ async function start(): Promise<void> {
     });
   };
   new ResizeObserver(fitWindow).observe(tracker);
+  /**
+   * Some systems count part of the window frame in its size (the title bar
+   * of macOS): the page then gets less than the tracker. The page measures
+   * what it really got and asks for the missing pixels.
+   */
+  const showWholeTracker = async (
+    control: WindowControl,
+    size: { width: number; height: number },
+  ): Promise<void> => {
+    await nextFrame();
+    await nextFrame();
+    const missingWidth = Math.max(0, Math.ceil(size.width - window.innerWidth));
+    const missingHeight = Math.max(0, Math.ceil(size.height - window.innerHeight));
+    if (missingWidth > 0 || missingHeight > 0) {
+      await control.fitTo(size.width + missingWidth, size.height + missingHeight, false);
+    }
+  };
   const holdWindow = (): void =>
     queueWindow(async (control) => {
       freePlace ??= await control.place();

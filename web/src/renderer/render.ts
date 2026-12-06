@@ -310,7 +310,7 @@ function applyHints(element: HTMLElement, kind: Extract<ViewKind, { type: "hints
     ];
     const fixed = cells[withKind ? 1 : 0];
     if (row.fixedLocation && fixed !== undefined) {
-      fixed.classList.add("fixed");
+      fixed.classList.add("hint-fixed");
     }
     line.replaceChildren(...cells);
     return line;

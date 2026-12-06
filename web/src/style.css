@@ -372,7 +372,8 @@ body:has(#tracker:not([hidden])) {
   cursor: default;
 }
 
-.hint-cell.fixed {
+/* Not `fixed`: Tailwind would read it as `position: fixed`. */
+.hint-cell.hint-fixed {
   opacity: 0.8;
   cursor: default;
 }
