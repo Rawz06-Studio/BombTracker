@@ -31,6 +31,7 @@ pub fn save(settings: &Settings) -> SettingsSave {
         always_on_top: settings.always_on_top,
         window: settings.window.map(window_view),
         check_updates: settings.check_updates,
+        toolbar_on_hover: settings.toolbar_on_hover,
     }
 }
 
@@ -74,6 +75,7 @@ pub fn settings(saved: SettingsSave) -> Settings {
     settings.always_on_top = saved.always_on_top;
     settings.window = saved.window.map(window_place);
     settings.check_updates = saved.check_updates;
+    settings.toolbar_on_hover = saved.toolbar_on_hover;
     settings
 }
 
@@ -155,6 +157,7 @@ mod tests {
         original.bindings.bind(Shortcut::Home, &home).unwrap();
         original.always_on_top = true;
         original.check_updates = false;
+        original.toolbar_on_hover = false;
         original.window = Some(WindowPlace {
             x: -20,
             y: 40,

@@ -78,6 +78,9 @@ pub struct Settings {
     pub window: Option<WindowPlace>,
     /// Whether the desktop app looks for a newer version when it starts.
     pub check_updates: bool,
+    /// Whether the toolbar of the tracker shows when the pointer reaches the
+    /// top of the window; Escape shows it in both cases.
+    pub toolbar_on_hover: bool,
 }
 
 impl Settings {
@@ -90,6 +93,7 @@ impl Settings {
             always_on_top: false,
             window: None,
             check_updates: true,
+            toolbar_on_hover: true,
         }
     }
 

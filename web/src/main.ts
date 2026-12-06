@@ -319,6 +319,7 @@ async function start(): Promise<void> {
     reset: () => void confirmReset(),
     savePreset: () => void savePreset((name) => engine.presetFile(name)),
   });
+  toolbar.setRevealOnHover(engine.settingsSave().toolbarOnHover ?? true);
 
   const redraw = (): void => {
     const tree = engine.view().tree;
@@ -716,6 +717,7 @@ async function start(): Promise<void> {
         packsFolder: await host.packsFolder(),
         alwaysOnTop: host.window === null ? null : (saved.alwaysOnTop ?? false),
         checkUpdates: host.updates === null ? null : (saved.checkUpdates ?? true),
+        toolbarOnHover: saved.toolbarOnHover ?? true,
         version: engineVersion(),
       },
       {
@@ -751,6 +753,11 @@ async function start(): Promise<void> {
         setCheckUpdates: (check) => {
           engine.setCheckUpdates(check);
           saveSettings();
+        },
+        setToolbarOnHover: (onHover) => {
+          engine.setToolbarOnHover(onHover);
+          saveSettings();
+          toolbar.setRevealOnHover(onHover);
         },
         checkForUpdates: async () => {
           if (host.updates === null) {

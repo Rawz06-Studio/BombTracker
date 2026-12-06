@@ -456,6 +456,14 @@ pub struct SettingsSave {
     /// Whether the desktop app looks for updates when it starts; on by default.
     #[serde(default = "checks_updates")]
     pub check_updates: bool,
+    /// Whether the toolbar shows on hover, as well as with Escape; on by default.
+    #[serde(default = "shows_toolbar_on_hover")]
+    pub toolbar_on_hover: bool,
+}
+
+/// Settings saved before this setting existed show the toolbar on hover.
+fn shows_toolbar_on_hover() -> bool {
+    true
 }
 
 /// Settings saved before this setting existed look for updates.

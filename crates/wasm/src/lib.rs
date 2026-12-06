@@ -402,6 +402,12 @@ impl Engine {
         self.settings.check_updates = check;
     }
 
+    /// Whether the toolbar shows on hover, as well as with Escape.
+    #[wasm_bindgen(js_name = setToolbarOnHover)]
+    pub fn set_toolbar_on_hover(&mut self, on_hover: bool) {
+        self.settings.toolbar_on_hover = on_hover;
+    }
+
     /// Where the desktop window is now, to open it there next time.
     #[wasm_bindgen(js_name = setWindowPlace)]
     pub fn set_window_place(&mut self, place: Ts<WindowPlaceView>) -> Result<(), JsError> {

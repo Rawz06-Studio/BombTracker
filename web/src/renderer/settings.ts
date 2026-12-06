@@ -28,6 +28,8 @@ export interface SettingsContent {
   alwaysOnTop: boolean | null;
   /** Whether updates are looked for at start; null where the host has none. */
   checkUpdates: boolean | null;
+  /** Whether the toolbar shows on hover, as well as with Escape. */
+  toolbarOnHover: boolean;
   version: string;
 }
 
@@ -46,6 +48,7 @@ export interface SettingsActions {
   reloadPacks(): void;
   setAlwaysOnTop(onTop: boolean): void;
   setCheckUpdates(check: boolean): void;
+  setToolbarOnHover(onHover: boolean): void;
   /** Looks for a newer version; returns what to tell the player. */
   checkForUpdates(): Promise<string>;
 }
@@ -109,7 +112,14 @@ function generalSection(content: SettingsContent, actions: SettingsActions): HTM
   const language = select([{ value: "en", label: "English" }], "en");
   language.disabled = true;
   language.title = "Only English for now";
-  const rows = [row("Language", language)];
+  const rows = [
+    row("Language", language),
+    row(
+      "Show the toolbar on hover",
+      toggle(content.toolbarOnHover, actions.setToolbarOnHover),
+      "Off: only Esc shows the toolbar above the tracker.",
+    ),
+  ];
   if (content.alwaysOnTop !== null) {
     rows.push(
       row(

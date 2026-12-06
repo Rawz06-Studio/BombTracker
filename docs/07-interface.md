@@ -130,7 +130,7 @@ L'écran principal. Par défaut, **il n'affiche que les layouts**.
 └──────────────────────────────────────┴───────────────────────┘
 ```
 
-**Barre d'outils**, affichée au survol du haut de la fenêtre ou avec `Esc` :
+**Barre d'outils**, affichée au survol du haut de la fenêtre ou avec `Esc`. [A] Le réglage *Show the toolbar on hover* (section *General*, activé par défaut) permet de ne l'afficher qu'avec `Esc`. *(Retour de RawZ06.)*
 
 ```
 ┌──────────────────────────────────────────────────────────────┐

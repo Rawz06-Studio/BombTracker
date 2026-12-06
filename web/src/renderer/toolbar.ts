@@ -1,6 +1,6 @@
 // The toolbar above the layouts (docs/07-interface.md §3.3). Hidden by
-// default: it shows when the pointer reaches the top of the window, or with
-// Escape. Its buttons send inputs; the engine decides what they do.
+// default: it shows when the pointer reaches the top of the window (unless the
+// player turned that off in the settings), or with Escape. Its buttons send inputs; the engine decides what they do.
 import type { InputEvent, RoomView, ViewTree } from "../engine/tracker_wasm.js";
 
 /** What the toolbar asks the page to do beyond sending inputs. */
@@ -71,6 +71,8 @@ export interface Toolbar {
   updateRoom(room: RoomView | null | undefined): void;
   toggle(): void;
   hide(): void;
+  /** Whether the pointer at the top of the window shows the toolbar. */
+  setRevealOnHover(onHover: boolean): void;
 }
 
 export function createToolbar(element: HTMLElement, actions: ToolbarActions): Toolbar {
@@ -118,8 +120,9 @@ export function createToolbar(element: HTMLElement, actions: ToolbarActions): To
       details.open = false;
     }
   };
+  let revealOnHover = true;
   document.addEventListener("pointermove", (event) => {
-    if (event.clientY <= REVEAL_ZONE) {
+    if (revealOnHover && event.clientY <= REVEAL_ZONE) {
       show();
     }
   });
@@ -228,5 +231,8 @@ export function createToolbar(element: HTMLElement, actions: ToolbarActions): To
       }
     },
     hide,
+    setRevealOnHover(onHover: boolean): void {
+      revealOnHover = onHover;
+    },
   };
 }
