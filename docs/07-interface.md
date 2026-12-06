@@ -334,6 +334,8 @@ Sur macOS, `Cmd` remplace `Ctrl`. Toutes ces touches se changent dans les régla
 
 - [A] Les **confirmations** (quitter une room, reset, quitter la page…) et les **messages** sont des boîtes de dialogue **natives** du système, par le plugin officiel `tauri-plugin-dialog`, et non `window.confirm` ou `window.alert`.
 - [A] Les **fenêtres** *Create room*, *Join room*, le choix du preset d'une room et la *mise à jour* s'ouvrent dans une **vraie fenêtre** de l'application, modale, centrée sur la fenêtre principale, à sa taille propre. La fenêtre principale attend la réponse.
+- [P] Le **nom d'un preset** (*Save as preset…*) se demande aussi dans une vraie fenêtre : le plugin n'a pas de question à une ligne, et la webview de macOS ignore `window.prompt`.
+- [P] Une seule fenêtre de dialogue à la fois (`dialog`). Elle ne fait qu'afficher le formulaire : la fenêtre principale garde la logique (rejoindre, installer) et lui répond par des événements Tauri (refus du serveur, échec du téléchargement). Fermer la fenêtre par sa barre de titre vaut *Cancel*.
 - [P] Le web garde des fenêtres dessinées dans la page (`<dialog>`) : le navigateur ne sait pas ouvrir une fenêtre modale. Le code de l'application demande « confirmer », « ouvrir la fenêtre Join room » à l'hôte (`host.ts`), qui choisit la manière selon la plateforme.
 
 ---

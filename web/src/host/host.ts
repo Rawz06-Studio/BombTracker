@@ -47,7 +47,45 @@ export interface UpdateControl {
   install(): Promise<void>;
 }
 
+/** The dialogs that open in a window of their own on the desktop
+ * (docs/07-interface.md §5); the web draws them in the page. */
+export type DialogKind = "room" | "room-choice" | "update" | "text";
+
+/** What the main window answers to the dialog window. */
+export type DialogReply = { type: "refused"; message: string };
+
+/** What happens in a dialog window, seen from the main window. */
+export interface DialogWindowEvents {
+  /** The player confirmed the dialog with this value. */
+  submitted(value: unknown): void;
+  /** The window is gone: confirmed, cancelled or closed by its title bar. */
+  closed(): void;
+}
+
+/** A dialog window, seen from the main window. */
+export interface DialogWindow {
+  reply(reply: DialogReply): void;
+  close(): void;
+}
+
+/** The system's own dialog boxes and windows. */
+export interface NativeDialogs {
+  /** A confirmation box; resolves with the player's answer. */
+  ask(text: string, okLabel: string): Promise<boolean>;
+  /** A message box; resolves once the player closes it. */
+  message(text: string): Promise<void>;
+  /** A modal window of the app over the main window, which waits for it. */
+  openWindow(
+    kind: DialogKind,
+    title: string,
+    init: unknown,
+    events: DialogWindowEvents,
+  ): Promise<DialogWindow>;
+}
+
 export interface Host {
+  /** The system's dialogs, where the host has them. */
+  dialogs: NativeDialogs | null;
   /** The app's updates, where the host installs them itself. */
   updates: UpdateControl | null;
   /** The window, where the host has one of its own. */

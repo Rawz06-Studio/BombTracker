@@ -1,6 +1,17 @@
 // Starts the engine, opens the packs and the home screen, and keeps the
 // screen in sync with the engine. Every tracker rule lives in the engine;
 // this file only wires the pieces.
+
+import { isDialogWindow, runDialogWindow } from "./dialog-window.js";
+import {
+  askText,
+  confirmAction,
+  openRoomChoice,
+  openRoomDialog,
+  openUpdateDialog,
+  tell,
+  useNativeDialogs,
+} from "./dialogs.js";
 import initEngine, {
   type DiagnosticView,
   Engine,
@@ -35,16 +46,9 @@ import { renderHome } from "./renderer/home.js";
 import { listenToInputs } from "./renderer/inputs.js";
 import { renderPacks } from "./renderer/packs.js";
 import { render, trackerSize } from "./renderer/render.js";
-import {
-  type JoinRequest,
-  openRoomChoice,
-  openRoomDialog,
-  type RoomDialog,
-  refusalText,
-} from "./renderer/room-dialog.js";
+import { type JoinRequest, type RoomDialog, refusalText } from "./renderer/room-dialog.js";
 import { renderSettings } from "./renderer/settings.js";
 import { createToolbar } from "./renderer/toolbar.js";
-import { openUpdateDialog } from "./renderer/update-dialog.js";
 import {
   connectRoom,
   fetchOpenRooms,
@@ -97,6 +101,7 @@ function element(selector: string): HTMLElement {
 async function start(): Promise<void> {
   await initEngine();
   const host: Host = isDesktop() ? tauriHost : webHost;
+  useNativeDialogs(host.dialogs);
   const engine = new Engine();
   const tracker = element("#tracker");
   const panel = element("#diagnostics");
@@ -223,7 +228,7 @@ async function start(): Promise<void> {
     const size = trackerSize(tracker);
     const opened = openPopOut(id, inRoom, size.width, size.height);
     if (opened === null) {
-      window.alert("The browser blocked the small window: allow pop-ups for this site.");
+      void tell("The browser blocked the small window: allow pop-ups for this site.");
       return;
     }
     window.clearTimeout(saveTimer);
@@ -255,14 +260,29 @@ async function start(): Promise<void> {
   };
 
   /** Asks for a name, then keeps the preset file that `content` writes. */
-  const savePreset = (content: (name: string) => string | undefined): void => {
-    const name = window.prompt("Name of the preset", "My preset");
+  const savePreset = async (content: (name: string) => string | undefined): Promise<void> => {
+    const name = await askText({
+      title: "Save as preset",
+      label: "Name of the preset",
+      value: "My preset",
+      okLabel: "Save",
+    });
     const file = name ? content(name) : undefined;
-    if (name && file) {
-      host
-        .savePresetFile(name, file)
-        .then((place) => window.alert(`Preset saved in ${place}.`))
-        .catch((error: unknown) => window.alert(`The preset could not be saved: ${String(error)}`));
+    if (!name || !file) {
+      return;
+    }
+    try {
+      const place = await host.savePresetFile(name, file);
+      await tell(`Preset saved in ${place}.`);
+    } catch (error: unknown) {
+      await tell(`The preset could not be saved: ${String(error)}`);
+    }
+  };
+
+  /** Resets every item, once the player confirms. */
+  const confirmReset = async (): Promise<void> => {
+    if (await confirmAction("Reset every item to its start? You can undo it.", "Reset")) {
+      send({ type: "reset" });
     }
   };
 
@@ -284,17 +304,18 @@ async function start(): Promise<void> {
       const name = engine.roomStatus().room?.name;
       if (name) {
         const link = roomLink(name, roomServer());
-        navigator.clipboard
-          .writeText(link)
-          .catch(() => window.prompt("Room link (the password is not in it):", link));
+        navigator.clipboard.writeText(link).catch(() =>
+          askText({
+            title: "Room link",
+            label: "Copy it: the password is not in it",
+            value: link,
+            okLabel: "Close",
+          }),
+        );
       }
     },
-    reset: () => {
-      if (window.confirm("Reset every item to its start? You can undo it.")) {
-        send({ type: "reset" });
-      }
-    },
-    savePreset: () => savePreset((name) => engine.presetFile(name)),
+    reset: () => void confirmReset(),
+    savePreset: () => void savePreset((name) => engine.presetFile(name)),
   });
 
   const redraw = (): void => {
@@ -417,9 +438,7 @@ async function start(): Promise<void> {
         send({ type: engine.view().tree?.arranging ? "stopArranging" : "startArranging" });
         return;
       case "reset":
-        if (window.confirm("Reset every item to its start? You can undo it.")) {
-          send({ type: "reset" });
-        }
+        void confirmReset();
         return;
       case "home":
         goHome();
@@ -551,7 +570,7 @@ async function start(): Promise<void> {
         openFolder: () => {
           host
             .openPacksFolder()
-            .catch((error: unknown) => window.alert(`Cannot open the folder: ${String(error)}`));
+            .catch((error: unknown) => tell(`Cannot open the folder: ${String(error)}`));
         },
       },
     );
@@ -596,7 +615,7 @@ async function start(): Promise<void> {
         openPacksFolder: () => {
           host
             .openPacksFolder()
-            .catch((error: unknown) => window.alert(`Cannot open the folder: ${String(error)}`));
+            .catch((error: unknown) => tell(`Cannot open the folder: ${String(error)}`));
         },
         reloadPacks: () => {
           loadAll().catch((error: unknown) => console.error(error));
@@ -648,7 +667,7 @@ async function start(): Promise<void> {
           }
         },
         saveAsPreset: (choice) =>
-          savePreset((name) => engine.chosenPresetFile(name, choice.preset, choice.layouts)),
+          void savePreset((name) => engine.chosenPresetFile(name, choice.preset, choice.layouts)),
       },
     );
   };
@@ -754,7 +773,10 @@ async function start(): Promise<void> {
    * the player confirms. Returns false when the player stays.
    */
   const leaveTracker = async (): Promise<boolean> => {
-    if (room !== null && !window.confirm("Leave the room and go back to the home screen?")) {
+    if (
+      room !== null &&
+      !(await confirmAction("Leave the room and go back to the home screen?", "Leave"))
+    ) {
       return false;
     }
     room?.leave();
@@ -896,6 +918,6 @@ async function start(): Promise<void> {
   });
 }
 
-start().catch((error: unknown) => {
+(isDialogWindow() ? runDialogWindow() : start()).catch((error: unknown) => {
   console.error(error);
 });

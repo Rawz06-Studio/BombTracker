@@ -7,6 +7,7 @@
 // Release builds on Windows open no console window next to the app.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod dialog_window;
 mod packs;
 mod protocol;
 mod rename;
@@ -14,6 +15,7 @@ mod storage;
 mod update;
 mod window;
 
+use crate::dialog_window::{DialogRequest, PendingDialog};
 use crate::packs::{PackEntry, PackFilesOutput, PackFolders};
 use crate::storage::Storage;
 use crate::update::UpdateInfo;
@@ -21,6 +23,7 @@ use crate::window::WindowPlace;
 use notify::{Event, RecursiveMode, Watcher};
 use std::fs;
 use std::path::PathBuf;
+use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, State, Window, WindowEvent};
 
 /// The event sent to the web app when a file of a pack changes.
@@ -62,6 +65,32 @@ fn release_window(window: Window) -> Result<(), String> {
 #[tauri::command]
 fn set_always_on_top(window: Window, on_top: bool) -> Result<(), String> {
     window::set_on_top(&window, on_top)
+}
+
+/// Async: Tauri asks that windows be created outside the main thread.
+#[tauri::command]
+async fn open_dialog_window(
+    app: AppHandle,
+    kind: String,
+    init: String,
+    title: String,
+) -> Result<(), String> {
+    dialog_window::open(&app, DialogRequest { kind, init }, &title)
+}
+
+#[tauri::command]
+fn dialog_request(pending: State<'_, PendingDialog>) -> Result<Option<DialogRequest>, String> {
+    dialog_window::take_request(&pending)
+}
+
+#[tauri::command]
+fn show_dialog_window(app: AppHandle, width: f64, height: f64) -> Result<(), String> {
+    dialog_window::show(&app, width, height)
+}
+
+#[tauri::command]
+fn close_dialog_window(app: AppHandle) -> Result<(), String> {
+    dialog_window::close(&app)
 }
 
 #[tauri::command]
@@ -143,6 +172,7 @@ fn main() -> Result<(), tauri::Error> {
             let folders: PackFolders = pack_folders(app.handle())?;
             watch_packs(app.handle(), &folders)?;
             app.manage(folders);
+            app.manage(PendingDialog(Mutex::new(None)));
             app.manage(Storage {
                 data: app.path().app_data_dir()?,
                 presets: app
@@ -154,12 +184,17 @@ fn main() -> Result<(), tauri::Error> {
             Ok(())
         })
         .on_window_event(|window, event| {
-            // Tauri's event list is open to additions: only these two matter.
-            if matches!(event, WindowEvent::Moved(_) | WindowEvent::Resized(_)) {
+            let is_main: bool = window.label() == dialog_window::MAIN;
+            // Tauri's event list is open to additions: only these matter.
+            if is_main && matches!(event, WindowEvent::Moved(_) | WindowEvent::Resized(_)) {
                 // A failed emit only means the web app does not listen yet.
-                let _ignored = window.emit(WINDOW_CHANGED, ());
+                let _ignored = window.emit_to(dialog_window::MAIN, WINDOW_CHANGED, ());
+            }
+            if window.label() == dialog_window::DIALOG && matches!(event, WindowEvent::Destroyed) {
+                dialog_window::closed(window.app_handle());
             }
         })
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             check_update,
@@ -169,6 +204,10 @@ fn main() -> Result<(), tauri::Error> {
             fit_window,
             release_window,
             set_always_on_top,
+            open_dialog_window,
+            dialog_request,
+            show_dialog_window,
+            close_dialog_window,
             list_packs,
             read_pack,
             packs_folder,

@@ -1,7 +1,9 @@
 // The desktop host: reads packs from the disk through the Tauri app, which
 // watches their folders (docs/06-architecture.md §3 and §5).
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import { emitTo, listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { ask, message } from "@tauri-apps/plugin-dialog";
 import type {
   AssetRef,
   PackFilesInput,
@@ -10,7 +12,18 @@ import type {
   SettingsSave,
   WindowPlaceView,
 } from "../engine/tracker_wasm.js";
-import type { Host, PackListing, UpdateControl, UpdateInfo, WindowControl } from "./host.js";
+import type {
+  DialogKind,
+  DialogReply,
+  DialogWindow,
+  DialogWindowEvents,
+  Host,
+  NativeDialogs,
+  PackListing,
+  UpdateControl,
+  UpdateInfo,
+  WindowControl,
+} from "./host.js";
 
 /** A pack folder on the disk, as the `list_packs` command returns it. */
 interface DiskPack extends PackListing {
@@ -55,7 +68,110 @@ const tauriUpdates: UpdateControl = {
   },
 };
 
+/** The label of the dialog window, as the desktop app names it. */
+const DIALOG_WINDOW = "dialog";
+const MAIN_WINDOW = "main";
+
+/** Events between the main window and the dialog window. */
+const DIALOG_SUBMIT = "dialog-submit";
+const DIALOG_REPLY = "dialog-reply";
+const DIALOG_CLOSED = "dialog-closed";
+
+/** Resolves when the dialog window open now is gone; null when none is. */
+let dialogGone: Promise<void> | null = null;
+
+async function openDialogWindow(
+  kind: DialogKind,
+  title: string,
+  init: unknown,
+  events: DialogWindowEvents,
+): Promise<DialogWindow> {
+  // One dialog window at a time: a new one replaces the one open now, once
+  // that one has said it is gone, so that its events are not taken for ours.
+  if (dialogGone !== null) {
+    const previous = dialogGone;
+    await invoke("close_dialog_window");
+    await previous;
+  }
+  const unlisten: UnlistenFn[] = [];
+  let markGone: () => void = () => {};
+  dialogGone = new Promise((resolve) => {
+    markGone = resolve;
+  });
+  unlisten.push(await listen(DIALOG_SUBMIT, (event) => events.submitted(event.payload)));
+  unlisten.push(
+    await listen(DIALOG_CLOSED, () => {
+      for (const stop of unlisten) {
+        stop();
+      }
+      dialogGone = null;
+      markGone();
+      events.closed();
+    }),
+  );
+  await invoke("open_dialog_window", { kind, title, init: JSON.stringify(init) });
+  return {
+    reply(reply: DialogReply): void {
+      emitTo(DIALOG_WINDOW, DIALOG_REPLY, reply).catch((error: unknown) => console.error(error));
+    },
+    close(): void {
+      invoke("close_dialog_window").catch((error: unknown) => console.error(error));
+    },
+  };
+}
+
+const tauriDialogs: NativeDialogs = {
+  ask(text: string, okLabel: string): Promise<boolean> {
+    return ask(text, { title: "BombTracker", kind: "warning", okLabel, cancelLabel: "Cancel" });
+  },
+
+  async message(text: string): Promise<void> {
+    await message(text, { title: "BombTracker", kind: "info" });
+  },
+
+  openWindow: openDialogWindow,
+};
+
+/** What a dialog window shows, as the desktop app keeps it for that window. */
+export interface DialogRequest {
+  kind: DialogKind;
+  /** The dialog's starting values, in JSON. */
+  init: string;
+}
+
+/** The side of the dialog window itself (docs/07-interface.md §5). */
+export const dialogWindowSide = {
+  /** Whether this page is the dialog window rather than the main one. */
+  isDialogWindow(): boolean {
+    return isDesktop() && getCurrentWindow().label === DIALOG_WINDOW;
+  },
+
+  request(): Promise<DialogRequest | null> {
+    return invoke<DialogRequest | null>("dialog_request");
+  },
+
+  /** Gives the window the size of its content, then shows it. */
+  show(width: number, height: number): Promise<void> {
+    return invoke("show_dialog_window", { width, height });
+  },
+
+  submit(value: unknown): Promise<void> {
+    return emitTo(MAIN_WINDOW, DIALOG_SUBMIT, value);
+  },
+
+  onReply(replied: (reply: DialogReply) => void): void {
+    listen<DialogReply>(DIALOG_REPLY, (event) => replied(event.payload)).catch((error: unknown) =>
+      console.error(error),
+    );
+  },
+
+  close(): Promise<void> {
+    return invoke("close_dialog_window");
+  },
+};
+
 export const tauriHost: Host = {
+  dialogs: tauriDialogs,
   window: tauriWindow,
   updates: tauriUpdates,
 

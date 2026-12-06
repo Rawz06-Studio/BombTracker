@@ -1,5 +1,7 @@
 // The settings screen (docs/07-interface.md §3.8). The engine checks and keeps
 // every value; this file draws the fields and passes what the player types.
+
+import { confirmAction } from "../dialogs.js";
 import type { KeyInput, ShortcutEntryView, ShortcutName } from "../engine/tracker_wasm.js";
 import {
   button,
@@ -255,8 +257,8 @@ function shortcutsSection(actions: SettingsActions): HTMLElement {
 
   const reset = button(
     "Reset all",
-    () => {
-      if (window.confirm("Put every shortcut back to its standard keys?")) {
+    async () => {
+      if (await confirmAction("Put every shortcut back to its standard keys?", "Reset all")) {
         stopCapture?.();
         actions.resetShortcuts();
         message.textContent = "";

@@ -174,7 +174,10 @@ export function openRoomChoice(
     );
     return option;
   };
-  const options = element("div", "flex max-h-[50vh] flex-col gap-2 overflow-auto p-0.5");
+  const options = element(
+    "div",
+    "flex max-h-[var(--dialog-scroll,50vh)] flex-col gap-2 overflow-auto p-0.5",
+  );
   options.append(
     ...presets.map((preset) =>
       choiceButton(preset.name, preset.packName, () => choose({ preset: preset.id })),

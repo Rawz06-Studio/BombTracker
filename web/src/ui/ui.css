@@ -115,6 +115,11 @@
     box-sizing: border-box;
   }
 
+  .ui-dialog h2,
+  .ui-dialog p {
+    margin: 0;
+  }
+
   .ui-dialog button,
   .ui-dialog input,
   .ui-dialog select {
@@ -390,4 +395,34 @@
     transition: none;
     animation: none;
   }
+}
+
+/* A dialog window of the desktop app (docs/07-interface.md §5): the dialog is
+ * the whole window, the system draws its frame and title. Outside the layers,
+ * so that it wins over the dialog's own utilities. */
+html.dialog-window,
+html.dialog-window body {
+  margin: 0;
+  overflow: hidden;
+  background: var(--color-ink-900);
+}
+
+html.dialog-window .ui-dialog {
+  --dialog-scroll: 18rem;
+  inset: 0 auto auto 0;
+  margin: 0;
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  border-radius: 0;
+  box-shadow: none;
+  animation: none;
+}
+
+html.dialog-window .ui-dialog::backdrop {
+  display: none;
+}
+
+html.dialog-window .ui-dialog h2 {
+  display: none;
 }

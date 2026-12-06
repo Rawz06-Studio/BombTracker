@@ -50,7 +50,10 @@ export function openUpdateDialog(update: UpdateInfo, actions: UpdateActions): vo
       `BombTracker ${update.version} (you have ${update.currentVersion})`,
     ),
   );
-  const notes = element("div", "flex max-h-[45vh] flex-col gap-1 overflow-auto");
+  const notes = element(
+    "div",
+    "flex max-h-[var(--dialog-scroll,45vh)] flex-col gap-1 overflow-auto",
+  );
   notes.append(...notesElements(update.notes ?? ""));
   if (notes.childElementCount > 0) {
     form.append(notes);

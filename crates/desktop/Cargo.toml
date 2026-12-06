@@ -22,6 +22,8 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 # Desktop shell around the web app (docs/02 §3, docs/06 §10).
 tauri = { version = "2", features = [] }
+# Native confirmations and messages instead of drawn ones (docs/07 §5).
+tauri-plugin-dialog = "2"
 # Updates the app from the signed manifest of the latest release (docs/06 §9).
 tauri-plugin-updater = "2"
 tracker-pack = { path = "../pack" }
