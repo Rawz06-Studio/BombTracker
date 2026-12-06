@@ -137,6 +137,9 @@ pub struct Counter {
     min: u32,
     max: CounterMax,
     step: u32,
+    /// At its minimum, the counter still looks obtained and shows its value
+    /// (Gold Skulltula Tokens), instead of being dimmed without a number.
+    shows_min: bool,
 }
 
 /// Why counter bounds cannot be used.
@@ -169,6 +172,7 @@ impl Counter {
             min,
             max: CounterMax::Fixed(max),
             step,
+            shows_min: false,
         })
     }
 
@@ -194,11 +198,25 @@ impl Counter {
             min,
             max: CounterMax::ByMark { mark, maxima },
             step,
+            shows_min: false,
         })
+    }
+
+    /// The same counter, looking obtained and showing its value at its
+    /// minimum too.
+    pub fn showing_min(self) -> Counter {
+        Counter {
+            shows_min: true,
+            ..self
+        }
     }
 
     pub fn min(&self) -> u32 {
         self.min
+    }
+
+    pub fn shows_min(&self) -> bool {
+        self.shows_min
     }
 
     pub fn max(&self) -> &CounterMax {
@@ -404,6 +422,26 @@ impl ItemDefinition {
         next_state
     }
 
+    /// The previous value of mark `mark`, cyclic: before the first value
+    /// comes the last one.
+    pub fn cycle_mark_back(&self, state: &ItemState, mark: usize) -> ItemState {
+        let mut marks: Vec<u32> = state.marks.clone();
+        if let (Some(definition), Some(value)) = (self.marks.get(mark), marks.get_mut(mark)) {
+            *value = match value.checked_sub(1) {
+                Some(previous) => previous,
+                None => definition.value_count().saturating_sub(1),
+            };
+        }
+        let mut previous_state: ItemState = ItemState {
+            progress: state.progress,
+            marks,
+        };
+        previous_state.progress = previous_state
+            .progress
+            .min(self.highest_progress(&previous_state));
+        previous_state
+    }
+
     /// The value of mark `mark` in `state`.
     pub fn mark_value(&self, state: &ItemState, mark: usize) -> Option<&MarkValue> {
         let index: usize = usize::try_from(*state.marks.get(mark)?).ok()?;
@@ -451,7 +489,7 @@ impl ItemDefinition {
     pub fn is_obtained(&self, state: &ItemState) -> bool {
         match &self.progression {
             Progression::Toggle | Progression::Steps(_) => state.progress > 0,
-            Progression::Counter(counter) => state.progress > counter.min(),
+            Progression::Counter(counter) => counter.shows_min() || state.progress > counter.min(),
         }
     }
 
@@ -683,6 +721,44 @@ mod tests {
         assert_eq!(medallion.mark_value(&once, 0).unwrap().label, "FOR");
         assert_eq!(twice.marks, vec![0]);
         assert!(!medallion.accepts(&ItemState::at(1)));
+    }
+
+    fn medallion() -> ItemDefinition {
+        let values: Vec<MarkValue> = ["unknown", "forest", "fire"]
+            .into_iter()
+            .map(|id| MarkValue {
+                id: Identifier::parse(id).unwrap(),
+                label: id.to_string(),
+                image: None,
+            })
+            .collect();
+        let dungeon = Mark::new(Identifier::parse("dungeon").unwrap(), values).unwrap();
+        toggle().with_marks(vec![dungeon]).unwrap()
+    }
+
+    #[test]
+    fn marks_go_back_from_the_first_value_to_the_last() {
+        let medallion = medallion();
+
+        let last = medallion.cycle_mark_back(&medallion.initial_state(), 0);
+        let before_last = medallion.cycle_mark_back(&last, 0);
+
+        assert_eq!(last.marks, vec![2]);
+        assert_eq!(before_last.marks, vec![1]);
+    }
+
+    #[test]
+    fn a_counter_showing_its_minimum_looks_obtained_at_zero() {
+        let dimmed = skulltulas();
+        let lit = ItemDefinition::new(
+            item_id("gold-skulltula"),
+            "Gold Skulltula Token".to_string(),
+            image("gold-skulltula"),
+            Progression::Counter(Counter::with_bounds(0, 100, 1).unwrap().showing_min()),
+        );
+
+        assert!(!dimmed.is_obtained(&dimmed.initial_state()));
+        assert!(lit.is_obtained(&lit.initial_state()));
     }
 
     #[test]

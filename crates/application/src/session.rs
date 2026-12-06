@@ -117,16 +117,17 @@ impl Session {
     /// Does `action` on `item`. The view tells the renderer which action
     /// each input triggers on each item (docs/04-modele-domaine.md §3.4).
     pub fn act(&mut self, item: ItemId, action: Action) -> Result<(), CommandError> {
-        let command: Option<Command> = match action {
+        let Some(definition) = self.tracker.definition(&item) else {
+            return Err(CommandError::UnknownItem(item));
+        };
+        let has_mark: bool = !definition.marks().is_empty();
+        let command: Option<Command> = match action.on_item(definition) {
             Action::Advance => Some(Command::Advance(item)),
             Action::Retreat => Some(Command::Retreat(item)),
-            Action::CycleMark => {
-                let has_mark: bool = self
-                    .tracker
-                    .definition(&item)
-                    .is_some_and(|definition| !definition.marks().is_empty());
-                has_mark.then_some(Command::CycleMark { item, mark: 0 })
-            }
+            Action::CycleMark => has_mark.then_some(Command::CycleMark { item, mark: 0 }),
+            Action::CycleMarkBack => has_mark.then_some(Command::CycleMarkBack { item, mark: 0 }),
+            // `on_item` already turned the wheel into another action.
+            Action::ScrollForward | Action::ScrollBack => None,
             Action::TogglePopup => {
                 self.open_popup = if self.open_popup.as_ref() == Some(&item) {
                     None

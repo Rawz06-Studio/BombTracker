@@ -855,6 +855,7 @@ fn domain_action(action: ActionName) -> Action {
         ActionName::Advance => Action::Advance,
         ActionName::Retreat => Action::Retreat,
         ActionName::CycleMark => Action::CycleMark,
+        ActionName::CycleMarkBack => Action::CycleMarkBack,
         ActionName::TogglePopup => Action::TogglePopup,
         ActionName::Nothing => Action::Nothing,
     }

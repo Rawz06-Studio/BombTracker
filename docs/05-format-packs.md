@@ -271,6 +271,7 @@ items:
 | `steps` | aucune : sans `steps` ni `counter`, l'item est un `toggle` [A] |
 | `default` | état de départ : `true` / `false` pour un toggle, un numéro d'étape ou une valeur pour `steps` et `counter`. Absent = `false`, étape 0, ou `min` |
 | `counter.min` / `counter.step` | `0` / `1` |
+| `counter.show_zero` | [A] `false` : à son minimum, le compteur est grisé et n'affiche pas de nombre (Triforce). `true` : il reste allumé et affiche `0` (Gold Skulltulas) |
 | `marks` | aucune. Une marque s'écrit avec le nom d'une liste, ses valeurs, ou `{ list, show }` / `{ values, show }` |
 | `text` | le placement du texte des étapes et du compteur (§4.3) ; absent = `{ at: down-right }` |
 | `steps[].image` | l'image de l'item |
@@ -402,6 +403,8 @@ content:
             left_click: retreat         # remplace les actions par défaut (04 §3.4)
             right_click: advance
 ```
+
+Actions : `advance`, `retreat`, `cycle_mark`, `cycle_mark_back` (marque précédente), `scroll_forward` / `scroll_back` (la molette par défaut, 04 §3.4), `toggle_popup`, `nothing`.
 
 Le nœud `hints` [P] :
 

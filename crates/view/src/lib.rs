@@ -93,18 +93,23 @@ fn action_name(action: Action) -> ActionName {
         Action::Advance => ActionName::Advance,
         Action::Retreat => ActionName::Retreat,
         Action::CycleMark => ActionName::CycleMark,
+        Action::CycleMarkBack => ActionName::CycleMarkBack,
+        // `actions_view` asks the item first: the wheel is never left as is.
+        Action::ScrollForward | Action::ScrollBack => ActionName::Nothing,
         Action::TogglePopup => ActionName::TogglePopup,
         Action::Nothing => ActionName::Nothing,
     }
 }
 
-fn actions_view(actions: &ItemActions) -> ActionsView {
+/// What each input does on the item of `definition`, as the renderer sends it.
+fn actions_view(actions: &ItemActions, definition: &ItemDefinition) -> ActionsView {
+    let name = |action: Action| -> ActionName { action_name(action.on_item(definition)) };
     ActionsView {
-        left_click: action_name(actions.left_click),
-        right_click: action_name(actions.right_click),
-        middle_click: action_name(actions.middle_click),
-        wheel_up: action_name(actions.wheel_up),
-        wheel_down: action_name(actions.wheel_down),
+        left_click: name(actions.left_click),
+        right_click: name(actions.right_click),
+        middle_click: name(actions.middle_click),
+        wheel_up: name(actions.wheel_up),
+        wheel_down: name(actions.wheel_down),
     }
 }
 
@@ -818,7 +823,7 @@ impl Builder<'_> {
                 .and_then(|found| found.glow.as_ref())
                 .filter(|_| obtained)
                 .map(image_ref),
-            actions: actions_view(&node.actions),
+            actions: actions_view(&node.actions, definition),
             size: self
                 .slot
                 .map(|slot| slot.size)

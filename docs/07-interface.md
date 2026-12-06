@@ -148,7 +148,7 @@ L'écran principal. Par défaut, **il n'affiche que les layouts**.
 | 🔍 Zoom | [A] x1 (par défaut), x1.5, x2 : agrandit tout le tracker, et la fenêtre avec (§5). [P] Gardé avec la session ; propre à chacun dans une room (04 §8). |
 | ⋯ | Reset, enregistrer comme preset, fenêtre toujours au premier plan, détacher un layout (Should). |
 
-**Comportement des items** : celui défini par le layout (04 §3.4 ; clic gauche avance, clic droit recule, clic milieu change la marque, molette pour les compteurs).
+**Comportement des items** : celui défini par le layout (04 §3.4 ; clic gauche avance, clic droit recule, clic milieu change la marque, molette pour les compteurs et les marques, jamais pour allumer ou éteindre ; le label d'une marque réagit comme l'item).
 
 - [A] **Petite fenêtre** (`Ctrl+L`, navigateur seulement) : le tracker passe dans une fenêtre popup du navigateur, sans barres, à la taille du tracker. Elle reprend la session et sa room, sans redemander le mot de passe (il passe par le stockage de session du navigateur, jamais sur le disque) ; l'onglet revient à l'accueil et quitte la room. Sur le desktop, la fenêtre est déjà à la taille du tracker : le raccourci ne fait rien. *(Retour de RawZ06.)*
 
@@ -322,6 +322,7 @@ Sur macOS, `Cmd` remplace `Ctrl`. Toutes ces touches se changent dans les régla
 - [A] Disposition : plus de séparateurs à glisser (§3.4). Chaque zone a la taille de ses layouts collés les uns aux autres, et la fenêtre la somme des zones.
 - [P] Chaque session récente garde la place de la fenêtre et son zoom à sa dernière sauvegarde ; la rouvrir remet la fenêtre ainsi. Une nouvelle session garde la place de la fenêtre, au zoom x1.
 - [P] L'application rouvre aussi la fenêtre là où elle était au dernier lancement (gardé dans les réglages). Une place dont le haut de la fenêtre ne tombe sur aucun écran (écran débranché) n'est pas reprise : la fenêtre est centrée, avec sa taille.
+- [A] Quand la fenêtre change de taille (retour à l'accueil depuis un petit tracker, layout qui grandit), elle revient **entière dans l'écran** où elle est le plus, dans sa zone utile (sans la barre des tâches) : un tracker de 300 px au milieu de l'écran ne rend pas un accueil qui déborde. *(Retour de RawZ06.)*
 - [P] Taille de la première ouverture : 960×680, pour que l'accueil soit lisible ; les écrans autres que le tracker (accueil, composition, réglages) gardent une fenêtre libre, le minimum reste 200×150.
 - [P] *Always on top* est dans les réglages, section *General* (§3.8), desktop seulement : le navigateur ne laisse pas une page passer au premier plan.
 - [P] La fenêtre est pilotée par des commandes de l'application desktop (`tracker-desktop`, module `window`), sans permission Tauri supplémentaire.

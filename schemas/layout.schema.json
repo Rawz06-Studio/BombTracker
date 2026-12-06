@@ -57,6 +57,9 @@
         "advance",
         "retreat",
         "cycle_mark",
+        "cycle_mark_back",
+        "scroll_forward",
+        "scroll_back",
         "toggle_popup",
         "nothing"
       ]

@@ -17,6 +17,8 @@ pub enum Command {
     Retreat(ItemId),
     /// The next value of one mark of the item, cyclic.
     CycleMark { item: ItemId, mark: usize },
+    /// The previous value of one mark of the item, cyclic.
+    CycleMarkBack { item: ItemId, mark: usize },
     /// A full state, from a room or a save.
     SetItem(ItemId, ItemState),
     /// The text of a note of the layout.
@@ -213,6 +215,12 @@ impl Tracker {
                 let (definition, state) = self.definition_and_state(&item)?;
                 let next: ItemState = definition.cycle_mark(&state, mark);
                 self.store(item, next);
+                Ok(())
+            }
+            Command::CycleMarkBack { item, mark } => {
+                let (definition, state) = self.definition_and_state(&item)?;
+                let previous: ItemState = definition.cycle_mark_back(&state, mark);
+                self.store(item, previous);
                 Ok(())
             }
             Command::SetItem(item, state) => {

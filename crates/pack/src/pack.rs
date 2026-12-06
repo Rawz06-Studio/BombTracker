@@ -656,6 +656,26 @@ mod tests {
     }
 
     #[test]
+    fn a_counter_can_stay_lit_at_zero() {
+        let files = pack_files(&[
+            (
+                "games/oot/items.yaml",
+                "items:\n  gold-skulltula:\n    name: Gold Skulltula Token\n    counter: { max: 100, show_zero: true }\n  hookshot:\n    name: Triforce Pieces\n    counter: { max: 20 }\n",
+            ),
+            (
+                "layouts/compact.yaml",
+                "name: Compact\ngame: oot\ncontent:\n  - row: [gold-skulltula, hookshot]\n",
+            ),
+        ]);
+
+        let report = read_pack(&files);
+
+        let items = &report.pack.unwrap().games[0].items;
+        assert!(items[0].is_obtained(&items[0].initial_state()));
+        assert!(!items[1].is_obtained(&items[1].initial_state()));
+    }
+
+    #[test]
     fn a_maximum_per_value_must_match_a_mark() {
         let files = pack_files(&[(
             "games/oot/items.yaml",
@@ -1047,7 +1067,7 @@ mod tests {
         assert_eq!(item.actions.left_click, Action::Retreat);
         assert_eq!(item.actions.right_click, Action::Advance);
         assert_eq!(item.actions.middle_click, Action::Nothing);
-        assert_eq!(item.actions.wheel_up, Action::Advance);
+        assert_eq!(item.actions.wheel_up, Action::ScrollForward);
     }
 
     #[test]

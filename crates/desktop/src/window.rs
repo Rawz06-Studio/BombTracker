@@ -60,10 +60,10 @@ pub fn move_to(window: &Window, place: WindowPlace) -> Result<(), String> {
         window
             .set_position(Position::Physical(PhysicalPosition::new(place.x, place.y)))
             .map_err(|error| error.to_string())?;
+        keep_on_screen(window)
     } else {
-        window.center().map_err(|error| error.to_string())?;
+        window.center().map_err(|error| error.to_string())
     }
-    Ok(())
 }
 
 /// Gives the window the size of the tracker, in logical pixels, and keeps the
@@ -78,7 +78,35 @@ pub fn fit_to(window: &Window, width: f64, height: f64) -> Result<(), String> {
     );
     window
         .set_size(Size::Logical(size))
-        .map_err(|error| error.to_string())
+        .map_err(|error| error.to_string())?;
+    keep_on_screen(window)
+}
+
+/// Moves the window back inside the screen it is mostly on, when a new size
+/// made it go past an edge: a small tracker in the middle of the screen gives
+/// back a large home window that would end off screen.
+fn keep_on_screen(window: &Window) -> Result<(), String> {
+    let position: PhysicalPosition<i32> =
+        window.outer_position().map_err(|error| error.to_string())?;
+    let size: PhysicalSize<u32> = window.outer_size().map_err(|error| error.to_string())?;
+    let place: WindowPlace = WindowPlace {
+        x: position.x,
+        y: position.y,
+        width: size.width,
+        height: size.height,
+    };
+    let screens: Vec<Area> = window
+        .available_monitors()
+        .map_err(|error| error.to_string())?
+        .iter()
+        .map(work_area_of)
+        .collect();
+    match inside_screen(place, &screens) {
+        Some((x, y)) if (x, y) != (place.x, place.y) => window
+            .set_position(Position::Physical(PhysicalPosition::new(x, y)))
+            .map_err(|error| error.to_string()),
+        Some(_) | None => Ok(()),
+    }
 }
 
 /// Lets the player resize the window again, away from the tracker.
@@ -101,6 +129,54 @@ fn area_of(monitor: &Monitor) -> Area {
         width: monitor.size().width,
         height: monitor.size().height,
     }
+}
+
+/// The part of a monitor that windows may use, without the task bar or dock.
+fn work_area_of(monitor: &Monitor) -> Area {
+    let work_area = monitor.work_area();
+    Area {
+        x: work_area.position.x,
+        y: work_area.position.y,
+        width: work_area.size.width,
+        height: work_area.size.height,
+    }
+}
+
+/// Where the window goes to be whole on the screen it overlaps most, or as
+/// much as fits from the top left corner. None when it is on no screen.
+fn inside_screen(place: WindowPlace, screens: &[Area]) -> Option<(i32, i32)> {
+    let screen: &Area = screens
+        .iter()
+        .filter(|screen| overlap(place, screen) > 0)
+        .max_by_key(|screen| overlap(place, screen))?;
+    let x: i32 = along(place.x, place.width, screen.x, screen.width);
+    let y: i32 = along(place.y, place.height, screen.y, screen.height);
+    Some((x, y))
+}
+
+/// The start of a window side of `length` at `start`, moved inside a screen
+/// side; a window longer than the screen starts at the screen's start.
+fn along(start: i32, length: u32, screen_start: i32, screen_length: u32) -> i32 {
+    let end: i64 = i64::from(start) + i64::from(length);
+    let screen_end: i64 = i64::from(screen_start) + i64::from(screen_length);
+    let moved_back: i64 = if end > screen_end {
+        i64::from(start) - (end - screen_end)
+    } else {
+        i64::from(start)
+    };
+    let inside: i64 = moved_back.max(i64::from(screen_start));
+    i32::try_from(inside).unwrap_or(screen_start)
+}
+
+/// How many pixels of the window are on `screen`.
+fn overlap(place: WindowPlace, screen: &Area) -> i64 {
+    let width: i64 = (i64::from(place.x) + i64::from(place.width))
+        .min(i64::from(screen.x) + i64::from(screen.width))
+        - i64::from(place.x).max(i64::from(screen.x));
+    let height: i64 = (i64::from(place.y) + i64::from(place.height))
+        .min(i64::from(screen.y) + i64::from(screen.height))
+        - i64::from(place.y).max(i64::from(screen.y));
+    width.max(0) * height.max(0)
 }
 
 /// Whether a strip of the window's top, where it is grabbed, is on a screen.
@@ -151,6 +227,30 @@ mod tests {
         assert!(!is_reachable(place(100, -50), &[SCREEN]));
         assert!(!is_reachable(place(100, 1060), &[SCREEN]));
         assert!(!is_reachable(place(100, 100), &[]));
+    }
+
+    #[test]
+    fn a_window_past_the_edge_comes_back_inside() {
+        let home: WindowPlace = WindowPlace {
+            x: 1700,
+            y: 900,
+            width: 900,
+            height: 700,
+        };
+        assert_eq!(inside_screen(home, &[SCREEN]), Some((1020, 380)));
+        assert_eq!(inside_screen(place(100, 100), &[SCREEN]), Some((100, 100)));
+    }
+
+    #[test]
+    fn a_window_larger_than_the_screen_starts_at_its_corner() {
+        let huge: WindowPlace = WindowPlace {
+            x: 300,
+            y: 200,
+            width: 2500,
+            height: 1200,
+        };
+        assert_eq!(inside_screen(huge, &[SCREEN]), Some((0, 0)));
+        assert_eq!(inside_screen(place(5000, 100), &[SCREEN]), None);
     }
 
     #[test]

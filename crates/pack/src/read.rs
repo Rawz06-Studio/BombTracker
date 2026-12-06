@@ -154,6 +154,25 @@ pub fn unsigned(node: &Node, diagnostics: &mut Diagnostics) -> Option<u32> {
     }
 }
 
+/// `true` or `false`.
+pub fn boolean(node: &Node, diagnostics: &mut Diagnostics) -> Option<bool> {
+    match &node.value {
+        Value::Boolean(value) => Some(*value),
+        Value::Null
+        | Value::Integer(_)
+        | Value::Float(_)
+        | Value::Text(_)
+        | Value::List(_)
+        | Value::Map(_) => {
+            diagnostics.error(
+                &node.position,
+                format!("expected true or false, not {}", node.value.kind()),
+            );
+            None
+        }
+    }
+}
+
 /// A list.
 pub fn list<'a>(node: &'a Node, diagnostics: &mut Diagnostics) -> Option<&'a [Node]> {
     match &node.value {

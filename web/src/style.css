@@ -281,6 +281,12 @@ body:has(#tracker:not([hidden])) {
   z-index: 2;
 }
 
+/* A label under an item (the dungeon of a medallion) takes the item's inputs
+   too: the player can aim at the item or at its label. */
+.item-marks > .item-mark {
+  pointer-events: auto;
+}
+
 .node-item > .item-text {
   z-index: 3;
 }

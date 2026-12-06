@@ -508,7 +508,8 @@ fn read_steps(
 }
 
 /// `counter: { max: 100 }`, or a maximum per value of a mark:
-/// `max: { vanilla: 5, mq: 6 }`.
+/// `max: { vanilla: 5, mq: 6 }`. `show_zero: true` keeps the counter lit,
+/// with its number, at its minimum.
 fn read_counter(node: &Node, marks: &[Mark], diagnostics: &mut Diagnostics) -> Option<Counter> {
     let mut map: MapReader<'_> = MapReader::of(node, "`counter`", diagnostics)?;
     let max_node: Option<&Node> = map.required("max", diagnostics);
@@ -519,6 +520,10 @@ fn read_counter(node: &Node, marks: &[Mark], diagnostics: &mut Diagnostics) -> O
     let step: Option<u32> = match map.optional("step") {
         Some(value) => read::unsigned(value, diagnostics),
         None => Some(1),
+    };
+    let show_zero: Option<bool> = match map.optional("show_zero") {
+        Some(value) => read::boolean(value, diagnostics),
+        None => Some(false),
     };
     map.finish(diagnostics);
     let max_node: &Node = max_node?;
@@ -539,6 +544,7 @@ fn read_counter(node: &Node, marks: &[Mark], diagnostics: &mut Diagnostics) -> O
         }
     };
     match counter {
+        Ok(counter) if show_zero? => Some(counter.showing_min()),
         Ok(counter) => Some(counter),
         Err(error) => {
             diagnostics.error(&node.position, error.to_string());

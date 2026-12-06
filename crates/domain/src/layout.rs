@@ -4,7 +4,7 @@
 
 use crate::asset::Image;
 use crate::id::{GameId, Identifier, ItemId, LayoutId};
-use crate::item::{ItemDefinition, ItemState};
+use crate::item::{ItemDefinition, ItemState, Progression};
 use crate::placement::Adjustment;
 use crate::tracker::Tracker;
 
@@ -240,6 +240,13 @@ pub enum Action {
     Retreat,
     /// The next value of the item's first mark.
     CycleMark,
+    /// The previous value of the item's first mark.
+    CycleMarkBack,
+    /// What the wheel does: a counter counts, an item with a mark changes
+    /// its mark, any other item stays as it is (it is not turned on or off
+    /// by mistake while scrolling).
+    ScrollForward,
+    ScrollBack,
     /// Opens or closes the popup of this item.
     TogglePopup,
     Nothing,
@@ -256,15 +263,37 @@ pub struct ItemActions {
 }
 
 impl ItemActions {
-    /// Left and wheel up advance, right and wheel down go back, middle
-    /// cycles the first mark.
+    /// Left advances, right goes back, middle cycles the first mark and the
+    /// wheel scrolls (see [`Action::ScrollForward`]).
     pub fn standard() -> ItemActions {
         ItemActions {
             left_click: Action::Advance,
             right_click: Action::Retreat,
             middle_click: Action::CycleMark,
-            wheel_up: Action::Advance,
-            wheel_down: Action::Retreat,
+            wheel_up: Action::ScrollForward,
+            wheel_down: Action::ScrollBack,
+        }
+    }
+}
+
+impl Action {
+    /// The action this one comes down to on `definition`: the wheel
+    /// actions become a step of a counter, a change of mark or nothing.
+    pub fn on_item(self, definition: &ItemDefinition) -> Action {
+        let counter: bool = matches!(definition.progression(), Progression::Counter(_));
+        let has_mark: bool = !definition.marks().is_empty();
+        match self {
+            Action::ScrollForward if counter => Action::Advance,
+            Action::ScrollBack if counter => Action::Retreat,
+            Action::ScrollForward if has_mark => Action::CycleMark,
+            Action::ScrollBack if has_mark => Action::CycleMarkBack,
+            Action::ScrollForward | Action::ScrollBack => Action::Nothing,
+            Action::Advance
+            | Action::Retreat
+            | Action::CycleMark
+            | Action::CycleMarkBack
+            | Action::TogglePopup
+            | Action::Nothing => self,
         }
     }
 }
@@ -400,5 +429,66 @@ impl Grid {
 
     pub fn columns(&self) -> u32 {
         self.columns
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::asset::AssetPath;
+    use crate::id::{GameId, PackId};
+    use crate::item::{Counter, Mark, MarkValue};
+
+    fn item(name: &str, progression: Progression) -> ItemDefinition {
+        let id = ItemId::new(
+            GameId::new(Identifier::parse("oot").unwrap()),
+            Identifier::parse(name).unwrap(),
+        );
+        let image = Image::whole(AssetPath::new(
+            PackId::new(Identifier::parse("oot").unwrap()),
+            format!("images/{name}.png"),
+        ));
+        ItemDefinition::new(id, name.to_string(), image, progression)
+    }
+
+    fn with_dungeon(definition: ItemDefinition) -> ItemDefinition {
+        let value = MarkValue {
+            id: Identifier::parse("forest").unwrap(),
+            label: "FOREST".to_string(),
+            image: None,
+        };
+        let mark = Mark::new(Identifier::parse("dungeon").unwrap(), vec![value]).unwrap();
+        definition.with_marks(vec![mark]).unwrap()
+    }
+
+    #[test]
+    fn the_wheel_counts_on_a_counter() {
+        let skulls = item(
+            "gold-skulltula",
+            Progression::Counter(Counter::with_bounds(0, 100, 1).unwrap()),
+        );
+
+        assert_eq!(Action::ScrollForward.on_item(&skulls), Action::Advance);
+        assert_eq!(Action::ScrollBack.on_item(&skulls), Action::Retreat);
+    }
+
+    #[test]
+    fn the_wheel_changes_the_mark_of_an_item_with_a_mark() {
+        let medallion = with_dungeon(item("forest-medallion", Progression::Toggle));
+
+        assert_eq!(Action::ScrollForward.on_item(&medallion), Action::CycleMark);
+        assert_eq!(
+            Action::ScrollBack.on_item(&medallion),
+            Action::CycleMarkBack
+        );
+        assert_eq!(Action::Advance.on_item(&medallion), Action::Advance);
+    }
+
+    #[test]
+    fn the_wheel_does_not_turn_an_item_on_or_off() {
+        let bow = item("bow", Progression::Toggle);
+
+        assert_eq!(Action::ScrollForward.on_item(&bow), Action::Nothing);
+        assert_eq!(Action::ScrollBack.on_item(&bow), Action::Nothing);
     }
 }

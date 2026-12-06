@@ -241,6 +241,7 @@ pub enum ActionName {
     Advance,
     Retreat,
     CycleMark,
+    CycleMarkBack,
     TogglePopup,
     Nothing,
 }

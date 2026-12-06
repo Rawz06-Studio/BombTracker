@@ -215,7 +215,7 @@ items:
   gold-skulltula:
     name: Gold Skulltula Tokens
     text: { at: center, shift: { right: 35 } }
-    counter: { max: 100 }
+    counter: { max: 100, show_zero: true }
   magic:
     name: Magic Meter
     steps:

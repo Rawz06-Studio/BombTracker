@@ -1174,13 +1174,16 @@ fn read_action(node: &Node, diagnostics: &mut Diagnostics) -> Option<Action> {
         "advance" => Some(Action::Advance),
         "retreat" => Some(Action::Retreat),
         "cycle_mark" => Some(Action::CycleMark),
+        "cycle_mark_back" => Some(Action::CycleMarkBack),
+        "scroll_forward" => Some(Action::ScrollForward),
+        "scroll_back" => Some(Action::ScrollBack),
         "toggle_popup" => Some(Action::TogglePopup),
         "nothing" => Some(Action::Nothing),
         other => {
             diagnostics.error(
                 &node.position,
                 format!(
-                    "unknown action `{other}`: expected advance, retreat, cycle_mark, toggle_popup or nothing"
+                    "unknown action `{other}`: expected advance, retreat, cycle_mark, cycle_mark_back, scroll_forward, scroll_back, toggle_popup or nothing"
                 ),
             );
             None

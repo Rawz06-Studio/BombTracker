@@ -117,12 +117,14 @@ Les entrées brutes (clic gauche, clic droit, molette, clic milieu) sont traduit
 | --- | --- |
 | Clic gauche | `advance` : progression + 1 ; au max, revient à 0 |
 | Clic droit | `retreat` : progression - 1 ; à 0, passe au max |
-| Molette | `advance` / `retreat` (utile pour les compteurs) |
+| Molette | [A] `scroll_forward` / `scroll_back` : un compteur avance ou recule, un item avec une marque change de marque (`cycle_mark` / `cycle_mark_back`), les autres items ne bougent pas. *(Retour de RawZ06 : la molette ne doit pas allumer ou éteindre un item par erreur.)* |
 | Clic milieu | `cycle_mark` : marque suivante |
 
 [A] La progression et les marques sont **cycliques** dans les deux sens : après le max on revient à 0, et avant 0 on passe au max. Pour un `counter`, le cycle se fait entre `min` et `max`.
 
 Un layout peut remplacer ces correspondances item par item.
+
+[A] Le **label d'une marque** (le donjon sous un médaillon) reçoit les mêmes entrées que l'item : on peut viser l'item ou son label.
 
 ---
 

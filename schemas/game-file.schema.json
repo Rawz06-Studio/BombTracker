@@ -64,7 +64,11 @@
                     }
                   ]
                 },
-                "step": { "type": "integer", "minimum": 1 }
+                "step": { "type": "integer", "minimum": 1 },
+                "show_zero": {
+                  "type": "boolean",
+                  "description": "At its minimum, the counter stays lit and shows its number; dimmed without a number if absent."
+                }
               }
             },
             "marks": {
