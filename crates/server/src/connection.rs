@@ -105,14 +105,24 @@ async fn join(
 ) -> Option<Joined> {
     let mut wrong_passwords: u32 = 0;
     loop {
-        let (room, password, name, initial, title) = match next_message(socket).await? {
+        let request: JoinRequest = match next_message(socket).await? {
             Some(ClientMessage::Join {
                 room,
                 password,
                 name,
                 initial,
                 title,
-            }) => (room, password, name, initial, title),
+                mode,
+            }) => JoinRequest {
+                room,
+                password,
+                name,
+                initial,
+                title,
+                mode,
+                connection,
+                address,
+            },
             Some(ClientMessage::ListRooms) => {
                 let rooms = ServerMessage::Rooms { rooms: hub.list() };
                 if !send(socket, &rooms).await {
@@ -124,15 +134,6 @@ async fn join(
                 refuse(socket, Refusal::BadMessage).await;
                 return None;
             }
-        };
-        let request: JoinRequest = JoinRequest {
-            room,
-            password,
-            name,
-            initial,
-            title,
-            connection,
-            address,
         };
         // Password hashing is slow on purpose: keep it off the async threads.
         let hub_for_join: Arc<Hub> = Arc::clone(hub);
@@ -160,7 +161,9 @@ async fn join(
                 | Refusal::InvalidRoom
                 | Refusal::ServerFull
                 | Refusal::BadMessage
-                | Refusal::TooFast),
+                | Refusal::TooFast
+                | Refusal::RoomExists
+                | Refusal::NoSuchRoom),
             ) => {
                 refuse(socket, reason).await;
                 return None;

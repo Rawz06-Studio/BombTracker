@@ -9,7 +9,7 @@ use tokio::net::TcpStream;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream};
 use tracker_protocol::PROTOCOL_VERSION;
-use tracker_protocol::message::{ClientMessage, Refusal, RoomSummary, ServerMessage};
+use tracker_protocol::message::{ClientMessage, JoinMode, Refusal, RoomSummary, ServerMessage};
 use tracker_protocol::state::{Change, ItemData, RoomState};
 use tracker_server::hub::Hub;
 
@@ -71,6 +71,7 @@ fn join_message(room: &str, password: Option<&str>, name: &str) -> ClientMessage
         name: name.to_string(),
         initial: RoomState::empty(),
         title: "OoT 64".to_string(),
+        mode: JoinMode::JoinOrCreate,
     }
 }
 

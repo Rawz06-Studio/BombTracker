@@ -1,10 +1,12 @@
-// The "Join room" dialog (docs/07-interface.md §3.6).
-import type { RefusalName } from "../engine/tracker_wasm.js";
+// The "Create room" and "Join room" dialogs (docs/07-interface.md §3.6).
+import type { JoinModeName, RefusalName } from "../engine/tracker_wasm.js";
 
 export interface JoinRequest {
   room: string;
   password: string;
   name: string;
+  /** Create a room, join an open one, or come back to the room of a session. */
+  mode: JoinModeName;
 }
 
 /** What a refusal of the server means for the player. */
@@ -22,6 +24,10 @@ export function refusalText(refusal: RefusalName | null | undefined): string {
       return "The server has too many rooms right now. Try again later.";
     case "tooFast":
       return "Too many changes at once: the server closed the connection.";
+    case "roomExists":
+      return "A room of that name is already open. Choose another name, or join it.";
+    case "noSuchRoom":
+      return "No open room has that name. Check it, or create the room.";
     case "badMessage":
     case null:
     case undefined:
@@ -71,8 +77,9 @@ export function openRoomDialog(
   dialog.className = "room-dialog";
   const form = document.createElement("form");
   form.method = "dialog";
+  const creating = defaults.mode === "create";
   const title = document.createElement("h2");
-  title.textContent = "Join room";
+  title.textContent = creating ? "Create room" : "Join room";
   const room = input("text", defaults.room);
   room.required = true;
   room.maxLength = 64;
@@ -83,12 +90,16 @@ export function openRoomDialog(
     room.value = randomRoomName();
   });
   const password = input("password", defaults.password);
+  password.placeholder = creating ? "None" : "";
+  // A browser would fill in a saved password, and protect the room unasked.
+  password.autocomplete = "new-password";
   const name = input("text", defaults.name);
   name.maxLength = 32;
   const info = document.createElement("p");
   info.className = "room-dialog-info";
-  info.textContent =
-    "Everyone in the room shares items, hints and layouts. If the room exists, its state replaces yours.";
+  info.textContent = creating
+    ? "Everyone who joins shares this tracker: items, hints and layouts. Leave the password empty for an open room."
+    : "Everyone in the room shares items, hints and layouts. The room's tracker replaces yours.";
   const error = document.createElement("p");
   error.className = "room-dialog-error";
   error.hidden = true;
@@ -98,15 +109,15 @@ export function openRoomDialog(
   cancel.addEventListener("click", () => dialog.close());
   const confirm = document.createElement("button");
   confirm.type = "submit";
-  confirm.textContent = "Join";
+  confirm.textContent = creating ? "Create" : "Join";
   const buttons = document.createElement("div");
   buttons.className = "room-dialog-buttons";
   buttons.append(cancel, confirm);
   form.append(
     title,
     field("Room name", room),
-    random,
-    field("Password", password),
+    ...(creating ? [random] : []),
+    field(creating ? "Password (optional)" : "Password, if the room has one", password),
     field("Your name", name),
     info,
     error,
@@ -118,7 +129,12 @@ export function openRoomDialog(
     event.preventDefault();
     error.hidden = true;
     confirm.disabled = true;
-    join({ room: room.value.trim(), password: password.value, name: name.value.trim() });
+    join({
+      room: room.value.trim(),
+      password: password.value,
+      name: name.value.trim(),
+      mode: defaults.mode,
+    });
   });
   dialog.addEventListener("close", () => {
     dialog.remove();
@@ -151,9 +167,8 @@ export interface RoomPresetChoice {
 }
 
 /**
- * Asks what to open before joining a room: a preset, or a free composition
- * (docs/07-interface.md §3.1). If the room exists, its layouts replace the
- * choice; if it is new, the choice is what the room shares.
+ * Asks what a new room shares: a preset, or a free composition
+ * (docs/07-interface.md §3.1).
  */
 export function openRoomChoice(
   presets: RoomPresetChoice[],
@@ -164,11 +179,10 @@ export function openRoomChoice(
   const form = document.createElement("form");
   form.method = "dialog";
   const title = document.createElement("h2");
-  title.textContent = "Join room";
+  title.textContent = "Create room";
   const info = document.createElement("p");
   info.className = "room-dialog-info";
-  info.textContent =
-    "Which tracker do you open? A new room shares it; an existing room replaces it with its own.";
+  info.textContent = "Which tracker does the room share?";
   const choiceButton = (label: string, detail: string, onClick: () => void): HTMLButtonElement => {
     const button = document.createElement("button");
     button.type = "button";

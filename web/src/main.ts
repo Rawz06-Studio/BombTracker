@@ -7,6 +7,7 @@ import initEngine, {
   engineVersion,
   forgetSession,
   type InputEvent,
+  type JoinModeName,
   type RecentSessions,
   type RecentSessionView,
   rememberSession,
@@ -202,9 +203,9 @@ async function start(): Promise<void> {
     room = connectRoom(engine, request, roomServer(), roomChanged);
   };
 
-  const openJoinDialog = (roomName: string): void => {
+  const openJoinDialog = (roomName: string, mode: JoinModeName): void => {
     dialog = openRoomDialog(
-      { room: roomName, password: "", name: engine.settingsSave().playerName },
+      { room: roomName, password: "", name: engine.settingsSave().playerName, mode },
       join,
     );
   };
@@ -216,7 +217,9 @@ async function start(): Promise<void> {
       return;
     }
     const id = sessionId;
-    const inRoom = room !== null ? lastJoin : null;
+    // The small window comes back to the room, which exists by now.
+    const inRoom: JoinRequest | null =
+      room !== null && lastJoin !== null ? { ...lastJoin, mode: "rejoin" } : null;
     const size = trackerSize(tracker);
     const opened = openPopOut(id, inRoom, size.width, size.height);
     if (opened === null) {
@@ -234,11 +237,11 @@ async function start(): Promise<void> {
 
   /** Starts a session with `open` behind the Join dialog, over the screen
    * shown now; the tracker appears once the room is joined. */
-  const joinBeforeShowing = (open: () => void, roomName: string): void => {
+  const joinBeforeShowing = (open: () => void, roomName: string, mode: JoinModeName): void => {
     open();
     waitingForRoom = true;
     dialog = openRoomDialog(
-      { room: roomName, password: "", name: engine.settingsSave().playerName },
+      { room: roomName, password: "", name: engine.settingsSave().playerName, mode },
       join,
       () => {
         if (waitingForRoom) {
@@ -266,7 +269,10 @@ async function start(): Promise<void> {
   const toolbar = createToolbar(toolbarElement, {
     send: (input) => send(input),
     home: () => goHome(),
-    joinRoom: () => openJoinDialog(engine.roomStatus().room?.name ?? ""),
+    // From a tracker: share it in a new room, join another, or come back.
+    createRoom: () => openJoinDialog("", "create"),
+    joinRoom: () => openJoinDialog("", "join"),
+    rejoinRoom: () => openJoinDialog(engine.roomStatus().room?.name ?? "", "rejoin"),
     leaveRoom: () => {
       room?.leave();
       room = null;
@@ -419,7 +425,11 @@ async function start(): Promise<void> {
         goHome();
         return;
       case "joinRoom":
-        openJoinDialog(engine.roomStatus().room?.name ?? "");
+        if (onHome()) {
+          joinBeforeShowing(() => engine.startDefault(), "", "join");
+        } else {
+          openJoinDialog("", "join");
+        }
         return;
       case "popOut":
         popOut().catch((error: unknown) => console.error(error));
@@ -490,14 +500,15 @@ async function start(): Promise<void> {
         newTracker: () => navigate(screenPlace("new")),
         home: () => showHome(),
         // A preset or a free composition first, then the room (docs/07-interface.md §3.1).
-        joinRoom: () =>
+        joinRoom: () => joinBeforeShowing(() => engine.startDefault(), "", "join"),
+        createRoom: () =>
           openRoomChoice(engine.presets().presets, (choice) => {
             if (choice === "composition") {
               joinAfterComposition = true;
               navigate(screenPlace("new"));
               return;
             }
-            joinBeforeShowing(() => engine.startPreset(choice.preset), "");
+            joinBeforeShowing(() => engine.startPreset(choice.preset), "", "create");
           }),
         loadOpenRooms: () => fetchOpenRooms(engine, roomServer()),
         // A room already shared reopens its session; otherwise the Join
@@ -507,7 +518,7 @@ async function start(): Promise<void> {
           if (known !== undefined) {
             navigate(trackerOf(known.id, name));
           } else {
-            joinBeforeShowing(() => engine.startDefault(), name);
+            joinBeforeShowing(() => engine.startDefault(), name, "join");
           }
         },
         showUpdate: () => {
@@ -631,7 +642,7 @@ async function start(): Promise<void> {
           const compose = (): void => engine.startComposition(choice.preset, choice.layouts);
           if (joinAfterComposition) {
             joinAfterComposition = false;
-            joinBeforeShowing(compose, "");
+            joinBeforeShowing(compose, "", "create");
           } else {
             startSession(compose);
           }
@@ -696,7 +707,7 @@ async function start(): Promise<void> {
     const sharedRoom: string | null =
       recent.sessions.find((known) => known.id === id)?.room ?? null;
     if (sharedRoom !== null) {
-      openJoinDialog(sharedRoom);
+      openJoinDialog(sharedRoom, "rejoin");
     }
     return trackerOf(id, sharedRoom);
   };
@@ -712,7 +723,7 @@ async function start(): Promise<void> {
     if (reopened !== null) {
       return reopened;
     }
-    joinBeforeShowing(() => engine.startDefault(), roomName);
+    joinBeforeShowing(() => engine.startDefault(), roomName, "join");
     return null;
   };
 

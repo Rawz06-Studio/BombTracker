@@ -22,12 +22,34 @@ pub enum ClientMessage {
         /// the server does not read packs (docs/06-architecture.md §6.3).
         #[serde(default)]
         title: String,
+        /// Whether the room must exist, must not, or either.
+        #[serde(default = "JoinMode::join_or_create")]
+        mode: JoinMode,
     },
     /// Asks for the open rooms, between Hello and Join.
     ListRooms,
     Change {
         change: Change,
     },
+}
+
+/// What a Join expects of the room (docs/07-interface.md §3.6).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum JoinMode {
+    /// Create room: refused if the room exists.
+    Create,
+    /// Join room: refused if the room does not exist.
+    Join,
+    /// Coming back to a room after a drop: created again if the server lost it.
+    JoinOrCreate,
+}
+
+impl JoinMode {
+    /// The mode of the clients that do not send one.
+    pub fn join_or_create() -> JoinMode {
+        JoinMode::JoinOrCreate
+    }
 }
 
 /// Why the server refused.
@@ -47,6 +69,10 @@ pub enum Refusal {
     BadMessage,
     /// The client sends faster than allowed.
     TooFast,
+    /// Create room, but a room of that name is open.
+    RoomExists,
+    /// Join room, but no room of that name is open.
+    NoSuchRoom,
 }
 
 /// One open room, as the home screen lists it. A room with a password
@@ -143,22 +169,25 @@ mod tests {
     }
 
     #[test]
-    fn a_join_without_title_reads_with_an_empty_title() {
+    fn an_older_join_reads_with_an_empty_title_and_join_or_create() {
         let written = ClientMessage::Join {
             room: "race".to_string(),
             password: None,
             name: "Link".to_string(),
             initial: RoomState::empty(),
             title: "OoT".to_string(),
+            mode: JoinMode::JoinOrCreate,
         }
         .to_json();
-        let json = written.replace(r#","title":"OoT""#, "");
+        let json = written
+            .replace(r#","title":"OoT""#, "")
+            .replace(r#","mode":"joinOrCreate""#, "");
 
         let message = ClientMessage::from_json(&json);
 
         assert!(matches!(
             message,
-            Some(ClientMessage::Join { title, .. }) if title.is_empty()
+            Some(ClientMessage::Join { title, mode: JoinMode::JoinOrCreate, .. }) if title.is_empty()
         ));
     }
 

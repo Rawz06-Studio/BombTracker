@@ -296,6 +296,18 @@ pub enum RefusalName {
     ServerFull,
     BadMessage,
     TooFast,
+    RoomExists,
+    NoSuchRoom,
+}
+
+/// What the player asked: create a room, join an open one, or come back to
+/// the room of a saved session (docs/07-interface.md §3.6).
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub enum JoinModeName {
+    Create,
+    Join,
+    Rejoin,
 }
 
 /// The room joined, as the toolbar shows it.

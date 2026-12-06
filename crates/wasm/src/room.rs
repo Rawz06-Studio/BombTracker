@@ -21,7 +21,7 @@ use tracker_domain::item::ItemState;
 use tracker_domain::tracker::Command;
 use tracker_protocol::PROTOCOL_VERSION;
 use tracker_protocol::client::{SyncClient, UpdateOutcome};
-use tracker_protocol::message::{ClientMessage, Refusal, RoomSummary, ServerMessage};
+use tracker_protocol::message::{ClientMessage, JoinMode, Refusal, RoomSummary, ServerMessage};
 use tracker_protocol::state::{
     ArrangementData, Change, CompositionData, HintData, ItemData, RoomState, hint_key, hint_slot,
 };
@@ -69,6 +69,9 @@ pub struct Room {
     password: Option<String>,
     player: String,
     tracker_version: String,
+    /// What the first Join expects; a Join after a drop always accepts to
+    /// create the room again, in case the server lost it.
+    mode: JoinMode,
     status: RoomStatus,
     participants: Vec<String>,
     client: SyncClient,
@@ -88,12 +91,14 @@ impl Room {
         password: Option<String>,
         player: String,
         tracker_version: String,
+        mode: JoinMode,
     ) -> Room {
         Room {
             name,
             password,
             player,
             tracker_version,
+            mode,
             status: RoomStatus::Connecting,
             participants: Vec::new(),
             client: SyncClient::new(),
@@ -173,6 +178,11 @@ impl Room {
                     name: self.player.clone(),
                     initial: room_state(session),
                     title: session_title(session.library(), session.composition()),
+                    mode: if self.joined {
+                        JoinMode::JoinOrCreate
+                    } else {
+                        self.mode
+                    },
                 });
             }
             ServerMessage::Refused { reason } => self.status = RoomStatus::Refused(reason),
@@ -556,6 +566,7 @@ mod tests {
             None,
             "Link".to_string(),
             "test".to_string(),
+            JoinMode::JoinOrCreate,
         )
     }
 

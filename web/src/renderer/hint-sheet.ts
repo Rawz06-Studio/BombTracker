@@ -291,10 +291,12 @@ function edit(context: HintSheetContext, info: ListInfo, typed: string | null): 
       const entry = document.createElement("li");
       entry.textContent = choice.name;
       entry.classList.toggle("highlighted", index === highlighted);
+      // A click takes the entry, whatever was typed, and stays on the cell.
       entry.addEventListener("mousedown", (event) => {
         event.preventDefault();
+        input.value = choice.name;
         highlighted = index;
-        commit(0, 1);
+        commit(0, 0);
       });
       return entry;
     });
@@ -306,7 +308,7 @@ function edit(context: HintSheetContext, info: ListInfo, typed: string | null): 
       entry.addEventListener("mousedown", (event) => {
         event.preventDefault();
         highlighted = found.length;
-        commit(0, 1);
+        commit(0, 0);
       });
       entries.push(entry);
     }

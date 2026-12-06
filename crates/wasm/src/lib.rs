@@ -14,11 +14,11 @@ mod settings;
 
 use crate::dto::{
     BindInput, DiagnosticSeverity, DiagnosticView, EdgeName, HintCatalogResult, HintCatalogView,
-    InputEvent, KeyInput, LayoutChoiceView, LayoutChoicesResult, LoadResult, OpenRoomView,
-    OpenRoomsResult, PackFilesInput, PackLayoutsView, PackStatusResult, PackStatusView, PresetView,
-    PresetsResult, RecentSessionView, RecentSessions, RefusalName, RememberResult, RoomResult,
-    RoomStatusName, RoomView, SessionSave, SettingsSave, ShortcutListResult, ShortcutName,
-    ShortcutResult, ViewResult, WindowPlaceView,
+    InputEvent, JoinModeName, KeyInput, LayoutChoiceView, LayoutChoicesResult, LoadResult,
+    OpenRoomView, OpenRoomsResult, PackFilesInput, PackLayoutsView, PackStatusResult,
+    PackStatusView, PresetView, PresetsResult, RecentSessionView, RecentSessions, RefusalName,
+    RememberResult, RoomResult, RoomStatusName, RoomView, SessionSave, SettingsSave,
+    ShortcutListResult, ShortcutName, ShortcutResult, ViewResult, WindowPlaceView,
 };
 use crate::hints::HintParts;
 use crate::room::{Room, RoomStatus, read_room_list, room_list_request};
@@ -37,7 +37,7 @@ use tracker_domain::theme::Theme;
 use tracker_pack::diagnostic::{Diagnostic, Location, Severity};
 use tracker_pack::files::PackFiles;
 use tracker_pack::pack::{LoadedPack, PackReport, read_pack_with};
-use tracker_protocol::message::Refusal;
+use tracker_protocol::message::{JoinMode, Refusal};
 use tracker_view::tree::ActionName;
 use tracker_view::{build_view, image_ref};
 use tsify::{Ts, Tsify};
@@ -438,13 +438,26 @@ impl Engine {
     /// Starts joining `room`; the host opens the socket next and calls
     /// `roomOpened` (docs/06-architecture.md §6.2).
     #[wasm_bindgen(js_name = joinRoom)]
-    pub fn join_room(&mut self, room: &str, password: Option<String>, name: &str) {
+    pub fn join_room(
+        &mut self,
+        room: &str,
+        password: Option<String>,
+        name: &str,
+        mode: Ts<JoinModeName>,
+    ) -> Result<(), JsError> {
+        let join_mode: JoinMode = match mode.to_rust().map_err(js_error)? {
+            JoinModeName::Create => JoinMode::Create,
+            JoinModeName::Join => JoinMode::Join,
+            JoinModeName::Rejoin => JoinMode::JoinOrCreate,
+        };
         self.room = Some(Room::new(
             room.trim().to_string(),
             password.filter(|written| !written.is_empty()),
             name.trim().to_string(),
             env!("CARGO_PKG_VERSION").to_string(),
+            join_mode,
         ));
+        Ok(())
     }
 
     /// The messages to send on a fresh socket to list the open rooms
@@ -677,6 +690,8 @@ fn refusal_name(reason: Refusal) -> RefusalName {
         Refusal::ServerFull => RefusalName::ServerFull,
         Refusal::BadMessage => RefusalName::BadMessage,
         Refusal::TooFast => RefusalName::TooFast,
+        Refusal::RoomExists => RefusalName::RoomExists,
+        Refusal::NoSuchRoom => RefusalName::NoSuchRoom,
     }
 }
 

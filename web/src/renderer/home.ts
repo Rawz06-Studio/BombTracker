@@ -23,6 +23,7 @@ export interface HomeActions {
   forgetRecent(id: string): void;
   newTracker(): void;
   joinRoom(): void;
+  createRoom(): void;
   /** The logo: the home screen again. */
   home(): void;
   /** The open rooms of the server; rejects when it cannot be reached. */
@@ -214,7 +215,8 @@ export function renderHome(element: HTMLElement, content: HomeContent, actions: 
   const footer = create("div", "home-actions");
   footer.append(
     actionButton("+ New tracker", "Start with the default layouts", actions.newTracker),
-    actionButton("⇄ Join room", "Share a tracker with others", actions.joinRoom),
+    actionButton("+ Create room", "Share a new tracker with others", actions.createRoom),
+    actionButton("⇄ Join room", "Join a room someone opened", actions.joinRoom),
     actionButton("▦ Packs", "The installed packs and their errors", actions.openPacks),
   );
 

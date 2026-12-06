@@ -194,7 +194,7 @@ Rechargement à chaud (desktop) :
 | --- | --- |
 | `Hello` | version du protocole (03 §7.3), version du tracker |
 | `ListRooms` | demande la liste des rooms ouvertes (accueil, 07 §3.1) |
-| `Join` | nom de la room, mot de passe (facultatif), nom affiché du participant ; composition et mot de passe choisi si la room est nouvelle |
+| `Join` | nom de la room, mot de passe (facultatif), nom affiché du participant ; composition et mot de passe choisi si la room est nouvelle ; `mode` : `create` (refusé si la room existe : `roomExists`), `join` (refusé si elle n'existe pas : `noSuchRoom`) ou `joinOrCreate` (retour après une coupure, et valeur des anciens clients) |
 | `SetItem` | identifiant, `ItemState` |
 | `SetHint` / `RemoveHint` | hint complet / identifiant |
 | `SetComposition` | composition complète (layouts, disposition, liens, settings) |

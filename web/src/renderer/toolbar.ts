@@ -12,8 +12,12 @@ export interface ToolbarActions {
   reset(): void;
   /** Asks for a name, then keeps the arrangement as a preset. */
   savePreset(): void;
+  /** Opens the "Create room" dialog, to share this tracker. */
+  createRoom(): void;
   /** Opens the "Join room" dialog. */
   joinRoom(): void;
+  /** Joins the room of this tracker again, after a refusal or a close. */
+  rejoinRoom(): void;
   leaveRoom(): void;
   copyRoomLink(): void;
 }
@@ -190,7 +194,10 @@ export function createToolbar(element: HTMLElement, actions: ToolbarActions): To
         roomSummary.textContent = "Room";
         roomSummary.removeAttribute("data-state");
         roomSummary.title = "Share this tracker with others";
-        room.list.replaceChildren(button("Join room…", closeAnd(actions.joinRoom)));
+        room.list.replaceChildren(
+          button("Create room…", closeAnd(actions.createRoom)),
+          button("Join room…", closeAnd(actions.joinRoom)),
+        );
         return;
       }
       const indicator = roomIndicator(view);
@@ -208,7 +215,7 @@ export function createToolbar(element: HTMLElement, actions: ToolbarActions): To
       room.list.replaceChildren(
         heading,
         ...people,
-        ...(offline ? [button("Join again…", closeAnd(actions.joinRoom))] : []),
+        ...(offline ? [button("Join again…", closeAnd(actions.rejoinRoom))] : []),
         button("Copy room link", closeAnd(actions.copyRoomLink)),
         button("Leave room", closeAnd(actions.leaveRoom)),
       );

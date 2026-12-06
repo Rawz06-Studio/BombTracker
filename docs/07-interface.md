@@ -23,7 +23,7 @@
 | --- | --- |
 | Jouer seul | Accueil → choisir un preset (ou composer) → tracker |
 | Reprendre une partie | Accueil → session récente → tracker, dans l'état où on l'a laissé |
-| Tracker à plusieurs | Accueil → *Join room* → nom de la room → tracker partagé |
+| Tracker à plusieurs | Accueil → *Create room* (preset ou composition, nom, mot de passe facultatif) ou *Join room* (nom d'une room ouverte) → tracker partagé |
 | Afficher son tracker dans OBS | Capture de la fenêtre, ou lien de la room en source navigateur |
 | Créer un layout | Écrire le YAML dans son éditeur → le tracker se recharge à chaque sauvegarde |
 
@@ -68,7 +68,7 @@
 │  Presets                                                     │
 │   [ Standard ]  [ Keysanity ]  [ Hints ]  [ OoTxMM ]         │
 │                                                              │
-│  [ + New tracker ]    [ ⇄ Join room ]    [ ▦ Packs ]         │
+│  [ + New tracker ] [ + Create room ] [ ⇄ Join room ] [ ▦ Packs ] │
 └──────────────────────────────────────────────────────────────┘
 ```
 
@@ -81,7 +81,7 @@
 - [P] Rouvrir une session partagée rouvre son état local, puis propose de rejoindre sa room (la fenêtre *Join room*, pré-remplie) : on ne rejoint jamais une room sans le demander.
 - [P] Chaque preset est une carte, avec l'`illustration` de son pack en fond (05 §3) ; la grille de cartes s'adapte à la largeur de la fenêtre.
 - [P] Un clic sur un preset ouvre une **nouvelle** session (tous les items à leur départ), même si une session récente montre déjà ce preset.
-- [A] *Join room* demande d'abord **ce qu'on ouvre** : un preset (parmi ceux de l'accueil), ou une composition libre (l'écran de composition, §3.2) si on le veut vraiment ; puis la fenêtre *Join room*. Si la room existe, sa composition remplace ensuite celle choisie ; si elle est créée, c'est la composition choisie qui est partagée. *(Retour de RawZ06 : avant, on ne pouvait créer qu'une room « standard ».)*
+- [A] **Create room** et **Join room** sont deux actions distinctes *(retour de RawZ06 : on les confondait)*. *Create room* demande d'abord ce que la room partage : un preset, ou une composition libre (§3.2) ; puis la fenêtre *Create room* (nom, ⚄ nom au hasard, mot de passe **facultatif**, nom affiché). Elle est refusée si une room de ce nom est déjà ouverte. *Join room* ouvre directement la fenêtre *Join room* (nom, mot de passe si la room en a un, nom affiché) : la composition de la room remplace la sienne ; refusée si aucune room de ce nom n'est ouverte. Revenir dans la room d'une session (*Join again*, session récente, petite fenêtre de `Ctrl+L`) la recrée si le serveur l'a perdue.
 - [A] **Online sessions** : une section à part, sous les sessions récentes (qui restent locales), liste les **rooms ouvertes** sur le serveur (06 §6.3) : nom, titre de la composition, nombre de participants, 🔒 si elle a un mot de passe. Un clic ouvre la fenêtre *Join room* pré-remplie. [P] La liste se charge à l'ouverture de l'accueil, avec un bouton pour la rafraîchir ; hors ligne, la section dit que le serveur est injoignable.
 - [P] ⌂ dans la barre d'outils et `Ctrl+H` ramènent à l'accueil après avoir sauvegardé ; dans une room, on confirme d'abord, car on la quitte.
 - [A] Rejoindre une room (bouton *Join room*, clic sur une room ouverte, lien de room `/room/<nom>`) affiche d'abord la fenêtre *Join room* **par-dessus l'écran en cours**, sans tracker derrière ; le tracker s'ouvre une fois la room rejointe, et *Cancel* laisse l'écran tel quel. Un lien de room dont la session est déjà dans les sessions récentes rouvre cette session. *(Retour de RawZ06 : un tracker en fond derrière la fenêtre était incohérent.)*
@@ -188,7 +188,7 @@ Chaque liste de hints est un **tableau** : une ligne par hint, une colonne par c
 
 ### 3.6 Rooms [P]
 
-**Rejoindre** (*Join room* depuis l'accueil ou la barre d'outils) :
+**Rejoindre** (*Join room* depuis l'accueil ou la barre d'outils ; *Create room* est la même fenêtre, titrée *Create room*, avec ⚄ et « Password (optional) ») :
 
 ```
 ┌─ Join room ────────────────────────────┐

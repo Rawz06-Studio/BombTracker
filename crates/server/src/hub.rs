@@ -7,7 +7,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 use tokio::sync::broadcast;
-use tracker_protocol::message::{Refusal, RoomSummary, ServerMessage};
+use tracker_protocol::message::{JoinMode, Refusal, RoomSummary, ServerMessage};
 use tracker_protocol::state::{Change, RoomState};
 
 /// The longest room name accepted.
@@ -58,6 +58,7 @@ pub struct JoinRequest {
     pub initial: RoomState,
     /// The title of the composition, kept if this request creates the room.
     pub title: String,
+    pub mode: JoinMode,
     pub connection: u64,
     /// Where the participant connects from, to limit password guessing.
     pub address: IpAddr,
@@ -110,6 +111,14 @@ impl Hub {
             .take(MAX_PARTICIPANT_NAME)
             .collect();
         let mut rooms = self.rooms.lock().map_err(|_| Refusal::BadMessage)?;
+        let exists: bool = rooms.contains_key(&key);
+        match (request.mode, exists) {
+            (JoinMode::Create, true) => return Err(Refusal::RoomExists),
+            (JoinMode::Join, false) => return Err(Refusal::NoSuchRoom),
+            (JoinMode::Create, false)
+            | (JoinMode::Join, true)
+            | (JoinMode::JoinOrCreate, true | false) => {}
+        }
         if let Some(room) = rooms.get_mut(&key) {
             if let Some(expected) = &room.password_hash {
                 if self.blocked(request.address) {
@@ -293,6 +302,7 @@ mod tests {
             name: format!("player {connection}"),
             initial: RoomState::empty(),
             title: format!("title of {room}"),
+            mode: JoinMode::JoinOrCreate,
             connection,
             address: IpAddr::from([127, 0, 0, 1]),
         }
@@ -387,6 +397,25 @@ mod tests {
             closed = closed || message == ServerMessage::Closed;
         }
         assert!(closed);
+    }
+
+    #[test]
+    fn create_needs_a_free_name_and_join_an_open_room() {
+        let hub = Hub::new(10);
+        let mut create = request("race", None, 1);
+        create.mode = JoinMode::Create;
+        let mut join_missing = request("other", None, 2);
+        join_missing.mode = JoinMode::Join;
+        let mut create_again = request("Race", None, 3);
+        create_again.mode = JoinMode::Create;
+        let mut join = request("race", None, 4);
+        join.mode = JoinMode::Join;
+
+        assert!(hub.join(create).is_ok());
+        assert_eq!(hub.join(join_missing).err(), Some(Refusal::NoSuchRoom));
+        assert_eq!(hub.join(create_again).err(), Some(Refusal::RoomExists));
+        assert!(hub.join(join).is_ok());
+        assert_eq!(hub.room_count(), 1);
     }
 
     #[test]

@@ -3,6 +3,7 @@
 // what the room's state is.
 import type { Engine, OpenRoomView } from "./engine/tracker_wasm.js";
 import { roomPath } from "./navigation.js";
+import type { JoinRequest } from "./renderer/room-dialog.js";
 
 /** How long the home screen waits for the list of open rooms. */
 const ROOM_LIST_TIMEOUT_MS = 5000;
@@ -46,11 +47,11 @@ export interface RoomConnection {
  * says the room is still joined. `changed` runs after every message. */
 export function connectRoom(
   engine: Engine,
-  join: { room: string; password: string; name: string },
+  join: JoinRequest,
   server: string,
   changed: () => void,
 ): RoomConnection {
-  engine.joinRoom(join.room, join.password, join.name);
+  engine.joinRoom(join.room, join.password, join.name, join.mode);
   let socket: WebSocket | null = null;
   let attempts = 0;
   let retryTimer: number | undefined;
