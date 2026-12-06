@@ -89,6 +89,15 @@ function forgetUrls(packId: string): void {
 
 const decoder = new TextDecoder();
 
+// A blob URL has no file name: without a type, the browser does not draw an SVG
+// image. Bitmaps and fonts are recognised from their bytes.
+const SVG_TYPE = "image/svg+xml";
+
+function blobOf(file: PackFile): Blob {
+  const bytes = file.bytes as BlobPart;
+  return file.path.endsWith(".svg") ? new Blob([bytes], { type: SVG_TYPE }) : new Blob([bytes]);
+}
+
 /** An installed pack's files, in the shape the engine reads. */
 function installedFiles(packId: string, files: PackFile[]): PackFilesInput {
   forgetUrls(packId);
@@ -97,10 +106,7 @@ function installedFiles(packId: string, files: PackFile[]): PackFilesInput {
     if (file.path.endsWith(".yaml")) {
       texts.push({ path: file.path, content: decoder.decode(file.bytes) });
     } else {
-      installedUrls.set(
-        `${packId}/${file.path}`,
-        URL.createObjectURL(new Blob([file.bytes as BlobPart])),
-      );
+      installedUrls.set(`${packId}/${file.path}`, URL.createObjectURL(blobOf(file)));
     }
   }
   return { paths: files.map((file) => file.path), texts };
