@@ -3,6 +3,8 @@
 All notable changes to BombTracker, one entry per merged pull request.
 The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.15.56] - 2026-12-06
+
 ## [0.14.55] - 2026-12-06
 
 ## [0.14.54] - 2026-12-06
