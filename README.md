@@ -4,8 +4,8 @@
   <a href="https://github.com/Rawz06-Studio/BombTracker/actions/workflows/ci.yml"><img src="https://github.com/Rawz06-Studio/BombTracker/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="https://github.com/Rawz06-Studio/BombTracker/releases/latest"><img src="https://img.shields.io/github/v/release/Rawz06-Studio/BombTracker?include_prereleases&label=release" alt="Latest release"></a>
   <a href="https://github.com/Rawz06-Studio/BombTracker/releases"><img src="https://img.shields.io/github/downloads/Rawz06-Studio/BombTracker/total?label=downloads" alt="Downloads"></a>
+  <br>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/Rawz06-Studio/BombTracker?label=licence" alt="Licence: MIT"></a>
-  <a href="https://bombtracker.rawz06.fr"><img src="https://img.shields.io/badge/web-bombtracker.rawz06.fr-e7bf40" alt="Web version"></a>
   <img src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Web-5b8def" alt="Platforms: Windows, macOS, Linux, Web">
 </p>
 
