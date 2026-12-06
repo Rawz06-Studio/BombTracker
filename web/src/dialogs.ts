@@ -58,16 +58,28 @@ function inWindow(
   submitted: (value: unknown, window: Promise<DialogWindow>) => void,
   closed: () => void,
 ): Promise<DialogWindow> {
+  // The main window takes no input while the dialog window is open. Tauri
+  // cannot disable it on macOS without freezing the dialog too.
+  const blocker = document.createElement("div");
+  blocker.className = "dialog-blocker";
+  document.body.append(blocker);
+  const unblocked = () => {
+    blocker.remove();
+    closed();
+  };
   let ready: (window: DialogWindow) => void = () => {};
   const opened = new Promise<DialogWindow>((resolve) => {
     ready = resolve;
   });
   dialogs
-    .openWindow(kind, title, init, { submitted: (value) => submitted(value, opened), closed })
+    .openWindow(kind, title, init, {
+      submitted: (value) => submitted(value, opened),
+      closed: unblocked,
+    })
     .then(ready)
     .catch((error: unknown) => {
       console.error("Cannot open the dialog window", error);
-      closed();
+      unblocked();
     });
   return opened;
 }

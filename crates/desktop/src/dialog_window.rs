@@ -66,7 +66,21 @@ pub fn open(app: &AppHandle, request: DialogRequest, title: &str) -> Result<(), 
         .disable_drag_drop_handler()
         .build()
         .map_err(|error| error.to_string())?;
-    main.set_enabled(false).map_err(|error| error.to_string())
+    set_main_enabled(&main, false)
+}
+
+/// Disables or enables the main window while a dialog window is open. On
+/// macOS, Tauri disables a window by covering it with a sheet, which takes
+/// the clicks of the dialog window too and freezes the app: there, the page
+/// of the main window blocks its own input instead (dialogs.ts).
+#[cfg(not(target_os = "macos"))]
+fn set_main_enabled(main: &WebviewWindow, enabled: bool) -> Result<(), String> {
+    main.set_enabled(enabled).map_err(|error| error.to_string())
+}
+
+#[cfg(target_os = "macos")]
+fn set_main_enabled(_main: &WebviewWindow, _enabled: bool) -> Result<(), String> {
+    Ok(())
 }
 
 /// What the dialog window shows; read once, when its page starts.
@@ -120,7 +134,7 @@ pub fn closed(app: &AppHandle) {
         return;
     };
     // If these fail the app is closing: nothing is left to give back.
-    let _enabled = main.set_enabled(true);
+    let _enabled = set_main_enabled(&main, true);
     let _focused = main.set_focus();
     let _sent = main.emit_to(MAIN, DIALOG_CLOSED, ());
 }
