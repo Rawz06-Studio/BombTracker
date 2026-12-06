@@ -614,6 +614,43 @@ body:has(#tracker:not([hidden])) {
   box-shadow: 0 6px 16px rgb(0 0 0 / 50%);
 }
 
+#diagnostics.collapsed {
+  right: auto;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+}
+
+.diagnostics-hide {
+  float: right;
+  margin-left: 8px;
+}
+
+.diagnostics-hide,
+.diagnostics-badge {
+  padding: 2px 8px;
+  border: 1px solid rgb(255 255 255 / 25%);
+  border-radius: 4px;
+  background: rgb(20 20 20 / 85%);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.diagnostics-badge {
+  border-left: 3px solid #d9a441;
+  opacity: 0.6;
+}
+
+.diagnostics-badge:hover {
+  opacity: 1;
+}
+
+#diagnostics.has-errors .diagnostics-badge {
+  border-left-color: #e05050;
+}
+
 #diagnostics.has-errors {
   border-left-color: #e05050;
 }

@@ -7,6 +7,32 @@ use std::process::Command;
 use tracker_pack::disk::read_folder;
 use tracker_pack::files::PackFiles;
 
+include!(concat!(env!("OUT_DIR"), "/official_pack_files.rs"));
+
+/// Whether `path` of the official pack `pack` belongs to this version. An
+/// update installs over the old files without deleting them: a removed file
+/// must not come back as a warning, nor a removed pack as a pack.
+fn is_shipped(pack: &str, path: &str) -> bool {
+    let full: String = format!("{pack}/{path}");
+    OFFICIAL_PACK_FILES.contains(&full.as_str())
+}
+
+/// Only the files of `files` that this version ships, for an official pack.
+fn shipped_only(pack: &str, files: PackFiles) -> PackFiles {
+    let mut kept: PackFiles = PackFiles::new();
+    for (path, content) in files.texts() {
+        if is_shipped(pack, path) {
+            kept.add_text(path.to_string(), content.to_string());
+        }
+    }
+    for path in files.paths() {
+        if is_shipped(pack, path) {
+            kept.add_path(path.to_string());
+        }
+    }
+    kept
+}
+
 /// Where packs come from. A user pack replaces an official pack of the same
 /// name, so that an author can edit a copy of an official pack.
 pub struct PackFolders {
@@ -15,6 +41,9 @@ pub struct PackFolders {
     /// `Documents/BombTracker/packs`, where players add their own packs.
     pub user: PathBuf,
 }
+
+/// The source of the packs shipped with the app.
+const OFFICIAL: &str = "official";
 
 /// A pack the web app can open.
 #[derive(Debug, Clone, Serialize)]
@@ -66,7 +95,7 @@ pub fn open_in_file_manager(folder: &Path) -> Result<(), String> {
 impl PackFolders {
     /// Every pack, user packs replacing official packs of the same name.
     pub fn list(&self) -> Vec<PackEntry> {
-        let mut entries: Vec<PackEntry> = packs_in(&self.official, "official");
+        let mut entries: Vec<PackEntry> = packs_in(&self.official, OFFICIAL);
         for user_pack in packs_in(&self.user, "user") {
             entries.retain(|entry| entry.id != user_pack.id);
             entries.push(user_pack);
@@ -82,8 +111,13 @@ impl PackFolders {
             .into_iter()
             .find(|entry| entry.id == id)
             .ok_or_else(|| format!("no pack called {id}"))?;
-        let files: PackFiles = read_folder(Path::new(&entry.root))
+        let all_files: PackFiles = read_folder(Path::new(&entry.root))
             .map_err(|error| format!("cannot read the pack {id}: {error}"))?;
+        let files: PackFiles = if entry.source == OFFICIAL {
+            shipped_only(id, all_files)
+        } else {
+            all_files
+        };
         Ok(PackFilesOutput {
             paths: files.paths().map(str::to_string).collect(),
             texts: files
@@ -107,6 +141,9 @@ impl PackFolders {
             return None;
         }
         let entry: PackEntry = self.list().into_iter().find(|entry| entry.id == id)?;
+        if entry.source == OFFICIAL && !is_shipped(id, &path.replace('\\', "/")) {
+            return None;
+        }
         let file: PathBuf = Path::new(&entry.root).join(relative);
         file.is_file().then_some(file)
     }
@@ -134,6 +171,9 @@ fn packs_in(folder: &Path, source: &str) -> Vec<PackEntry> {
         .filter(|path| path.join("pack.yaml").is_file())
         .filter_map(|path| {
             let id: String = path.file_name()?.to_string_lossy().to_string();
+            if source == OFFICIAL && !is_shipped(&id, "pack.yaml") {
+                return None;
+            }
             Some(PackEntry {
                 id,
                 root: path.to_string_lossy().to_string(),
@@ -141,4 +181,29 @@ fn packs_in(folder: &Path, source: &str) -> Vec<PackEntry> {
             })
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn files_of_an_older_version_are_left_out() {
+        let mut files: PackFiles = PackFiles::new();
+        files.add_text("pack.yaml".to_string(), "id: oot".to_string());
+        files.add_text("presets/standard.yaml".to_string(), "name: Old".to_string());
+        files.add_path("images/illustration.png".to_string());
+
+        let kept: PackFiles = shipped_only("oot", files);
+
+        assert!(kept.contains("pack.yaml"));
+        assert!(kept.contains("images/illustration.png"));
+        assert!(!kept.contains("presets/standard.yaml"));
+    }
+
+    #[test]
+    fn a_removed_official_pack_is_not_shipped() {
+        assert!(is_shipped("oot", "pack.yaml"));
+        assert!(!is_shipped("oot-standard", "pack.yaml"));
+    }
 }

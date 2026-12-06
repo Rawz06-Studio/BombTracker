@@ -22,7 +22,8 @@
         "width": 960,
         "height": 680,
         "minWidth": 200,
-        "minHeight": 150
+        "minHeight": 150,
+        "dragDropEnabled": false
       }
     ]
   },
@@ -65,7 +66,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEI0REFBNDJCRDQ1OEFCM0MKUldROHExalVLNlRhdEJicytINzlSTVJwN0FmNFNtWVVaMkZFTVU2MjhJQnk2VXl2N29meEtaVHEK",
       "endpoints": [
-        "https://github.com/Rawz06-Studio/RawZTracker/releases/latest/download/latest.json"
+        "https://github.com/Rawz06-Studio/BombTracker/releases/latest/download/latest.json"
       ],
       "windows": {
         "installMode": "passive"

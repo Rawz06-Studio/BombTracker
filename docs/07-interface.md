@@ -273,7 +273,7 @@ Pour les auteurs de layouts, pendant le rechargement à chaud (06 §5) :
 └───────────────────────────────────────────────────────────┘
 ```
 
-Le panneau disparaît dès que le pack redevient valide. Les avertissements sont dans un panneau repliable séparé.
+Le panneau disparaît dès que le pack redevient valide. Les avertissements sont dans un panneau repliable séparé. [A] Erreurs comme avertissements se **masquent** (*Hide*) : il ne reste qu'un petit badge « ⚠ n » dans le coin, qui les réaffiche d'un clic ; de nouveaux problèmes rouvrent le panneau. *(Retour de RawZ06 : le panneau des avertissements cachait le bas du tracker.)*
 
 ### 3.11 Mise à jour de l'application [P]
 
