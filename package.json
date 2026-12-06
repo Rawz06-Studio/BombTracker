@@ -25,5 +25,5 @@
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2.9.0"
   },
-  "version": "0.18.60"
+  "version": "0.18.61"
 }
