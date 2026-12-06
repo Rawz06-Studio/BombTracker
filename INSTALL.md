@@ -1,17 +1,19 @@
 # Installing BombTracker
 
 BombTracker runs on Windows, macOS and Linux. You can also use it in a
-browser, with nothing to install.
+browser, with nothing to install: open
+[bombtracker.rawz06.fr](https://bombtracker.rawz06.fr).
 
-Download the file for your system from the
-[latest release](https://github.com/Rawz06-Studio/RawZTracker/releases/latest):
+Download the file for your system. These links always give the latest
+version; every version is on the
+[releases page](https://github.com/Rawz06-Studio/BombTracker/releases).
 
 | System | File | Updates itself |
 | --- | --- | --- |
-| Windows 10 and 11 | `BombTracker-<version>-Windows-setup.exe` | Yes |
-| macOS (Apple Silicon and Intel) | `BombTracker-<version>-macOS.dmg` | Yes |
-| Linux, any distribution | `BombTracker-<version>-Linux.AppImage` | Yes |
-| Debian, Ubuntu and derivatives | `BombTracker-<version>-Linux-Debian-Ubuntu.deb` | No: install each new version by hand |
+| Windows 10 and 11 | [`BombTracker-Windows-setup.exe`](https://github.com/Rawz06-Studio/BombTracker/releases/latest/download/BombTracker-Windows-setup.exe) | Yes |
+| macOS (Apple Silicon and Intel) | [`BombTracker-macOS.dmg`](https://github.com/Rawz06-Studio/BombTracker/releases/latest/download/BombTracker-macOS.dmg) | Yes |
+| Linux, any distribution | [`BombTracker-Linux.AppImage`](https://github.com/Rawz06-Studio/BombTracker/releases/latest/download/BombTracker-Linux.AppImage) | Yes |
+| Debian, Ubuntu and derivatives | [`BombTracker-Linux-Debian-Ubuntu.deb`](https://github.com/Rawz06-Studio/BombTracker/releases/latest/download/BombTracker-Linux-Debian-Ubuntu.deb) | No: install each new version by hand |
 
 ## Why your system warns you
 
@@ -27,7 +29,7 @@ show the warning again.
 
 <!-- Screenshots to add in assets/install/: windows-smartscreen.png, windows-run-anyway.png -->
 
-1. Open `BombTracker-<version>-Windows-setup.exe`.
+1. Open `BombTracker-Windows-setup.exe`.
 2. If Windows shows **"Windows protected your PC"**, click **More info**, then
    **Run anyway**.
 3. The installer needs no administrator rights: BombTracker is installed for
@@ -41,7 +43,7 @@ To uninstall: **Settings → Apps → Installed apps → BombTracker → Uninsta
 
 <!-- Screenshots to add in assets/install/: macos-not-verified.png, macos-open-anyway.png -->
 
-1. Open `BombTracker-<version>-macOS.dmg` and drag **BombTracker** into
+1. Open `BombTracker-macOS.dmg` and drag **BombTracker** into
    **Applications**.
 2. Open BombTracker from **Applications**. macOS says that **Apple could not
    verify** that BombTracker is free of malware. Click **Done**.
@@ -60,7 +62,7 @@ To uninstall: drag **BombTracker** from **Applications** to the Trash.
    Permissions → Allow executing**) or in a terminal:
 
    ```bash
-   chmod +x BombTracker-*-Linux.AppImage
+   chmod +x BombTracker-Linux.AppImage
    ```
 
 2. Open it. On Ubuntu 22.04 and later, if it does not start, install FUSE 2,
@@ -75,7 +77,7 @@ To uninstall: delete the file.
 ### Debian and Ubuntu package
 
 ```bash
-sudo apt install ./BombTracker-*-Linux-Debian-Ubuntu.deb
+sudo apt install ./BombTracker-Linux-Debian-Ubuntu.deb
 ```
 
 BombTracker then appears with your other applications. This package does not

@@ -1,37 +1,70 @@
 <p align="center"><img src="assets/brand/logo.svg" alt="BombTracker" width="420"></p>
 
-# BombTracker
+<p align="center">
+  <a href="https://github.com/Rawz06-Studio/BombTracker/actions/workflows/ci.yml"><img src="https://github.com/Rawz06-Studio/BombTracker/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/Rawz06-Studio/BombTracker/releases/latest"><img src="https://img.shields.io/github/v/release/Rawz06-Studio/BombTracker?include_prereleases&label=release" alt="Latest release"></a>
+  <a href="https://github.com/Rawz06-Studio/BombTracker/releases"><img src="https://img.shields.io/github/downloads/Rawz06-Studio/BombTracker/total?label=downloads" alt="Downloads"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/Rawz06-Studio/BombTracker?label=licence" alt="Licence: MIT"></a>
+  <a href="https://bombtracker.rawz06.fr"><img src="https://img.shields.io/badge/web-bombtracker.rawz06.fr-e7bf40" alt="Web version"></a>
+  <img src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Web-5b8def" alt="Platforms: Windows, macOS, Linux, Web">
+</p>
 
-An item tracker for randomizers, starting with the
-[Ocarina of Time Randomizer](https://ootrandomizer.com/), built for players and
-restreams.
+<p align="center">
+  <b>An item tracker for randomizers, built for players and restreams.</b><br>
+  Starting with the <a href="https://ootrandomizer.com/">Ocarina of Time Randomizer</a>.
+</p>
+
+<p align="center">
+  <a href="https://bombtracker.rawz06.fr"><b>Open in the browser</b></a> ·
+  <a href="#installing"><b>Download</b></a> ·
+  <a href="PACKS.md"><b>Write a pack</b></a>
+</p>
+
+> [!NOTE]
+> **Release candidate.** BombTracker 1.0 is being tested before its stable
+> release. Report anything odd in the
+> [issues](https://github.com/Rawz06-Studio/BombTracker/issues).
 
 > [!WARNING]
 > **Most of the code is written by an AI coding assistant**, under the
 > direction of a developer who designed the project, set its rules and reviews
 > the result. See [How AI is used](#how-ai-is-used).
 
-> **Status: early development** (milestone M6). The specification is in
-> [`docs/`](docs/), which is written in **French**.
+## Features
 
-## Goals
-
-- Layouts written in short, readable YAML files, laid out in rows and grids
-  instead of pixel positions.
-- Layouts that combine: for example the OoT layout with the keys layout for
-  keysanity, arranged freely in a resizable window.
-- Structured hints.
-- Shared online rooms, so several people can track the same game.
-- One engine written in Rust and compiled to WebAssembly, running in the desktop
-  app (Windows, macOS, Linux, with Tauri), in the browser and in OBS.
-- A layout store hosted on GitHub.
+- **Packs** in short, readable YAML: items, hints and layouts laid out in rows
+  and grids, never in pixel positions. Install them in one click from the
+  [pack store](https://github.com/Rawz06-Studio/BombTracker-packs), or
+  [write your own](PACKS.md).
+- **Layouts that combine**: the OoT layout with the keys layout for
+  keysanity, the hints next to them, arranged freely in a resizable window.
+- **Structured hints**: Way of the Hero, Barren, Path, Always, Sometimes, Dual
+  and free notes.
+- **Online rooms**: everyone in a room shares the same items, hints and
+  layouts, live.
+- **Everywhere the same**: one engine written in Rust and compiled to
+  WebAssembly runs the desktop app, the web version and OBS browser sources.
 
 ## Installing
 
-Download the app for Windows, macOS or Linux from the
-[latest release](https://github.com/Rawz06-Studio/RawZTracker/releases/latest).
-The [installation guide](INSTALL.md) explains the warning your system shows the
-first time, since the app is not signed.
+### In the browser, nothing to install
+
+Open **[bombtracker.rawz06.fr](https://bombtracker.rawz06.fr)**. It works in
+any recent browser, and as an OBS browser source.
+
+### Desktop app
+
+| Platform | Download | Updates itself |
+| --- | --- | --- |
+| Windows 10 and 11 (64-bit) | [BombTracker-Windows-setup.exe](https://github.com/Rawz06-Studio/BombTracker/releases/latest/download/BombTracker-Windows-setup.exe) | Yes |
+| macOS (Apple Silicon and Intel) | [BombTracker-macOS.dmg](https://github.com/Rawz06-Studio/BombTracker/releases/latest/download/BombTracker-macOS.dmg) | Yes |
+| Linux, any distribution (x86-64) | [BombTracker-Linux.AppImage](https://github.com/Rawz06-Studio/BombTracker/releases/latest/download/BombTracker-Linux.AppImage) | Yes |
+| Debian, Ubuntu and derivatives (x86-64) | [BombTracker-Linux-Debian-Ubuntu.deb](https://github.com/Rawz06-Studio/BombTracker/releases/latest/download/BombTracker-Linux-Debian-Ubuntu.deb) | No |
+
+These links always give the latest version. Every version is on the
+[releases page](https://github.com/Rawz06-Studio/BombTracker/releases). The
+app is not signed, so your system warns you the first time: the
+[installation guide](INSTALL.md) shows what to click.
 
 ## Self-hosting
 

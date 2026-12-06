@@ -323,7 +323,7 @@ Règle : **YAML pour ce qu'un humain écrit, JSON pour ce que la machine écrit.
 | Linux | **`.deb`** | Non (mise à jour manuelle) | Pour Debian et Ubuntu. |
 | Web | Aucun | Toujours à jour | Servie par le serveur. |
 
-[A] Les fichiers portent le **nom du système**, pas celui de l'architecture : `BombTracker-<version>-macOS.dmg`, `BombTracker-<version>-Windows-setup.exe`, `BombTracker-<version>-Linux.AppImage`, `BombTracker-<version>-Linux-Debian-Ubuntu.deb`.
+[A] Les fichiers portent le **nom du système**, pas celui de l'architecture : `BombTracker-<version>-macOS.dmg`, `BombTracker-<version>-Windows-setup.exe`, `BombTracker-<version>-Linux.AppImage`, `BombTracker-<version>-Linux-Debian-Ubuntu.deb`. [A] Chaque installeur est aussi joint sans la version (`BombTracker-macOS.dmg`, `BombTracker-Windows-setup.exe`, `BombTracker-Linux.AppImage`, `BombTracker-Linux-Debian-Ubuntu.deb`) : les liens `releases/latest/download/<nom>` du README et d'INSTALL.md donnent toujours la dernière version sans être changés. Les mises à jour automatiques (`latest.json`) gardent les noms versionnés.
 
 Écartés pour l'instant (Could, à la demande des joueurs) : `.exe` portable ou zip Windows (pas de mise à jour automatique, WebView2 non garanti), `.msi`, `.rpm`, Snap, Flatpak.
 
