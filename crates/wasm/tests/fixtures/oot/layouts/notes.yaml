@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=../../../schemas/layout.schema.json
+name: Notes
+theme: dark
+
+content:
+  - text: Notes
+  - note: notes
+    lines: 8

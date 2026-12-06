@@ -1,0 +1,458 @@
+/* Only the mechanics of the nodes live here; sizes, gaps and colors come
+   from the view tree (docs/06-architecture.md §4.2). */
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  background: #12191b;
+  color: #e7e6d1;
+}
+
+body {
+  margin: 0;
+  user-select: none;
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+
+/* In a browser the window does not follow the tracker: scroll to see it all. */
+body:has(#tracker:not([hidden])) {
+  overflow: auto;
+}
+
+/* Layouts keep the size they are defined with; the window follows the
+   tracker, and the zoom makes the whole of it bigger (docs/05-format-packs.md
+   §6.5). The zoom comes from the view tree. */
+#tracker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  width: max-content;
+  transform-origin: 0 0;
+}
+
+.node-split {
+  display: flex;
+}
+
+.node-split > * {
+  flex: none;
+}
+
+.split-row {
+  flex-direction: row;
+}
+
+.split-column {
+  flex-direction: column;
+}
+
+/* A zone of a row takes the height of the row, and a zone of a column its
+   width, so that the background of each layout leaves no hole. */
+.node-pane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.pane-body {
+  position: relative;
+  flex: 1 0 auto;
+  padding: 8px;
+}
+
+.pane-body > * {
+  width: max-content;
+}
+
+/* A layout drawn on its background starts at its edge: its frame is the
+   image, so that two layouts can touch (docs/05-format-packs.md §6.6). */
+.pane-body:has(> .node-board) {
+  padding: 0;
+}
+
+/* Over the layout, so that arranging does not change the size of the window. */
+.pane-header {
+  display: none;
+}
+
+.node-empty {
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  color: #b9c7c4;
+  font-size: 14px;
+}
+
+/* Arranging: zones are outlined and named. */
+#tracker.arranging .node-pane {
+  cursor: default;
+  outline: 1px dashed rgb(255 255 255 / 45%);
+  outline-offset: -1px;
+}
+
+#tracker.arranging .pane-header {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  background: rgb(0 0 0 / 55%);
+  color: #f0e6c8;
+  font-size: 12px;
+}
+
+.pane-handle {
+  flex: 1;
+  cursor: grab;
+}
+
+.pane-hide {
+  padding: 1px 8px;
+  font-size: 11px;
+}
+
+.node-pane.drop-left {
+  box-shadow: inset 6px 0 0 #e7bf40;
+}
+
+.node-pane.drop-right {
+  box-shadow: inset -6px 0 0 #e7bf40;
+}
+
+.node-pane.drop-top {
+  box-shadow: inset 0 6px 0 #e7bf40;
+}
+
+.node-pane.drop-bottom {
+  box-shadow: inset 0 -6px 0 #e7bf40;
+}
+
+.node-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.node-column {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.node-row[data-align="start"],
+.node-column[data-align="start"] {
+  align-items: flex-start;
+}
+
+.node-row[data-align="center"],
+.node-column[data-align="center"] {
+  align-items: center;
+}
+
+.node-row[data-align="end"],
+.node-column[data-align="end"] {
+  align-items: flex-end;
+}
+
+.node-grid {
+  display: grid;
+}
+
+.node-item {
+  position: relative;
+  cursor: pointer;
+}
+
+.item-frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  transition: opacity 80ms linear;
+}
+
+.item-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* A sprite sheet keeps its natural size; the transform shows one cell. */
+.item-image-cell {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  transform-origin: 0 0;
+}
+
+.pixelated img {
+  image-rendering: pixelated;
+}
+
+.item-text,
+.item-mark {
+  position: absolute;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow:
+    -1px -1px 0 #000,
+    1px -1px 0 #000,
+    -1px 1px 0 #000,
+    1px 1px 0 #000;
+  pointer-events: none;
+}
+
+.item-text[hidden] {
+  display: none;
+}
+
+/* The marks of an item: labels and images, placed by the engine. */
+.item-marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* A layout over a background image: slots are placed in its pixels. */
+.node-board {
+  position: relative;
+  background-repeat: no-repeat;
+}
+
+.node-slot {
+  position: absolute;
+  display: flex;
+}
+
+.node-slot > * {
+  flex: 1 1 auto;
+}
+
+/* An item keeps its size, at the top left corner of its slot. */
+.node-slot > .node-item {
+  flex: none;
+}
+
+/* The glow turns slowly behind the item, over its neighbours. */
+.node-item.has-glow {
+  z-index: 1;
+}
+
+.item-glow {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  max-width: none;
+  pointer-events: none;
+  translate: -50% -50%;
+  animation: item-glow-turn 8s linear infinite;
+}
+
+.item-glow[hidden] {
+  display: none;
+}
+
+@keyframes item-glow-turn {
+  to {
+    rotate: 1turn;
+  }
+}
+
+/* Whatever order they were created in: glow, item, marks, text. */
+.node-item > .item-frame {
+  z-index: 1;
+}
+
+.node-item > .item-marks {
+  z-index: 2;
+}
+
+/* A label under an item (the dungeon of a medallion) takes the item's inputs
+   too: the player can aim at the item or at its label. */
+.item-marks > .item-mark {
+  pointer-events: auto;
+}
+
+.node-item > .item-text {
+  z-index: 3;
+}
+
+.item-mark-image {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.node-image {
+  position: relative;
+}
+
+.node-link {
+  display: inline-block;
+}
+
+.link-anchor {
+  display: block;
+  position: relative;
+  text-decoration: underline;
+}
+
+.note-input {
+  box-sizing: border-box;
+  padding: 4px;
+  border: 1px solid rgb(255 255 255 / 20%);
+  border-radius: 4px;
+  background: rgb(0 0 0 / 25%);
+  resize: none;
+}
+
+.node-popup {
+  position: relative;
+}
+
+/* The content opens under its trigger, above the rest of the layout. */
+.node-popup > .node-column {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 10;
+  padding: 6px;
+  border: 1px solid rgb(255 255 255 / 25%);
+  border-radius: 6px;
+  background: var(--tracker-background, #1c2e31);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 50%);
+}
+
+/* A hint list is a table (docs/07-interface.md §3.5): lines and the header
+   lay their cells out in the columns of the list. */
+.node-hints {
+  display: grid;
+  gap: 1px;
+  background: rgb(255 255 255 / 12%);
+  border: 1px solid rgb(255 255 255 / 12%);
+}
+
+.hint-header,
+.hint-row {
+  display: contents;
+}
+
+.hint-heading {
+  padding: 2px 6px;
+  background: rgb(0 0 0 / 45%);
+  opacity: 0.75;
+}
+
+.hint-cell,
+.hint-filler {
+  min-height: 1.4em;
+  padding: 2px 6px;
+  overflow: hidden;
+  background: rgb(0 0 0 / 25%);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: cell;
+}
+
+.hint-filler {
+  cursor: default;
+}
+
+/* Not `fixed`: Tailwind would read it as `position: fixed`. */
+.hint-cell.hint-fixed {
+  opacity: 0.8;
+  cursor: default;
+}
+
+.hint-cell.selected {
+  outline: 2px solid #e7bf40;
+  outline-offset: -2px;
+}
+
+.hint-done .hint-cell {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+
+.hint-cell-input {
+  position: fixed;
+  z-index: 60;
+  box-sizing: border-box;
+  padding: 2px 6px;
+  border: 2px solid #e7bf40;
+  border-radius: 0;
+  background: #162022;
+  outline: none;
+}
+
+.hint-cell.custom {
+  font-style: italic;
+  box-shadow: inset 3px 0 0 #7fc8e0;
+}
+
+.hint-suggestions li.hint-suggestion-free {
+  color: #7fc8e0;
+  font-style: italic;
+}
+
+.hint-suggestions {
+  position: fixed;
+  z-index: 61;
+  margin: 0;
+  padding: 2px;
+  list-style: none;
+  border: 1px solid rgb(255 255 255 / 25%);
+  border-radius: 4px;
+  background: #162022;
+  color: #e7e6d1;
+  font-size: 13px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 50%);
+}
+
+.hint-suggestions li {
+  padding: 2px 6px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.hint-suggestions li.highlighted {
+  background: rgb(231 191 64 / 25%);
+}
+
+/* Screens that are not shown, even those with their own display. */
+#home[hidden],
+#tracker[hidden],
+#toolbar[hidden] {
+  display: none;
+}
+
+/* The home screen (docs/07-interface.md §3.1): sober and dark, it adapts to
+   the size of the window. */
+#home {
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
+  user-select: none;
+}
+
+/* Over the main window while a dialog window is open (dialogs.ts). */
+.dialog-blocker {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgb(0 0 0 / 0.25);
+}

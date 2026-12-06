@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "background.schema.json",
+  "title": "BombTracker background (backgrounds/<id>.yaml)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["image", "size", "slots"],
+  "properties": {
+    "image": { "type": "string", "description": "An image of the pack's images/ folder, by name." },
+    "size": {
+      "type": "string",
+      "pattern": "^[0-9]+x[0-9]+$",
+      "description": "The size of the image, such as 335x433: the size of the layout, less its crop."
+    },
+    "crop": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Pixels taken off the edges of the image, 0 by default. Slots keep the coordinates of the whole image.",
+      "properties": {
+        "top": { "type": "integer", "minimum": 0 },
+        "right": { "type": "integer", "minimum": 0 },
+        "bottom": { "type": "integer", "minimum": 0 },
+        "left": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "slots": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/identifier" },
+      "additionalProperties": { "$ref": "#/$defs/slot" },
+      "description": "Named places of the image, in its pixels."
+    }
+  },
+  "$defs": {
+    "identifier": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "slot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y"],
+      "properties": {
+        "x": { "type": "integer", "minimum": 0 },
+        "y": { "type": "integer", "minimum": 0 },
+        "size": { "type": "integer", "minimum": 1, "description": "A square." },
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 },
+        "text": {
+          "$ref": "#/$defs/adjustment",
+          "description": "Fine-tunes the text of the item in this slot."
+        },
+        "marks": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/identifier" },
+          "additionalProperties": { "$ref": "#/$defs/adjustment" },
+          "description": "Fine-tunes a mark of the item in this slot, by mark name."
+        }
+      },
+      "oneOf": [
+        {
+          "required": ["size"],
+          "not": { "anyOf": [{ "required": ["width"] }, { "required": ["height"] }] }
+        },
+        { "required": ["width", "height"], "not": { "required": ["size"] } }
+      ]
+    },
+    "shift": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Pixels from the anchor.",
+      "properties": {
+        "up": { "type": "integer", "minimum": 0 },
+        "down": { "type": "integer", "minimum": 0 },
+        "left": { "type": "integer", "minimum": 0 },
+        "right": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "adjustment": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A relative change: the shift adds up, the anchor stays.",
+      "properties": {
+        "shift": { "$ref": "#/$defs/shift" },
+        "font_size": { "type": "integer", "minimum": 1 }
+      }
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Permissions of the app's windows: Tauri's core defaults, and the native confirmations and messages (docs/07-interface.md §5).",
+  "windows": ["main", "dialog"],
+  "permissions": ["core:default", "dialog:allow-ask", "dialog:allow-message"]
+}

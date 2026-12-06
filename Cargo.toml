@@ -1,0 +1,32 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/domain",
+    "crates/application",
+    "crates/pack",
+    "crates/view",
+    "crates/protocol",
+    "crates/wasm",
+    "crates/server",
+    "crates/cli",
+    "crates/desktop",
+]
+
+[workspace.package]
+version = "0.23.75"
+edition = "2024"
+rust-version = "1.99"
+license = "MIT"
+
+# Rules from docs/03-rules.md §3 and §5, checked by the compiler and clippy.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+wildcard_imports = "deny"
+wildcard_enum_match_arm = "deny"
+shadow_unrelated = "deny"
+# Named constructors are preferred to a derived `Default` (docs/03-rules.md §3).
+new_without_default = "allow"

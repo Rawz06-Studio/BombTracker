@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "preset.schema.json",
+  "title": "BombTracker preset (presets/<id>.yaml)",
+  "description": "A ready-made composition: layouts and where they go. Layouts keep their size.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "name"
+  ],
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "layouts": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Layouts side by side, when there is no arrangement."
+    },
+    "arrangement": {
+      "$ref": "#/$defs/arrangement"
+    }
+  },
+  "$defs": {
+    "layout": {
+      "type": "string",
+      "description": "A layout of this pack, or pack/layout."
+    },
+    "split": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "$ref": "#/$defs/arrangement"
+      }
+    },
+    "arrangement": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/layout"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "row"
+          ],
+          "properties": {
+            "row": {
+              "$ref": "#/$defs/split"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "column"
+          ],
+          "properties": {
+            "column": {
+              "$ref": "#/$defs/split"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

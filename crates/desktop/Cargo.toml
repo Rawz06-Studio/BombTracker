@@ -1,0 +1,33 @@
+[package]
+name = "tracker-desktop"
+description = "Desktop application: windows, files, menus and updates around the web app."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "bombtracker"
+path = "src/main.rs"
+
+[dependencies]
+# Watches pack folders to reload packs while their author edits them.
+notify = "9.0.0"
+# Data sent to the web app through Tauri commands.
+serde = { version = "1.0.229", features = ["derive"] }
+# Needed by `tauri::generate_context!` to embed the plugins configuration.
+serde_json = "1.0.154"
+# Desktop shell around the web app (docs/02 §3, docs/06 §10).
+tauri = { version = "2", features = [] }
+# Native confirmations and messages instead of drawn ones (docs/07 §5).
+tauri-plugin-dialog = "2"
+# Updates the app from the signed manifest of the latest release (docs/06 §9).
+tauri-plugin-updater = "2"
+tracker-pack = { path = "../pack" }
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }

@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=../../../../schemas/game-file.schema.json
+# The items of the OoT 64 template by LinSoraK: one sheet of 35x35 cells.
+sheets:
+  items:
+    file: images/items-oot64.png
+    cell: 35x35
+    names:
+      - [deku-stick, deku-nut, bomb-bag, bow, fire-arrow, dins-fire, slingshot, ocarina, ocarina-of-time, bombchus, hookshot, longshot]
+      - [ice-arrow, farores-wind, boomerang, lens-of-truth, magic-bean, megaton-hammer, light-arrow, nayrus-love, empty-bottle, red-potion, green-potion, blue-potion]
+      - [fairy, fish, milk, rutos-letter, blue-fire, bugs, big-poe, half-milk, poe, weird-egg, chicken, zeldas-letter]
+      - [keaton-mask, skull-mask, spooky-mask, bunny-hood, goron-mask, zora-mask, gerudo-mask, mask-of-truth, sold-out, pocket-egg, pocket-cucco, cojiro]
+      - [odd-mushroom, odd-potion, poachers-saw, broken-goron-sword, prescription, eyeball-frog, eye-drops, claim-check, kokiri-sword, master-sword, biggoron-sword, deku-shield]
+      - [hylian-shield, mirror-shield, kokiri-tunic, goron-tunic, zora-tunic, kokiri-boots, iron-boots, hover-boots, _, _, _, _]
+      - [_, _, _, _, _, strength, silver-gauntlets, golden-gauntlets, scale, golden-scale, wallet, tycoon-wallet]
+      - [gerudo-card, gold-skulltula, magic, double-magic, kokiri-emerald, goron-ruby, zora-sapphire, forest-medallion, fire-medallion, water-medallion, shadow-medallion, spirit-medallion]
+      - [light-medallion, zeldas-lullaby, eponas-song, sarias-song, suns-song, song-of-time, song-of-storms, minuet-of-forest, bolero-of-fire, serenade-of-water, requiem-of-spirit, nocturne-of-shadow]
+      - [prelude-of-light, stone-of-agony, go-mode, song-check, _, _, _, _, _, _, _, _]
+
+  # Images of the Compact trackers of LinSoTracker, only for items the OoT 64
+  # sheet does not draw. Other cells are left unnamed: an item has one image
+  # for the whole pack (docs/05-format-packs.md §5).
+  linso:
+    file: images/items-linso.png
+    cell: 35x35
+    names:
+      - [_, _, _, _, _, _, _, _, _]
+      - [_, _, _, _, _, _, _, _, _]
+      - [_, _, _, _, _, triforce-piece, rutos-bottle, _, _]
+      - [_, _, _, _, _, _, _, _, _]
+      - [_, _, _, _, _, _, rutos-bottle-letter, _, _]
+      - [_, _, _, _, _, _, _, _, _]
+      - [_, rutos-bottle-delivered, deku-and-hylian-shield-deku, deku-and-hylian-shield, deku-and-hylian-shield-both, lens-and-nayru, lens-and-nayru-nayru, _, _]
+      - [lens-and-nayru-both, _, _, _, _, _, _, _, _]
+
+  # Dungeon keys, ocarina buttons and silver rupees, from the same trackers.
+  keys:
+    file: images/keys-linso.png
+    cell: 25x25
+    names:
+      - [forest-small-key, fire-small-key, water-small-key, shadow-small-key, spirit-small-key, well-small-key, gtg-small-key, ganon-small-key]
+      - [forest-boss-key, fire-boss-key, water-boss-key, shadow-boss-key, spirit-boss-key, ganon-boss-key, hideout-small-key, treasure-chest-game-small-key]
+      - [a-button, c-down-button, c-left-button, c-up-button, c-right-button, _, _, _]
+      - [shadow-silver-rupees, spirit-silver-rupees, gtg-silver-rupees, ice-silver-rupees, ganon-silver-rupees, _, _, _]

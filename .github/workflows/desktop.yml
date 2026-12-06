@@ -1,0 +1,108 @@
+# Builds the desktop installers for every platform (docs/06-architecture.md §9).
+# The release calls it for a tag and attaches the installers to the release.
+# Started by hand from the Actions tab, it builds the current commit without
+# any release: the installers are kept as workflow artifacts, to test them.
+name: Desktop builds
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit or tag to build
+        type: string
+        required: true
+      version:
+        description: The version being built, such as 0.2.40; it names the artifacts of a test build
+        type: string
+        required: true
+      release:
+        description: The tag of the release to attach the installers to
+        type: string
+        required: true
+    secrets:
+      TAURI_SIGNING_PRIVATE_KEY:
+        required: true
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD:
+        required: true
+  workflow_dispatch:
+
+jobs:
+  desktop:
+    name: Desktop (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS
+            runner: macos-latest
+            # One installer for Apple Silicon and Intel Macs.
+            target: universal-apple-darwin
+            rust-targets: aarch64-apple-darwin x86_64-apple-darwin
+          - name: Windows
+            runner: windows-latest
+            target: x86_64-pc-windows-msvc
+            rust-targets: x86_64-pc-windows-msvc
+          - name: Linux
+            # The oldest supported Ubuntu, so the AppImage runs on older distributions.
+            runner: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            rust-targets: x86_64-unknown-linux-gnu
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+      - name: Install the system libraries of the desktop app
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - run: rustup target add ${{ matrix.rust-targets }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+      - name: Read the wasm-bindgen version
+        id: wasm-bindgen
+        shell: bash
+        run: echo "version=$(grep -A1 '^name = "wasm-bindgen"$' Cargo.lock | sed -n 's/^version = "\(.*\)"$/\1/p')" >> "$GITHUB_OUTPUT"
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen@${{ steps.wasm-bindgen.outputs.version }}
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build the installers
+        # The update key signs what the updater downloads (docs/06-architecture.md §9).
+        # The app is not served by the room server: it is given the official one.
+        env:
+          VITE_ROOM_SERVER: wss://bombtracker.rawz06.fr/ws
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: pnpm tauri build --target ${{ matrix.target }}
+      - name: Name the installers
+        id: names
+        shell: bash
+        # A test build is named after its commit, such as 0.1.15-test-92ecfb0.
+        run: |
+          version="${{ inputs.version }}"
+          if [[ -z "$version" ]]; then
+            version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)-test-$(git rev-parse --short HEAD)"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          .github/scripts/name-installers.sh "${{ matrix.target }}"
+      - name: Attach the installers to the release
+        if: inputs.release != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ inputs.release }}" release-files/* --clobber
+      - name: Keep the installers of a test build
+        if: inputs.release == ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: BombTracker-${{ steps.names.outputs.version }}-${{ matrix.name }}
+          path: release-files/*
+          retention-days: 14

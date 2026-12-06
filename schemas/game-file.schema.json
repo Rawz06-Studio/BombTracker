@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "game-file.schema.json",
+  "title": "BombTracker game file (items, sprite sheets)",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "items": {
+      "type": "object",
+      "description": "The items of the game. `fire-arrow: Fire Arrow` is a simple item.",
+      "propertyNames": { "$ref": "#/$defs/identifier" },
+      "additionalProperties": { "$ref": "#/$defs/item" }
+    },
+    "sheets": {
+      "type": "object",
+      "description": "Sprite sheets whose cells are named row by row.",
+      "propertyNames": { "$ref": "#/$defs/identifier" },
+      "additionalProperties": { "$ref": "#/$defs/sheet" }
+    }
+  },
+  "$defs": {
+    "identifier": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "text": { "type": ["string", "integer"] },
+    "item": {
+      "oneOf": [
+        { "type": "string", "description": "A simple item: obtained or not." },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name"],
+          "properties": {
+            "name": { "type": "string" },
+            "image": { "type": "string", "description": "Image name, if not the item name." },
+            "default": {
+              "type": ["boolean", "integer"],
+              "description": "Start state: true for a simple item, a step or a value otherwise."
+            },
+            "steps": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "name": { "type": "string" },
+                  "image": { "type": "string" },
+                  "text": { "$ref": "#/$defs/text" }
+                }
+              }
+            },
+            "counter": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["max"],
+              "properties": {
+                "min": { "type": "integer", "minimum": 0 },
+                "max": {
+                  "oneOf": [
+                    { "type": "integer", "minimum": 0 },
+                    {
+                      "type": "object",
+                      "description": "A maximum per value of one mark, such as { vanilla: 5, mq: 6 }.",
+                      "additionalProperties": { "type": "integer", "minimum": 0 }
+                    }
+                  ]
+                },
+                "step": { "type": "integer", "minimum": 1 },
+                "show_zero": {
+                  "type": "boolean",
+                  "description": "At its minimum, the counter stays lit and shows its number; dimmed without a number if absent."
+                }
+              }
+            },
+            "marks": {
+              "type": "object",
+              "description": "Mark name: a list of game.yaml, or its values.",
+              "propertyNames": { "$ref": "#/$defs/identifier" },
+              "additionalProperties": {
+                "oneOf": [
+                  { "$ref": "#/$defs/identifier" },
+                  { "type": "array", "items": { "$ref": "#/$defs/identifier" } },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "list": { "$ref": "#/$defs/identifier" },
+                      "values": { "type": "array", "items": { "$ref": "#/$defs/identifier" } },
+                      "show": { "$ref": "#/$defs/placement" }
+                    },
+                    "oneOf": [{ "required": ["list"] }, { "required": ["values"] }]
+                  }
+                ]
+              }
+            },
+            "text": {
+              "$ref": "#/$defs/placement",
+              "description": "Where the step or counter text goes; down-right if absent."
+            }
+          },
+          "not": { "required": ["steps", "counter"] }
+        }
+      ]
+    },
+    "sheet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "cell", "names"],
+      "properties": {
+        "file": { "type": "string", "description": "Image file, relative to the game folder." },
+        "cell": {
+          "type": "string",
+          "pattern": "^\\d+x\\d+$",
+          "description": "Cell size, such as 32x32."
+        },
+        "names": {
+          "type": "array",
+          "description": "Cell names, row by row; _ for an empty cell.",
+          "items": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "placement": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Where a text or a mark is drawn (docs/05 §4.3).",
+      "properties": {
+        "at": {
+          "enum": [
+            "center",
+            "up",
+            "down",
+            "left",
+            "right",
+            "up-left",
+            "up-right",
+            "down-left",
+            "down-right"
+          ],
+          "description": "The point of the item's box the text sticks to."
+        },
+        "shift": { "$ref": "#/$defs/shift" },
+        "font_size": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "shift": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Pixels from the anchor.",
+      "properties": {
+        "up": { "type": "integer", "minimum": 0 },
+        "down": { "type": "integer", "minimum": 0 },
+        "left": { "type": "integer", "minimum": 0 },
+        "right": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

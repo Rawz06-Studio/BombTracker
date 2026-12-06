@@ -1,0 +1,202 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "game.schema.json",
+  "title": "BombTracker game (games/<id>/game.yaml)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "name"
+  ],
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Name of the game."
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/identifier"
+      },
+      "description": "Other files of this folder to read, without .yaml: items, sheets…"
+    },
+    "lists": {
+      "type": "object",
+      "description": "Lists of values that item marks can use, such as dungeons.",
+      "propertyNames": {
+        "$ref": "#/$defs/identifier"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/values"
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "values"
+            ],
+            "properties": {
+              "show": {
+                "$ref": "#/$defs/placement"
+              },
+              "values": {
+                "$ref": "#/$defs/values"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "zones": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/identifier"
+      },
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "Hint regions: zone-id: Name."
+    },
+    "goals": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/identifier"
+      },
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "Goals of path hints."
+    },
+    "locations": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/identifier"
+      },
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "Locations that Always and Sometimes hints name."
+    },
+    "hint_kinds": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/identifier"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "fields"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "zone",
+                "goal",
+                "location",
+                "item",
+                "text"
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "values": {
+      "type": "array",
+      "minItems": 1,
+      "description": "The first value means \"nothing yet\".",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/identifier"
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/identifier"
+              },
+              "label": {
+                "type": "string",
+                "description": "Short text shown under the item; the id if absent (and no image), nothing if empty."
+              },
+              "image": {
+                "type": "string",
+                "description": "An image drawn over the item while this value is chosen. Without a label, nothing is written."
+              }
+            }
+          }
+        ]
+      }
+    },
+    "placement": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Where a text or a mark is drawn (docs/05 §4.3).",
+      "properties": {
+        "at": {
+          "enum": [
+            "center",
+            "up",
+            "down",
+            "left",
+            "right",
+            "up-left",
+            "up-right",
+            "down-left",
+            "down-right"
+          ],
+          "description": "The point of the item's box the text sticks to."
+        },
+        "shift": {
+          "$ref": "#/$defs/shift"
+        },
+        "font_size": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "shift": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Pixels from the anchor.",
+      "properties": {
+        "up": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "down": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "left": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "right": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

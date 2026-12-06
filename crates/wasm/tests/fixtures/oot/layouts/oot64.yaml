@@ -1,0 +1,61 @@
+# yaml-language-server: $schema=../../../schemas/layout.schema.json
+# The OoT 64 template by LinSoraK: every item in its slot of the frame.
+name: OoT 64
+game: oot
+theme: oot64
+background: oot64
+
+place:
+  # Inventory
+  - deku-stick
+  - deku-nut
+  - bomb-bag
+  - bow
+  - fire-arrow
+  - dins-fire
+  - slingshot
+  - ocarina
+  - bombchus
+  - hookshot
+  - ice-arrow
+  - farores-wind
+  - boomerang
+  - lens-of-truth
+  - magic-bean
+  - megaton-hammer
+  - light-arrow
+  - nayrus-love
+  - bottle-1
+  - bottle-2
+  - bottle-3
+  - bottle-4
+  - adult-trade
+  - child-trade
+
+  # Equipment
+  - kokiri-sword
+  - master-sword
+  - biggoron-sword
+  - deku-shield
+  - hylian-shield
+  - mirror-shield
+  - kokiri-tunic
+  - goron-tunic
+  - zora-tunic
+  - kokiri-boots
+  - iron-boots
+  - hover-boots
+
+  # Upgrades and quest items
+  - { item: go-mode, style: go-mode }
+  - { item: gold-skulltula, style: counter }
+  - magic
+  - { item: wallet, style: counter }
+  - gerudo-card
+  - stone-of-agony
+  - scale
+  - strength
+
+  # Dungeon rewards and songs, shared with the Compact layouts.
+  - include: dungeon-rewards
+  - include: songs

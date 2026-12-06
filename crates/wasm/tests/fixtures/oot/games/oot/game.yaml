@@ -1,0 +1,131 @@
+# yaml-language-server: $schema=../../../../schemas/game.schema.json
+name: Ocarina of Time
+files: [items, keys, shuffles, sheets]
+
+lists:
+  # The dungeon is written under the item.
+  dungeons:
+    show: { at: down, shift: { down: 12 }, font_size: 11 }
+    values:
+      - { id: unknown, label: "????" }
+      - { id: free, label: FREE }
+      - { id: deku, label: DEKU }
+      - { id: dodongo, label: DC }
+      - { id: jabu, label: JABU }
+      - { id: forest, label: FOREST }
+      - { id: fire, label: FIRE }
+      - { id: water, label: WATER }
+      - { id: shadow, label: SHADOW }
+      - { id: spirit, label: SPIRIT }
+  # Vanilla or Master Quest dungeon: changes how many small keys it has.
+  modes:
+    show: { at: up-left }
+    values:
+      - { id: vanilla, label: "" }
+      - { id: mq, label: MQ }
+  # The check sits above the right corner of the song.
+  checked:
+    show: { at: up-right, shift: { right: 10, up: 11 } }
+    values:
+      - { id: no, label: "" }
+      - { id: yes, image: song-check }
+
+# Hint regions (docs/05-format-packs.md §4.1). To check against the OoTR
+# version used in races: names and coverage follow the randomizer's regions.
+zones:
+  kokiri-forest: Kokiri Forest
+  lost-woods: Lost Woods
+  sacred-forest-meadow: Sacred Forest Meadow
+  hyrule-field: Hyrule Field
+  lon-lon-ranch: Lon Lon Ranch
+  market: Market
+  temple-of-time: Temple of Time
+  hyrule-castle: Hyrule Castle
+  outside-ganons-castle: Outside Ganon's Castle
+  kakariko-village: Kakariko Village
+  graveyard: Graveyard
+  death-mountain-trail: Death Mountain Trail
+  death-mountain-crater: Death Mountain Crater
+  goron-city: Goron City
+  zoras-river: Zora's River
+  zoras-domain: Zora's Domain
+  zoras-fountain: Zora's Fountain
+  lake-hylia: Lake Hylia
+  gerudo-valley: Gerudo Valley
+  gerudos-fortress: Gerudo's Fortress
+  haunted-wasteland: Haunted Wasteland
+  desert-colossus: Desert Colossus
+  deku-tree: Deku Tree
+  dodongos-cavern: Dodongo's Cavern
+  jabu-jabus-belly: Jabu Jabu's Belly
+  forest-temple: Forest Temple
+  fire-temple: Fire Temple
+  water-temple: Water Temple
+  shadow-temple: Shadow Temple
+  spirit-temple: Spirit Temple
+  bottom-of-the-well: Bottom of the Well
+  ice-cavern: Ice Cavern
+  gerudo-training-ground: Gerudo Training Ground
+  ganons-castle: Ganon's Castle
+
+# Goals of "path" hints.
+goals:
+  queen-gohma: Queen Gohma
+  king-dodongo: King Dodongo
+  barinade: Barinade
+  phantom-ganon: Phantom Ganon
+  volvagia: Volvagia
+  morpha: Morpha
+  bongo-bongo: Bongo Bongo
+  twinrova: Twinrova
+  ganon: Ganon
+  gold-skulltula-tokens: Gold Skulltula Tokens
+
+# Locations that Always and Sometimes hints can name. To complete with the
+# hint distribution used in races.
+locations:
+  song-from-ocarina-of-time: Song from Ocarina of Time
+  ocarina-of-time: Ocarina of Time
+  sheik-in-kakariko: Sheik in Kakariko
+  frogs-2: Frogs 2
+  skull-mask: Deku Theater Skull Mask
+  mask-of-truth: Deku Theater Mask of Truth
+  biggoron-sword: Biggoron Sword
+  skulltula-30: 30 Gold Skulltula Reward
+  skulltula-40: 40 Gold Skulltula Reward
+  skulltula-50: 50 Gold Skulltula Reward
+  ocarina-memory-game: Lost Woods Ocarina Memory Game
+  target-in-woods: Lost Woods Target in Woods
+  anjus-chickens: Anju's Chickens
+  man-on-roof: Kakariko Man on Roof
+  windmill-freestanding: Kakariko Windmill Freestanding
+  dampes-race: Graveyard Dampé Race
+  composers-grave: Graveyard Royal Familys Tomb
+  goron-pot: Goron City Spinning Pot
+  link-the-goron: Goron City Link the Goron
+  zora-diving-game: Zora's Domain Diving Minigame
+  king-zora-thawed: King Zora Thawed
+  lake-sun: Lake Hylia Sun
+  lab-dive: Lake Hylia Lab Dive
+  fishing-adult: Lake Hylia Adult Fishing
+  horseback-archery: Gerudo Fortress Horseback Archery
+  colossus-fairy: Desert Colossus Great Fairy
+  child-shooting-gallery: Market Shooting Gallery
+  treasure-chest-game: Market Treasure Chest Game
+  bombchu-bowling: Market Bombchu Bowling
+  ice-cavern-final-chest: Ice Cavern Iron Boots Chest
+  water-temple-river: Water Temple River Chest
+  fire-temple-scarecrow: Fire Temple Scarecrow Chest
+  spirit-temple-silver-gauntlets: Spirit Temple Silver Gauntlets Chest
+  shadow-temple-fake-walls: Shadow Temple Invisible Floormaster
+
+# The kinds of hints and what each one names.
+hint_kinds:
+  woth: { name: Way of the Hero, fields: [zone] }
+  barren: { name: Barren, fields: [zone] }
+  path: { name: Path, fields: [zone, goal] }
+  always: { name: Always, fields: [location, item] }
+  sometimes: { name: Sometimes, fields: [location, item] }
+  dual: { name: Dual, fields: [location, item, location, item] }
+  item: { name: Item, fields: [item, zone] }
+  free: { name: Note, fields: [text] }

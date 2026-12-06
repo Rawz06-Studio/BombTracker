@@ -1,0 +1,21 @@
+[package]
+name = "tracker-pack"
+description = "Reads YAML packs into domain types, with validation and positions."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+saphyr = "0.4.1"
+saphyr-parser = "0.4.1"
+tracker-application = { path = "../application" }
+tracker-domain = { path = "../domain" }
+
+[dev-dependencies]
+jsonschema = { version = "0.64.0", default-features = false }
+serde_json = "1.0.154"

@@ -1,0 +1,310 @@
+# yaml-language-server: $schema=../../../../schemas/game-file.schema.json
+# Images come from the `items` sheet (sheets.yaml), by the item's name or `image:`.
+items:
+  # First row of the inventory
+  deku-stick:
+    name: Deku Stick
+    text: { at: down-left, shift: { down: 4 }, font_size: 14 }
+    steps:
+      - { name: Deku Stick }
+      - { name: Deku Stick, text: 20 }
+      - { name: Deku Stick, text: 30 }
+  deku-nut:
+    name: Deku Nut
+    text: { at: down-left, shift: { down: 4 }, font_size: 14 }
+    steps:
+      - { name: Deku Nut }
+      - { name: Deku Nut, text: 30 }
+      - { name: Deku Nut, text: 40 }
+  bomb-bag:
+    name: Bomb Bag
+    text: { at: down-left, shift: { down: 4 }, font_size: 14 }
+    steps:
+      - { name: Bomb Bag }
+      - { name: Bomb Bag, text: 30 }
+      - { name: Bomb Bag, text: 40 }
+  bow:
+    name: Fairy Bow
+    text: { at: down-left, shift: { down: 4 }, font_size: 14 }
+    steps:
+      - { name: Fairy Bow }
+      - { name: Fairy Bow, text: 40 }
+      - { name: Fairy Bow, text: 50 }
+  fire-arrow: Fire Arrow
+  dins-fire: Din's Fire
+
+  slingshot:
+    name: Fairy Slingshot
+    text: { at: down-left, shift: { down: 4 }, font_size: 14 }
+    steps:
+      - { name: Fairy Slingshot }
+      - { name: Fairy Slingshot, text: 40 }
+      - { name: Fairy Slingshot, text: 50 }
+  ocarina:
+    name: Ocarina
+    steps:
+      - { name: Fairy Ocarina }
+      - { name: Ocarina of Time, image: ocarina-of-time }
+  bombchus: Bombchus
+  hookshot:
+    name: Hookshot
+    steps:
+      - { name: Hookshot, text: H }
+      - { name: Longshot, image: longshot, text: L }
+  ice-arrow: Ice Arrow
+  farores-wind: Farore's Wind
+
+  boomerang: Boomerang
+  lens-of-truth: Lens of Truth
+  magic-bean: Magic Beans
+  megaton-hammer: Megaton Hammer
+  light-arrow: Light Arrow
+  nayrus-love: Nayru's Love
+  # Lens of Truth and Nayru's Love in one box, for the Compact layouts. Not
+  # synchronised with the two separate items (docs/04-modele-domaine.md §3.1).
+  lens-and-nayru:
+    name: Lens of Truth and Nayru's Love
+    steps:
+      - { name: Lens of Truth }
+      - { name: Nayru's Love, image: lens-and-nayru-nayru }
+      - { name: Lens of Truth and Nayru's Love, image: lens-and-nayru-both }
+
+  # Bottles and trade sequences
+  # How many bottles, and Ruto's bottle on its own, for the Compact layouts.
+  bottles:
+    name: Bottles
+    image: empty-bottle
+    steps:
+      - { name: Bottle }
+      - { name: Bottles, text: "2" }
+      - { name: Bottles, text: "3" }
+  rutos-letter: Ruto's Letter
+  rutos-bottle:
+    name: Ruto's Bottle
+    steps:
+      - { name: Bottle }
+      - { name: Ruto's Letter, image: rutos-bottle-letter }
+      - { name: Ruto's Letter delivered, image: rutos-bottle-delivered }
+  bottle-1:
+    name: Bottle 1
+    image: empty-bottle
+    steps:
+      - { name: Empty Bottle }
+      - { name: Red Potion, image: red-potion }
+      - { name: Green Potion, image: green-potion }
+      - { name: Blue Potion, image: blue-potion }
+      - { name: Fairy, image: fairy }
+      - { name: Fish, image: fish }
+      - { name: Milk, image: milk }
+      - { name: Half Milk, image: half-milk }
+      - { name: Ruto's Letter, image: rutos-letter }
+      - { name: Blue Fire, image: blue-fire }
+      - { name: Bugs, image: bugs }
+      - { name: Big Poe, image: big-poe }
+      - { name: Poe, image: poe }
+  bottle-2:
+    name: Bottle 2
+    image: empty-bottle
+    steps:
+      - { name: Empty Bottle }
+      - { name: Red Potion, image: red-potion }
+      - { name: Green Potion, image: green-potion }
+      - { name: Blue Potion, image: blue-potion }
+      - { name: Fairy, image: fairy }
+      - { name: Fish, image: fish }
+      - { name: Milk, image: milk }
+      - { name: Half Milk, image: half-milk }
+      - { name: Ruto's Letter, image: rutos-letter }
+      - { name: Blue Fire, image: blue-fire }
+      - { name: Bugs, image: bugs }
+      - { name: Big Poe, image: big-poe }
+      - { name: Poe, image: poe }
+  bottle-3:
+    name: Bottle 3
+    image: empty-bottle
+    steps:
+      - { name: Empty Bottle }
+      - { name: Red Potion, image: red-potion }
+      - { name: Green Potion, image: green-potion }
+      - { name: Blue Potion, image: blue-potion }
+      - { name: Fairy, image: fairy }
+      - { name: Fish, image: fish }
+      - { name: Milk, image: milk }
+      - { name: Half Milk, image: half-milk }
+      - { name: Ruto's Letter, image: rutos-letter }
+      - { name: Blue Fire, image: blue-fire }
+      - { name: Bugs, image: bugs }
+      - { name: Big Poe, image: big-poe }
+      - { name: Poe, image: poe }
+  bottle-4:
+    name: Bottle 4
+    image: empty-bottle
+    steps:
+      - { name: Empty Bottle }
+      - { name: Red Potion, image: red-potion }
+      - { name: Green Potion, image: green-potion }
+      - { name: Blue Potion, image: blue-potion }
+      - { name: Fairy, image: fairy }
+      - { name: Fish, image: fish }
+      - { name: Milk, image: milk }
+      - { name: Half Milk, image: half-milk }
+      - { name: Ruto's Letter, image: rutos-letter }
+      - { name: Blue Fire, image: blue-fire }
+      - { name: Bugs, image: bugs }
+      - { name: Big Poe, image: big-poe }
+      - { name: Poe, image: poe }
+  adult-trade:
+    name: Adult Trade
+    image: pocket-egg
+    steps:
+      - { name: Pocket Egg }
+      - { name: Pocket Cucco, image: pocket-cucco }
+      - { name: Cojiro, image: cojiro }
+      - { name: Odd Mushroom, image: odd-mushroom }
+      - { name: Odd Potion, image: odd-potion }
+      - { name: Poacher's Saw, image: poachers-saw }
+      - { name: Broken Goron's Sword, image: broken-goron-sword }
+      - { name: Prescription, image: prescription }
+      - { name: Eyeball Frog, image: eyeball-frog }
+      - { name: World's Finest Eye Drops, image: eye-drops }
+      - { name: Claim Check, image: claim-check }
+  child-trade:
+    name: Child Trade
+    image: weird-egg
+    steps:
+      - { name: Weird Egg }
+      - { name: Chicken, image: chicken }
+      - { name: Zelda's Letter, image: zeldas-letter }
+      - { name: Keaton Mask, image: keaton-mask }
+      - { name: Skull Mask, image: skull-mask }
+      - { name: Spooky Mask, image: spooky-mask }
+      - { name: Bunny Hood, image: bunny-hood }
+      - { name: Goron Mask, image: goron-mask }
+      - { name: Zora Mask, image: zora-mask }
+      - { name: Gerudo Mask, image: gerudo-mask }
+      - { name: Mask of Truth, image: mask-of-truth }
+      - { name: Sold Out, image: sold-out }
+
+  # Equipment
+  kokiri-sword: Kokiri Sword
+  master-sword: Master Sword
+  biggoron-sword: Biggoron Sword
+  deku-shield: Deku Shield
+  hylian-shield: Hylian Shield
+  mirror-shield: Mirror Shield
+  # Both shields in one box, for the Compact layouts.
+  deku-and-hylian-shield:
+    name: Deku and Hylian Shields
+    steps:
+      - { name: Hylian Shield }
+      - { name: Deku Shield, image: deku-and-hylian-shield-deku }
+      - { name: Deku and Hylian Shields, image: deku-and-hylian-shield-both }
+  kokiri-tunic:
+    name: Kokiri Tunic
+    default: true
+  goron-tunic: Goron Tunic
+  zora-tunic: Zora Tunic
+  kokiri-boots:
+    name: Kokiri Boots
+    default: true
+  iron-boots: Iron Boots
+  hover-boots: Hover Boots
+
+  # Upgrades and quest items
+  go-mode: Go Mode
+  gold-skulltula:
+    name: Gold Skulltula Tokens
+    text: { at: center, shift: { right: 35 } }
+    counter: { max: 100, show_zero: true }
+  magic:
+    name: Magic Meter
+    steps:
+      - { name: Magic Meter }
+      - { name: Double Magic, image: double-magic }
+  wallet:
+    name: Wallet
+    text: { at: down }
+    steps:
+      - { name: Adult's Wallet, text: 200 }
+      - { name: Giant's Wallet, text: 500 }
+      - { name: Tycoon's Wallet, text: 999, image: tycoon-wallet }
+  gerudo-card: Gerudo Membership Card
+  stone-of-agony: Stone of Agony
+  scale:
+    name: Scale
+    steps:
+      - { name: Silver Scale }
+      - { name: Golden Scale, image: golden-scale }
+  strength:
+    name: Strength
+    steps:
+      - { name: Goron's Bracelet }
+      - { name: Silver Gauntlets, image: silver-gauntlets }
+      - { name: Golden Gauntlets, image: golden-gauntlets }
+
+  # Dungeon rewards: the dungeon that holds them is a mark.
+  kokiri-emerald:
+    name: Kokiri's Emerald
+    marks: { dungeon: dungeons }
+  goron-ruby:
+    name: Goron's Ruby
+    marks: { dungeon: dungeons }
+  zora-sapphire:
+    name: Zora's Sapphire
+    marks: { dungeon: dungeons }
+  forest-medallion:
+    name: Forest Medallion
+    marks: { dungeon: dungeons }
+  fire-medallion:
+    name: Fire Medallion
+    marks: { dungeon: dungeons }
+  water-medallion:
+    name: Water Medallion
+    marks: { dungeon: dungeons }
+  shadow-medallion:
+    name: Shadow Medallion
+    marks: { dungeon: dungeons }
+  spirit-medallion:
+    name: Spirit Medallion
+    marks: { dungeon: dungeons }
+  light-medallion:
+    name: Light Medallion
+    marks: { dungeon: dungeons }
+
+  # Songs: the check says the song's location is done.
+  zeldas-lullaby:
+    name: Zelda's Lullaby
+    marks: { checked: checked }
+  eponas-song:
+    name: Epona's Song
+    marks: { checked: checked }
+  sarias-song:
+    name: Saria's Song
+    marks: { checked: checked }
+  suns-song:
+    name: Sun's Song
+    marks: { checked: checked }
+  song-of-time:
+    name: Song of Time
+    marks: { checked: checked }
+  song-of-storms:
+    name: Song of Storms
+    marks: { checked: checked }
+  minuet-of-forest:
+    name: Minuet of Forest
+    marks: { checked: checked }
+  bolero-of-fire:
+    name: Bolero of Fire
+    marks: { checked: checked }
+  serenade-of-water:
+    name: Serenade of Water
+    marks: { checked: checked }
+  requiem-of-spirit:
+    name: Requiem of Spirit
+    marks: { checked: checked }
+  nocturne-of-shadow:
+    name: Nocturne of Shadow
+    marks: { checked: checked }
+  prelude-of-light:
+    name: Prelude of Light
+    marks: { checked: checked }
