@@ -200,6 +200,7 @@ feat(format)!: rename `stages` to `steps` in item files
 
 - Le **titre de chaque PR** suit ce format : c'est lui qui devient le merge commit, donc la ligne du changelog. La CI vérifie le titre.
 - Les commits **à l'intérieur d'une branche** suivent aussi la convention, mais n'apparaissent pas dans le changelog : on peut y avancer par petits pas.
+- [A] **Aucune information privée** dans les messages de commit, les titres et descriptions de PR, le code ou la doc : pas de lien vers une conversation ou une session d'assistant (Claude, ChatGPT…), pas d'adresse e-mail, pas de nom réel. Une ligne `Co-Authored-By` avec une adresse *noreply* reste permise. La CI refuse les liens de conversation et les adresses e-mail (job *No private information*, `.github/scripts/check-private.sh`). *(Retour de RawZ06.)*
 
 ---
 

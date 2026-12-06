@@ -104,6 +104,7 @@ Steps:
 ### Commits and versions (docs/03 §6-8)
 
 - Conventional Commits: `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `chore`, `ci`, `build`, `style`; `!` for breaking changes.
+- **No private information** in commit messages, pull request titles and descriptions, code or docs: no link to an AI conversation or session (Claude, ChatGPT…), no email address, no real name. A `Co-Authored-By` line with a *noreply* address is fine. The CI refuses conversation links and email addresses.
 - Pull requests are merged with a **merge commit** (no squash, no rebase). The merge commit carries the PR title; git-cliff builds `CHANGELOG.md` from merge commits only.
 - App version `x.y.build`: `x` = 0 until 1.0, then migrations; `y` + 1 per merged `feat`; `build` = CI run number, never reset.
 - Do not bump versions or edit `CHANGELOG.md` by hand: the CI does it.

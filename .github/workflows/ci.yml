@@ -23,6 +23,21 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+  private-information:
+    name: No private information
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # Commit messages and pull request texts are public (docs/03-rules.md §6.2).
+      - name: Commit messages and pull request text
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR_TEXT: ${{ format('{0}\n{1}', github.event.pull_request.title, github.event.pull_request.body) }}
+        run: .github/scripts/check-private.sh "$BASE" "$HEAD"
+
   rust:
     name: Rust
     runs-on: ubuntu-latest

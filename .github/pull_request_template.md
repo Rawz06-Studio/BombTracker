@@ -12,6 +12,7 @@ Closes #
 - [ ] Docs updated if the pack format, the protocol or the interface changed
 - [ ] Shown in an official pack if it touches the pack format
 - [ ] Every new dependency is justified below
+- [ ] No private information: no link to an AI conversation, no email address, no real name
 
 ## New dependencies
 
