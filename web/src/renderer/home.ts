@@ -221,7 +221,11 @@ export function renderHome(target: HTMLElement, content: HomeContent, actions: H
   const grid = element("div", "grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3");
   grid.append(...content.presets.map((preset) => presetCard(preset, actions)));
   sections.push(
-    section("Presets", [], content.presets.length > 0 ? grid : note("No preset in the packs.")),
+    section(
+      "Presets",
+      [],
+      content.presets.length > 0 ? grid : note("No pack yet: install one from Packs › Store."),
+    ),
   );
 
   target.replaceChildren(screen(header, ...sections));

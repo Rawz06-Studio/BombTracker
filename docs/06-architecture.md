@@ -56,7 +56,7 @@ BombTracker/
 │   ├── renderer/              # arbre de vue → DOM
 │   ├── host/                  # web.ts, tauri.ts
 │   └── index.html
-├── packs/                     # packs officiels (oot, oot-compact)
+├── packs/                     # vide : les packs sont dans le store ; dossier de travail des auteurs en dev
 ├── docs/
 └── .github/workflows/
 ```
@@ -170,7 +170,8 @@ Objectif : **quelques centaines de lignes de TypeScript**, sans framework d'inte
 
 Rechargement à chaud (desktop) :
 
-- L'app desktop lit les packs officiels (livrés avec l'app) et ceux de `Documents/BombTracker/packs`. Un pack de ce dossier **remplace** le pack officiel du même nom : pour modifier un pack officiel, on en copie le dossier là. En développement (`pnpm desktop`), les packs officiels sont lus directement dans `packs/` du dépôt.
+- [A] L'application ne livre plus de pack : `oot` et `oot-compact` sont dans le store. Au premier lancement sans aucun pack, elle installe `oot` depuis le store ; hors ligne, l'accueil renvoie vers *Packs › Store*. Le mécanisme des packs livrés reste (dossier `packs/` du dépôt), vide.
+- L'app desktop lit les packs livrés (aucun aujourd'hui) et ceux de `Documents/BombTracker/packs`. Un pack de ce dossier **remplace** le pack officiel du même nom : pour modifier un pack officiel, on en copie le dossier là. En développement (`pnpm desktop`), les packs officiels sont lus directement dans `packs/` du dépôt.
 - `tracker-desktop` surveille ces dossiers ; la version web en développement (`pnpm dev`) fait de même via Vite.
 - À chaque modification, l'engine recharge le pack. **S'il contient des erreurs, l'ancienne version reste affichée** et un panneau liste les erreurs ; dès que le fichier est corrigé, le tracker se met à jour.
 
@@ -257,7 +258,7 @@ Règle : **YAML pour ce qu'un humain écrit, JSON pour ce que la machine écrit.
 [A] Avancé avant la 1.0 (retour de RawZ06). Le registre est le dépôt **`Rawz06-Studio/BombTracker-packs`**.
 
 - Un pack = un dossier du registre. Publier = ouvrir une pull request ; modérer = la relire et la fusionner (02 §2.3).
-- La CI du registre lance `tracker-cli validate` sur chaque PR, avec les packs officiels de BombTracker dont les packs du store peuvent dépendre, et refuse un pack invalide.
+- La CI du registre lance `tracker-cli validate` sur chaque PR, avec tous les packs du registre (ils ne dépendent que les uns des autres), et refuse un pack invalide.
 - [P] À la fusion, la CI publie sur **GitHub Pages** du registre :
   - `index.json` : pour chaque pack, son identifiant, nom, auteurs, description, jeu, version, version du tracker demandée, dépendances, capture, et la liste de ses fichiers ;
   - les fichiers de chaque version, sous `packs/<id>/<version>/…`, pour qu'une version publiée ne change plus.
@@ -282,7 +283,7 @@ Règle : **YAML pour ce qu'un humain écrit, JSON pour ce que la machine écrit.
 - Rust : `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`.
 - Build WASM.
 - TypeScript : vérification des types (`strict`), lint, format.
-- Validation des packs officiels avec `tracker-cli`.
+- Les packs sont validés par la CI du store, plus par celle de l'application.
 
 ### À chaque fusion sur `main` (03 §8)
 
@@ -418,7 +419,7 @@ Chaque dépendance est justifiée (03 §5). À confirmer au moment de l'impléme
 | `view` | Arbre de vue attendu pour un layout et un état donnés. |
 | `protocol`, `server` | Intégration : plusieurs clients dans une room, ordre des révisions, reconnexion. |
 | Renderer | Quelques tests de bout en bout dans un navigateur (Should). |
-| Packs officiels | Tous chargés et validés en CI. |
+| Packs officiels | Validés par la CI du store ; une copie figée de `oot` sert aux tests du moteur et des schémas. |
 
 ---
 

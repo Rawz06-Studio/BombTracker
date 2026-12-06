@@ -59,7 +59,8 @@ import {
 } from "./room.js";
 import { downloadPack, filesInput, storeIndex, storeUrl } from "./store.js";
 
-/** The pack loaded first: its first preset is what "New tracker" opens. */
+/** The pack loaded first: its first preset is what "New tracker" opens. The
+ * app installs it from the store when it starts with no pack. */
 const DEFAULT_PACK = "oot";
 
 /** Waits this long after a file change, since editors write in several steps. */
@@ -672,6 +673,21 @@ async function start(): Promise<void> {
     }
   };
 
+  /**
+   * The packs live in the store: with no pack at all, the app installs the
+   * default one, so that it opens on a working tracker. Offline, the home
+   * screen points to the store instead.
+   */
+  const installFirstPack = async (): Promise<void> => {
+    try {
+      storeText = await storeIndex();
+    } catch (error: unknown) {
+      console.error("Cannot reach the store for the first pack", error);
+      return;
+    }
+    await installFromStore(DEFAULT_PACK);
+  };
+
   const uninstallFromStore = async (id: string): Promise<void> => {
     const refusal = engine.uninstallRefusal(id, installedPacks());
     if (refusal) {
@@ -1044,8 +1060,7 @@ async function start(): Promise<void> {
     return packs.length;
   };
   if ((await loadAll()) === 0) {
-    showDiagnostics(panel, [], false, "No pack found.");
-    return;
+    await installFirstPack();
   }
   // The app opens on the place of its address, home by default; a room link
   // opens a tracker and the dialog with the room's name (docs/07-interface.md

@@ -468,7 +468,7 @@ mod tests {
     use tracker_pack::pack::read_pack;
 
     fn session() -> Session {
-        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packs/oot");
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/oot");
         let pack = read_pack(&read_folder(&folder).unwrap()).pack.unwrap();
         let mut composition = Composition::empty();
         composition.add(pack.layouts[0].id.clone());

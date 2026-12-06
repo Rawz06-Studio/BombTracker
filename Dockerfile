@@ -21,7 +21,7 @@ RUN cargo build --release --locked -p tracker-server \
     && wasm-bindgen --target web --out-dir web/src/engine \
         target/wasm32-unknown-unknown/release/tracker_wasm.wasm
 
-# 2. Node: the web version, with the official packs.
+# 2. Node: the web version (the packs come from the store).
 FROM node:24-bookworm-slim AS web
 WORKDIR /src
 COPY package.json pnpm-lock.yaml ./

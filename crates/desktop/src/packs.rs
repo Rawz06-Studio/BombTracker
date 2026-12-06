@@ -12,21 +12,33 @@ include!(concat!(env!("OUT_DIR"), "/official_pack_files.rs"));
 /// Whether `path` of the official pack `pack` belongs to this version. An
 /// update installs over the old files without deleting them: a removed file
 /// must not come back as a warning, nor a removed pack as a pack.
+/// Since packs moved to the store, this version ships none: an official pack
+/// left by an older version is hidden, and the store installs it again.
 fn is_shipped(pack: &str, path: &str) -> bool {
+    is_listed(OFFICIAL_PACK_FILES, pack, path)
+}
+
+/// Whether `path` of `pack` is in `shipped`, a list of `pack/path`.
+fn is_listed(shipped: &[&str], pack: &str, path: &str) -> bool {
     let full: String = format!("{pack}/{path}");
-    OFFICIAL_PACK_FILES.contains(&full.as_str())
+    shipped.contains(&full.as_str())
 }
 
 /// Only the files of `files` that this version ships, for an official pack.
 fn shipped_only(pack: &str, files: PackFiles) -> PackFiles {
+    kept_in(OFFICIAL_PACK_FILES, pack, files)
+}
+
+/// Only the files of `files` listed in `shipped`.
+fn kept_in(shipped: &[&str], pack: &str, files: PackFiles) -> PackFiles {
     let mut kept: PackFiles = PackFiles::new();
     for (path, content) in files.texts() {
-        if is_shipped(pack, path) {
+        if is_listed(shipped, pack, path) {
             kept.add_text(path.to_string(), content.to_string());
         }
     }
     for path in files.paths() {
-        if is_shipped(pack, path) {
+        if is_listed(shipped, pack, path) {
             kept.add_path(path.to_string());
         }
     }
@@ -187,6 +199,8 @@ fn packs_in(folder: &Path, source: &str) -> Vec<PackEntry> {
 mod tests {
     use super::*;
 
+    const SHIPPED: &[&str] = &["oot/pack.yaml", "oot/images/illustration.png"];
+
     #[test]
     fn files_of_an_older_version_are_left_out() {
         let mut files: PackFiles = PackFiles::new();
@@ -194,7 +208,7 @@ mod tests {
         files.add_text("presets/standard.yaml".to_string(), "name: Old".to_string());
         files.add_path("images/illustration.png".to_string());
 
-        let kept: PackFiles = shipped_only("oot", files);
+        let kept: PackFiles = kept_in(SHIPPED, "oot", files);
 
         assert!(kept.contains("pack.yaml"));
         assert!(kept.contains("images/illustration.png"));
@@ -202,8 +216,14 @@ mod tests {
     }
 
     #[test]
+    fn this_version_ships_no_pack() {
+        assert!(!is_shipped("oot", "pack.yaml"));
+        assert!(!is_shipped("oot-compact", "pack.yaml"));
+    }
+
+    #[test]
     fn a_removed_official_pack_is_not_shipped() {
-        assert!(is_shipped("oot", "pack.yaml"));
-        assert!(!is_shipped("oot-standard", "pack.yaml"));
+        assert!(is_listed(SHIPPED, "oot", "pack.yaml"));
+        assert!(!is_listed(SHIPPED, "oot-standard", "pack.yaml"));
     }
 }

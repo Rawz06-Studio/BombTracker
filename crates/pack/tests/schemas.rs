@@ -1,5 +1,6 @@
-//! The JSON schemas of schemas/ accept every file of the official packs, so
-//! that the editor never underlines a valid pack (docs/05-format-packs.md §9).
+//! The JSON schemas of schemas/ accept every file of the oot pack (its frozen
+//! copy in the test fixtures), so that the editor never underlines a valid
+//! pack (docs/05-format-packs.md §9).
 
 // Tests may stop on unexpected I/O errors (docs/03-rules.md §3).
 #![allow(clippy::expect_used)]
@@ -65,10 +66,15 @@ fn yaml_files(folder: &Path, out: &mut Vec<PathBuf>) {
 }
 
 #[test]
-fn every_official_pack_file_follows_its_schema() {
+fn every_file_of_the_oot_pack_follows_its_schema() {
     let mut checked: usize = 0;
-    for pack in fs::read_dir(root().join("packs")).expect("the packs folder exists") {
+    for pack in
+        fs::read_dir(root().join("crates/wasm/tests/fixtures")).expect("the fixtures folder exists")
+    {
         let pack_folder: PathBuf = pack.expect("the entry is readable").path();
+        if !pack_folder.is_dir() {
+            continue;
+        }
         let mut files: Vec<PathBuf> = Vec::new();
         yaml_files(&pack_folder, &mut files);
         for file in files {

@@ -6,8 +6,10 @@ screen. BombTracker draws whatever the packs describe: nothing about a game is
 written in the app itself.
 
 This guide walks through a small pack, then lists every key. The official pack,
-[`packs/oot`](packs/oot), is the reference example: open its
-files next to this guide.
+[`oot`](https://github.com/Rawz06-Studio/BombTracker-packs/tree/main/packs/oot), is the reference example: open its
+files next to this guide. Official and community packs live in the
+[pack store](https://github.com/Rawz06-Studio/BombTracker-packs), not in the
+app: §13 explains how to publish yours there.
 
 You need no programming knowledge, only a text editor. The
 [complete specification](docs/05-format-packs.md) is in French.
@@ -26,6 +28,7 @@ You need no programming knowledge, only a text editor. The
 10. [Presets](#10-presets)
 11. [Checking a pack](#11-checking-a-pack)
 12. [Common mistakes](#12-common-mistakes)
+13. [Publishing to the store](#13-publishing-to-the-store)
 
 ## 1. Try it in five minutes
 
@@ -166,7 +169,9 @@ Add this first line to any file to get completion and documentation in VS Code
 ```
 
 The schemas are `pack`, `game`, `game-file`, `layout`, `theme`, `background`
-and `preset`, in [`schemas/`](schemas).
+and `preset`, in [`schemas/`](schemas). Outside a clone of this repository,
+point to the published copy instead:
+`$schema=https://raw.githubusercontent.com/Rawz06-Studio/BombTracker/main/schemas/layout.schema.json`.
 
 ## 3. The manifest: `pack.yaml`
 
@@ -286,6 +291,7 @@ items:
 | `steps` / `counter` | neither: the item is a toggle. Never both |
 | `default` | not obtained, step 0, or `min` |
 | `counter.min`, `counter.step` | `0`, `1` |
+| `counter.show_zero` | `false`: at its minimum the counter is greyed out and shows no number (Triforce pieces). `true`: it stays lit and shows `0` (Gold Skulltulas) |
 | `text` | where the step or counter text goes (§4.4); `{ at: down-right }` |
 | `marks` | none (§4.3) |
 
@@ -444,9 +450,12 @@ content:
 
 **Clicks.** `on:` accepts `left_click`, `right_click`, `middle_click`,
 `wheel_up` and `wheel_down`. Each takes one action: `advance`, `retreat`,
-`cycle_mark`, `toggle_popup` or `nothing`. By default: left click and wheel up
-advance, right click and wheel down go back, middle click cycles the first
-mark. A popup's trigger opens the popup with a left click.
+`cycle_mark`, `cycle_mark_back` (previous mark), `scroll_forward`,
+`scroll_back`, `toggle_popup` or `nothing`. By default: left click advances,
+right click goes back, middle click cycles the first mark, and the wheel
+scrolls. Scrolling depends on the item: on a counter it counts up or down, on
+an item with marks it changes the first mark, otherwise it does nothing. A
+popup's trigger opens the popup with a left click.
 
 ### 6.3 Showing a node only sometimes
 
@@ -541,7 +550,7 @@ place:
   image; a slot cut by the crop is an error. The layout is the size of what is
   left.
 
-[`packs/oot/backgrounds/oot64.yaml`](packs/oot/backgrounds/oot64.yaml)
+[`oot/backgrounds/oot64.yaml`](https://github.com/Rawz06-Studio/BombTracker-packs/blob/main/packs/oot/backgrounds/oot64.yaml)
 is a complete example.
 
 ## 8. Hints and notes
@@ -702,3 +711,24 @@ cargo run -p tracker-cli -- validate path/to/my-pack
 | A hint list is refused | The layout has no `game:`. | Add `game: oot` at the top of the layout. |
 | An image is ambiguous | The same image name in two places (a sheet and a folder, or two folders). | Rename one of them. |
 | The pack does not appear | It is not in the packs folder, or not reloaded. | Check `Documents/BombTracker/packs/<pack>/pack.yaml`, then **⟳ Reload packs**. |
+
+## 13. Publishing to the store
+
+The app ships no pack. On first launch it installs `oot` from the
+[pack store](https://rawz06-studio.github.io/BombTracker-packs/); every other
+pack is one click away in **Packs › Store**. The store is built from the
+[BombTracker-packs](https://github.com/Rawz06-Studio/BombTracker-packs)
+repository.
+
+To publish a pack, or a new version of one:
+
+1. Fork BombTracker-packs and put your pack in `packs/<pack-id>/`.
+2. Fill in `pack.yaml`: a new `version` for every change (players are offered
+   the update only when it goes up), `requires` for the packs it builds on
+   (`oot: ">=1.0"`), and `tracker` for the app version it was written for.
+3. Add a `README.md` next to `pack.yaml`: what the pack is for, its authors,
+   and where its images come from with their licence. Only publish images you
+   may share.
+4. Open a pull request. The CI checks every pack the same way the app does
+   (§11) and refuses any error. Once it is merged, the store is rebuilt and
+   players see the new version.

@@ -63,7 +63,7 @@ oot-standard/
 ```
 
 - Tous les dossiers sont facultatifs : un pack peut ne contenir que des layouts (et dépendre d'un pack qui fournit le jeu).
-- [A] **Packs officiels** : le pack `oot` fournit le jeu OoT et tous ses layouts (OoT64 pour le jeu hors stream, clés, hints, notes…) et ses presets. Le pack `oot-compact` ne contient que les layouts Compact pensés pour le stream (Compact, Compact FR/Franco, Compact RSL, Compact RoT…) et dépend de `oot` (`requires`).
+- [A] **Packs officiels** : le pack `oot` fournit le jeu OoT et tous ses layouts (OoT64 pour le jeu hors stream, clés, hints, notes…) et ses presets. Le pack `oot-compact` ne contient que les layouts Compact pensés pour le stream (Compact, Compact FR/Franco, Compact RSL, Compact RoT…) et dépend de `oot` (`requires`). [A] Les deux sont **dans le store** (dépôt `BombTracker-packs`), pas dans l'application : on peut les modifier sans sortir une version du tracker. L'application installe `oot` depuis le store au premier lancement sans pack. *(Retour de RawZ06.)*
 
 ### Arbre de chargement [A]
 
@@ -615,7 +615,7 @@ Le dépôt fournit un **schéma JSON** par type de fichier dans [`schemas/`](../
 # yaml-language-server: $schema=../../../schemas/layout.schema.json
 ```
 
-Les schémas sont écrits à la main (le lecteur de packs est écrit à la main lui aussi, pour garder les positions) ; un test vérifie que tous les fichiers des packs officiels les respectent.
+Les schémas sont écrits à la main (le lecteur de packs est écrit à la main lui aussi, pour garder les positions) ; un test vérifie que tous les fichiers du pack `oot` (sa copie figée dans `crates/wasm/tests/fixtures`) les respectent.
 
 ### En ligne de commande
 
@@ -623,7 +623,7 @@ Les schémas sont écrits à la main (le lecteur de packs est écrit à la main 
 tracker validate <dossier du pack>
 ```
 
-Affiche chaque erreur et avertissement avec la ligne concernée, et échoue s'il y a une erreur. La CI valide ainsi les packs officiels.
+Affiche chaque erreur et avertissement avec la ligne concernée, et échoue s'il y a une erreur. La CI du store valide ainsi chaque pack.
 
 ---
 

@@ -158,23 +158,43 @@ mod tests {
         assert!(arguments(&words(&["site", "--with", "oot"])).is_none());
     }
 
+    /// A small pack that needs `oot`, written in a temporary folder.
+    fn write_mini_pack(folder: &Path) {
+        let _cleaned = fs::remove_dir_all(folder);
+        fs::create_dir_all(folder.join("layouts")).unwrap();
+        fs::write(
+            folder.join("pack.yaml"),
+            "id: mini\nname: Mini\nversion: 1.0.0\ntracker: \"0.1\"\nrequires:\n  oot: \">= 0.2\"\nlayouts: [mini]\n",
+        )
+        .unwrap();
+        fs::write(
+            folder.join("layouts/mini.yaml"),
+            "name: Mini\ngame: oot\ncontent:\n  - row: [bow]\n",
+        )
+        .unwrap();
+    }
+
     #[test]
-    fn the_official_packs_make_a_store() {
-        let root: PathBuf = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../packs");
-        let out: PathBuf = std::env::temp_dir().join("bombtracker-index-test");
+    fn a_pack_and_the_packs_it_needs_make_a_store() {
+        let temp: PathBuf = std::env::temp_dir().join("bombtracker-index-test");
+        let out: PathBuf = temp.join("site");
+        let mini_folder: PathBuf = temp.join("mini");
         let _cleaned = fs::remove_dir_all(&out);
-        let compact: String = root.join("oot-compact").to_string_lossy().to_string();
-        let oot: String = root.join("oot").to_string_lossy().to_string();
+        write_mini_pack(&mini_folder);
+        let oot_folder: PathBuf =
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../wasm/tests/fixtures/oot");
+        let mini: String = mini_folder.to_string_lossy().to_string();
+        let oot: String = oot_folder.to_string_lossy().to_string();
         let parsed: IndexArguments<'_> = IndexArguments {
             out: &out,
-            store: vec![&compact],
+            store: vec![&mini],
             with: vec![&oot],
         };
         assert_eq!(build(&parsed), Ok(1));
         let index: StoreIndex =
             serde_json::from_str(&fs::read_to_string(out.join("index.json")).unwrap()).unwrap();
         let pack: &StorePack = &index.packs[0];
-        assert_eq!(pack.id, "oot-compact");
+        assert_eq!(pack.id, "mini");
         assert_eq!(pack.requires[0].pack, "oot");
         assert!(out.join(&pack.folder).join("pack.yaml").is_file());
         assert!(pack.files.contains(&"pack.yaml".to_string()));
