@@ -67,8 +67,26 @@ export async function runDialogWindow(): Promise<void> {
   // Closing the dialog, by a button or Escape, closes its window. The event
   // does not bubble: catch it on its way down.
   document.addEventListener("close", close, true);
-  const height = dialog?.scrollHeight ?? 0;
-  await dialogWindowSide.show(WIDTH, Math.ceil(height));
+  const height = Math.ceil(dialog?.scrollHeight ?? 0);
+  await dialogWindowSide.show(WIDTH, height);
+  await growToContent(height);
+}
+
+function nextFrame(): Promise<void> {
+  return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+}
+
+/**
+ * On macOS the size given to a window includes its title bar, which crops the
+ * bottom of the dialog: once shown, add what the page is missing.
+ */
+async function growToContent(height: number): Promise<void> {
+  await nextFrame();
+  await nextFrame();
+  const missing = height - window.innerHeight;
+  if (missing > 0) {
+    await dialogWindowSide.show(WIDTH, height + missing);
+  }
 }
 
 /** Whether this page is a dialog window; checked before anything starts. */
