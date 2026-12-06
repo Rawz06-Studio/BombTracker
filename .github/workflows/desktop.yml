@@ -12,7 +12,7 @@ on:
         type: string
         required: true
       version:
-        description: The version written in the file names, such as 0.2.40
+        description: The version being built, such as 0.2.40; it names the artifacts of a test build
         type: string
         required: true
       release:
@@ -83,6 +83,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: pnpm tauri build --target ${{ matrix.target }}
       - name: Name the installers
+        id: names
         shell: bash
         # A test build is named after its commit, such as 0.1.15-test-92ecfb0.
         run: |
@@ -90,7 +91,8 @@ jobs:
           if [[ -z "$version" ]]; then
             version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)-test-$(git rev-parse --short HEAD)"
           fi
-          .github/scripts/name-installers.sh "$version" "${{ matrix.target }}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          .github/scripts/name-installers.sh "${{ matrix.target }}"
       - name: Attach the installers to the release
         if: inputs.release != ''
         shell: bash
@@ -101,6 +103,6 @@ jobs:
         if: inputs.release == ''
         uses: actions/upload-artifact@v4
         with:
-          name: BombTracker-${{ matrix.name }}
+          name: BombTracker-${{ steps.names.outputs.version }}-${{ matrix.name }}
           path: release-files/*
           retention-days: 14

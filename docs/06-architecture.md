@@ -293,7 +293,7 @@ Règle : **YAML pour ce qu'un humain écrit, JSON pour ce que la machine écrit.
 4. Release GitHub avec les exécutables et les notes de version ; manifeste de mise à jour signé pour l'updater de Tauri.
 5. Déploiement du serveur.
 
-[P] Les builds desktop sont un workflow réutilisable, `.github/workflows/desktop.yml` : la release l'appelle pour son tag et joint les exécutables à la release. Lancé à la main depuis l'onglet *Actions* (*Desktop builds*, *Run workflow*), il construit le commit choisi **sans release, sans tag ni version** : les exécutables, nommés `BombTracker-<version>-test-<commit>-<système>…`, restent 14 jours en artefacts du workflow, pour tester une version avant de la publier. Comme la release, il ne part jamais tout seul tant que le dépôt est privé (03 §6.0). macOS : signature locale (`signingIdentity: "-"`), voir ci-dessous.
+[P] Les builds desktop sont un workflow réutilisable, `.github/workflows/desktop.yml` : la release l'appelle pour son tag et joint les exécutables à la release. Lancé à la main depuis l'onglet *Actions* (*Desktop builds*, *Run workflow*), il construit le commit choisi **sans release, sans tag ni version** : les exécutables, dans un artefact nommé `BombTracker-<version>-test-<commit>-<système>`, restent 14 jours en artefacts du workflow, pour tester une version avant de la publier. Comme la release, il ne part jamais tout seul tant que le dépôt est privé (03 §6.0). macOS : signature locale (`signingIdentity: "-"`), voir ci-dessous.
 
 ### Déploiement du serveur [A]
 
@@ -323,7 +323,7 @@ Règle : **YAML pour ce qu'un humain écrit, JSON pour ce que la machine écrit.
 | Linux | **`.deb`** | Non (mise à jour manuelle) | Pour Debian et Ubuntu. |
 | Web | Aucun | Toujours à jour | Servie par le serveur. |
 
-[A] Les fichiers portent le **nom du système**, pas celui de l'architecture : `BombTracker-<version>-macOS.dmg`, `BombTracker-<version>-Windows-setup.exe`, `BombTracker-<version>-Linux.AppImage`, `BombTracker-<version>-Linux-Debian-Ubuntu.deb`. [A] Chaque installeur est aussi joint sans la version (`BombTracker-macOS.dmg`, `BombTracker-Windows-setup.exe`, `BombTracker-Linux.AppImage`, `BombTracker-Linux-Debian-Ubuntu.deb`) : les liens `releases/latest/download/<nom>` du README et d'INSTALL.md donnent toujours la dernière version sans être changés. Les mises à jour automatiques (`latest.json`) gardent les noms versionnés.
+[A] Les fichiers portent le **nom du système**, pas celui de l'architecture, et **pas de numéro de version** : `BombTracker-macOS.dmg`, `BombTracker-Windows-setup.exe`, `BombTracker-Linux.AppImage`, `BombTracker-Linux-Debian-Ubuntu.deb`. La version est celle de la release qui les porte. Ainsi les liens `releases/latest/download/<nom>` du README et d'INSTALL.md donnent toujours la dernière version, et la page de release montre chaque fichier une seule fois. `latest.json` pointe vers les fichiers de son tag (`releases/download/<tag>/<nom>`).
 
 Écartés pour l'instant (Could, à la demande des joueurs) : `.exe` portable ou zip Windows (pas de mise à jour automatique, WebView2 non garanti), `.msi`, `.rpm`, Snap, Flatpak.
 

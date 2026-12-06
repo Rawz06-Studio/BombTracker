@@ -13,7 +13,7 @@ signatures="$(mktemp -d)"
 gh release download "$tag" --pattern '*.sig' --dir "$signatures"
 
 signature() {
-  local file="$signatures/BombTracker-${version}-$1.sig"
+  local file="$signatures/BombTracker-$1.sig"
   if [[ ! -f "$file" ]]; then
     echo "missing signature: $file" >&2
     exit 1
@@ -26,7 +26,7 @@ jq --null-input \
   --arg notes "$(gh release view "$tag" --json body --jq .body)" \
   --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
   --arg base "$base" \
-  --arg prefix "BombTracker-${version}" \
+  --arg prefix "BombTracker" \
   --arg mac "$(signature macOS.app.tar.gz)" \
   --arg windows "$(signature Windows-setup.exe)" \
   --arg linux "$(signature Linux.AppImage)" \
