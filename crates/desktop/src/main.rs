@@ -56,8 +56,8 @@ fn move_window(window: Window, place: WindowPlace) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn fit_window(window: Window, width: f64, height: f64) -> Result<(), String> {
-    window::fit_to(&window, width, height)
+fn fit_window(window: Window, width: f64, height: f64, keep_center: bool) -> Result<(), String> {
+    window::fit_to(&window, width, height, keep_center)
 }
 
 #[tauri::command]

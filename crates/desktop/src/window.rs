@@ -60,7 +60,15 @@ pub fn move_to(window: &Window, place: WindowPlace) -> Result<(), String> {
         window
             .set_position(Position::Physical(PhysicalPosition::new(place.x, place.y)))
             .map_err(|error| error.to_string())?;
-        keep_on_screen(window)
+        let outer: PhysicalSize<u32> = window.outer_size().map_err(|error| error.to_string())?;
+        keep_on_screen(
+            window,
+            WindowPlace {
+                width: outer.width,
+                height: outer.height,
+                ..place
+            },
+        )
     } else {
         window.center().map_err(|error| error.to_string())
     }
@@ -68,7 +76,10 @@ pub fn move_to(window: &Window, place: WindowPlace) -> Result<(), String> {
 
 /// Gives the window the size of the tracker, in logical pixels, and keeps the
 /// player from resizing it: layouts keep their size (docs/07-interface.md §5).
-pub fn fit_to(window: &Window, width: f64, height: f64) -> Result<(), String> {
+/// `keep_center`: the window shrinks or grows around its middle, so that a
+/// tracker opened from the home screen stays where the home window was.
+pub fn fit_to(window: &Window, width: f64, height: f64, keep_center: bool) -> Result<(), String> {
+    let before: WindowPlace = outer_place_of(window)?;
     window
         .set_resizable(false)
         .map_err(|error| error.to_string())?;
@@ -76,25 +87,64 @@ pub fn fit_to(window: &Window, width: f64, height: f64) -> Result<(), String> {
         width.max(f64::from(MIN_WIDTH)),
         height.max(f64::from(MIN_HEIGHT)),
     );
+    let inner_before: PhysicalSize<u32> = window.inner_size().map_err(|error| error.to_string())?;
     window
         .set_size(Size::Logical(size))
         .map_err(|error| error.to_string())?;
-    keep_on_screen(window)
+    // Some systems apply the new size later: it is computed, not read back.
+    let inner_after: PhysicalSize<u32> =
+        size.to_physical(window.scale_factor().map_err(|error| error.to_string())?);
+    let after: WindowPlace = resized(before, inner_before, inner_after, keep_center);
+    keep_on_screen(window, after)
+}
+
+/// `before` with its inner size going from `inner_before` to `inner_after`,
+/// around its middle or from its top left corner.
+fn resized(
+    before: WindowPlace,
+    inner_before: PhysicalSize<u32>,
+    inner_after: PhysicalSize<u32>,
+    keep_center: bool,
+) -> WindowPlace {
+    let grow_x: i64 = i64::from(inner_after.width) - i64::from(inner_before.width);
+    let grow_y: i64 = i64::from(inner_after.height) - i64::from(inner_before.height);
+    let width: u32 = u32::try_from(i64::from(before.width) + grow_x).unwrap_or(inner_after.width);
+    let height: u32 =
+        u32::try_from(i64::from(before.height) + grow_y).unwrap_or(inner_after.height);
+    let (x, y): (i64, i64) = if keep_center {
+        (
+            i64::from(before.x) - grow_x / 2,
+            i64::from(before.y) - grow_y / 2,
+        )
+    } else {
+        (i64::from(before.x), i64::from(before.y))
+    };
+    WindowPlace {
+        x: i32::try_from(x).unwrap_or(before.x),
+        y: i32::try_from(y).unwrap_or(before.y),
+        width,
+        height,
+    }
+}
+
+/// Where the window is and its size with its frame, in pixels of the screen.
+fn outer_place_of(window: &Window) -> Result<WindowPlace, String> {
+    let position: PhysicalPosition<i32> =
+        window.outer_position().map_err(|error| error.to_string())?;
+    let size: PhysicalSize<u32> = window.outer_size().map_err(|error| error.to_string())?;
+    Ok(WindowPlace {
+        x: position.x,
+        y: position.y,
+        width: size.width,
+        height: size.height,
+    })
 }
 
 /// Moves the window back inside the screen it is mostly on, when a new size
 /// made it go past an edge: a small tracker in the middle of the screen gives
 /// back a large home window that would end off screen.
-fn keep_on_screen(window: &Window) -> Result<(), String> {
-    let position: PhysicalPosition<i32> =
-        window.outer_position().map_err(|error| error.to_string())?;
-    let size: PhysicalSize<u32> = window.outer_size().map_err(|error| error.to_string())?;
-    let place: WindowPlace = WindowPlace {
-        x: position.x,
-        y: position.y,
-        width: size.width,
-        height: size.height,
-    };
+fn keep_on_screen(window: &Window, place: WindowPlace) -> Result<(), String> {
+    let current: WindowPlace = outer_place_of(window)?;
     let screens: Vec<Area> = window
         .available_monitors()
         .map_err(|error| error.to_string())?
@@ -102,7 +152,7 @@ fn keep_on_screen(window: &Window) -> Result<(), String> {
         .map(work_area_of)
         .collect();
     match inside_screen(place, &screens) {
-        Some((x, y)) if (x, y) != (place.x, place.y) => window
+        Some((x, y)) if (x, y) != (current.x, current.y) => window
             .set_position(Position::Physical(PhysicalPosition::new(x, y)))
             .map_err(|error| error.to_string()),
         Some(_) | None => Ok(()),
@@ -239,6 +289,31 @@ mod tests {
         };
         assert_eq!(inside_screen(home, &[SCREEN]), Some((1020, 380)));
         assert_eq!(inside_screen(place(100, 100), &[SCREEN]), Some((100, 100)));
+    }
+
+    #[test]
+    fn a_tracker_opened_from_home_keeps_the_middle_of_the_window() {
+        let home: WindowPlace = WindowPlace {
+            x: 500,
+            y: 200,
+            width: 962,
+            height: 712,
+        };
+        let tracker = resized(
+            home,
+            PhysicalSize::new(960, 680),
+            PhysicalSize::new(300, 400),
+            true,
+        );
+        assert_eq!((tracker.x, tracker.y), (830, 340));
+        assert_eq!((tracker.width, tracker.height), (302, 432));
+        let kept = resized(
+            home,
+            PhysicalSize::new(960, 680),
+            PhysicalSize::new(300, 400),
+            false,
+        );
+        assert_eq!((kept.x, kept.y), (500, 200));
     }
 
     #[test]

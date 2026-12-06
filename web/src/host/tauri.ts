@@ -40,8 +40,8 @@ const tauriWindow: WindowControl = {
     return invoke("move_window", { place });
   },
 
-  fitTo(width: number, height: number): Promise<void> {
-    return invoke("fit_window", { width, height });
+  fitTo(width: number, height: number, keepCenter: boolean): Promise<void> {
+    return invoke("fit_window", { width, height, keepCenter });
   },
 
   release(): Promise<void> {

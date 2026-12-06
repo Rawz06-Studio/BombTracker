@@ -365,6 +365,8 @@ async function start(): Promise<void> {
   // The other screens get back the window the player had there.
   let freePlace: WindowPlaceView | null = null;
   let fitted = { width: 0, height: 0 };
+  // Where a reopened session had its tracker, used once the tracker has its size.
+  let sessionPlace: WindowPlaceView | null = null;
   // One window change at a time, in the order asked.
   let windowQueue: Promise<void> = Promise.resolve();
   const queueWindow = (change: (control: WindowControl) => Promise<void>): void => {
@@ -384,8 +386,19 @@ async function start(): Promise<void> {
     if (size.width === 0 || (size.width === fitted.width && size.height === fitted.height)) {
       return;
     }
+    // Leaving the home screen, the tracker takes the middle of the home
+    // window; later changes of size keep its top left corner.
+    const fromHome = fitted.width === 0;
     fitted = size;
-    queueWindow((control) => control.fitTo(size.width, size.height));
+    const place = sessionPlace;
+    sessionPlace = null;
+    queueWindow(async (control) => {
+      await control.fitTo(size.width, size.height, fromHome && place === null);
+      if (place !== null) {
+        const now = await control.place();
+        await control.moveTo({ ...now, x: place.x, y: place.y });
+      }
+    });
   };
   new ResizeObserver(fitWindow).observe(tracker);
   const holdWindow = (): void =>
@@ -810,11 +823,9 @@ async function start(): Promise<void> {
   };
 
   const openRecent = async (session: RecentSessionView): Promise<void> => {
-    // The tracker gives the window its size; the session only keeps its place.
-    if (session.window && host.window !== null) {
-      const now = await host.window.place();
-      await host.window.moveTo({ ...session.window, width: now.width, height: now.height });
-    }
+    // The tracker gives the window its size; the session only keeps its place,
+    // put back once the tracker has its size.
+    sessionPlace = session.window ?? null;
     await navigation.go(trackerOf(session.id, session.room ?? null));
   };
 
