@@ -4,8 +4,9 @@
 import type { DownloadView, PackFilesInput, TextFile } from "./engine/tracker_wasm.js";
 import type { PackFile } from "./host/installed-packs.js";
 
-/** The official store; a build may point to a test registry instead. */
-const OFFICIAL_STORE = "https://rawz06-studio.github.io/bombtracker-packs/";
+/** The official store; a build may point to a test registry instead. GitHub
+ * Pages keeps the case of the repository's name in the address. */
+const OFFICIAL_STORE = "https://rawz06-studio.github.io/BombTracker-packs/";
 
 function storeBase(): string {
   const configured = import.meta.env.VITE_STORE_URL as string | undefined;

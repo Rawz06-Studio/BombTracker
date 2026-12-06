@@ -583,7 +583,7 @@ async function start(): Promise<void> {
       console.error(error);
       storeContent = {
         state: "failed",
-        message: "The store cannot be reached. Check the connection, then refresh.",
+        message: `The store cannot be reached (${String(error)}). Check the connection, then refresh.`,
       };
     }
     await showPacks();
