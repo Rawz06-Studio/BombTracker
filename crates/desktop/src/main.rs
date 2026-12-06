@@ -12,18 +12,21 @@ mod packs;
 mod protocol;
 mod rename;
 mod storage;
+mod store_install;
 mod update;
 mod window;
 
 use crate::dialog_window::{DialogRequest, PendingDialog};
 use crate::packs::{PackEntry, PackFilesOutput, PackFolders};
 use crate::storage::Storage;
+use crate::store_install::Installer;
 use crate::update::UpdateInfo;
 use crate::window::WindowPlace;
 use notify::{Event, RecursiveMode, Watcher};
 use std::fs;
 use std::path::PathBuf;
 use std::sync::Mutex;
+use tauri::ipc::{InvokeBody, Request};
 use tauri::{AppHandle, Emitter, Manager, State, Window, WindowEvent};
 
 /// The event sent to the web app when a file of a pack changes.
@@ -109,6 +112,40 @@ fn packs_folder(folders: State<'_, PackFolders>) -> String {
     folders.user.to_string_lossy().to_string()
 }
 
+/// Starts installing the pack `id` from the store.
+#[tauri::command]
+fn begin_pack_install(installer: State<'_, Installer>, id: String) -> Result<(), String> {
+    installer.begin(&id)
+}
+
+/// One file of a pack being installed: its bytes as the body, the pack and
+/// the path in the `pack` and `path` headers, escaped like a URL.
+#[tauri::command]
+fn write_pack_file(installer: State<'_, Installer>, request: Request<'_>) -> Result<(), String> {
+    let header = |name: &str| -> Result<String, String> {
+        let value: &str = request
+            .headers()
+            .get(name)
+            .and_then(|value| value.to_str().ok())
+            .ok_or_else(|| format!("The `{name}` of the file is missing."))?;
+        store_install::percent_decoded(value)
+    };
+    let InvokeBody::Raw(content) = request.body() else {
+        return Err("The file must be sent as bytes.".to_string());
+    };
+    installer.write(&header("pack")?, &header("path")?, content)
+}
+
+#[tauri::command]
+fn finish_pack_install(installer: State<'_, Installer>, id: String) -> Result<(), String> {
+    installer.finish(&id)
+}
+
+#[tauri::command]
+fn uninstall_pack(installer: State<'_, Installer>, id: String) -> Result<(), String> {
+    installer.uninstall(&id)
+}
+
 #[tauri::command]
 fn open_packs_folder(folders: State<'_, PackFolders>) -> Result<(), String> {
     packs::open_in_file_manager(&folders.user)
@@ -171,6 +208,14 @@ fn main() -> Result<(), tauri::Error> {
                 .map_err(|error| format!("Cannot move the RawZTracker folders: {error}"))?;
             let folders: PackFolders = pack_folders(app.handle())?;
             watch_packs(app.handle(), &folders)?;
+            app.manage(Installer {
+                staging: app
+                    .path()
+                    .document_dir()?
+                    .join(rename::DOCUMENTS_FOLDER)
+                    .join(".store"),
+                user: folders.user.clone(),
+            });
             app.manage(folders);
             app.manage(PendingDialog(Mutex::new(None)));
             app.manage(Storage {
@@ -212,6 +257,10 @@ fn main() -> Result<(), tauri::Error> {
             read_pack,
             packs_folder,
             open_packs_folder,
+            begin_pack_install,
+            write_pack_file,
+            finish_pack_install,
+            uninstall_pack,
             load_recent,
             save_recent,
             load_settings,

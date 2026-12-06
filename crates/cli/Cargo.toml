@@ -14,5 +14,8 @@ path = "src/main.rs"
 workspace = true
 
 [dependencies]
+# Writes the store's index.json (docs/06 §8), already used by tracker-protocol.
+serde_json = "1.0.154"
+tracker-protocol = { path = "../protocol" }
 tracker-pack = { path = "../pack" }
 tracker-domain = { path = "../domain" }

@@ -137,6 +137,33 @@ export function section(
   return created;
 }
 
+/** A choice between a few views, such as the tabs of a screen. */
+export function tabs<T extends string>(
+  options: { value: T; label: string }[],
+  active: T,
+  choose: (value: T) => void,
+): HTMLElement {
+  const bar = element(
+    "div",
+    "inline-flex gap-1 self-start rounded-control bg-ink-900 p-1 ring-1 ring-inset ring-white/[0.06]",
+  );
+  bar.setAttribute("role", "tablist");
+  for (const option of options) {
+    const selected = option.value === active;
+    const tab = element(
+      "button",
+      `h-8 rounded-[calc(var(--radius-control)-0.125rem)] px-4 text-sm cursor-pointer ${MOTION} ${FOCUS} ${selected ? "bg-ink-700 text-fg shadow-card" : "text-fg-muted hover:text-fg hover:bg-white/5"}`,
+      option.label,
+    );
+    tab.type = "button";
+    tab.setAttribute("role", "tab");
+    tab.setAttribute("aria-selected", String(selected));
+    tab.addEventListener("click", () => choose(option.value));
+    bar.append(tab);
+  }
+  return bar;
+}
+
 /** A quiet line for an empty list, a loading state or a problem. */
 export function note(text: string, tone: "muted" | "danger" = "muted"): HTMLElement {
   return element(

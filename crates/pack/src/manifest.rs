@@ -3,6 +3,7 @@
 use crate::diagnostic::{Diagnostics, Position};
 use crate::read::{self, MapReader};
 use crate::yaml::{Node, Value};
+use tracker_application::store::Version;
 use tracker_domain::id::{Identifier, PackId};
 
 /// The manifest file name, at the root of every pack.
@@ -44,15 +45,11 @@ impl Requirement {
     /// version, since a new major one breaks the packs that use it
     /// (docs/03-rules.md §7.2), and no older than the minimum.
     pub fn accepts(&self, version: &str) -> bool {
-        let numbers: Vec<u32> = version
-            .split('.')
-            .map(|part| part.parse::<u32>().unwrap_or(0))
-            .collect();
-        let at = |list: &[u32], index: usize| -> u32 { list.get(index).copied().unwrap_or(0) };
-        if at(&numbers, 0) != at(&self.minimum, 0) {
-            return false;
+        // The store follows the same rule (docs/06-architecture.md §8).
+        match (Version::parse(version), Version::parse(&self.written)) {
+            (Some(found), Some(minimum)) => found.meets(&minimum),
+            (Some(_) | None, None) | (None, Some(_)) => false,
         }
-        (at(&numbers, 1), at(&numbers, 2)) >= (at(&self.minimum, 1), at(&self.minimum, 2))
     }
 }
 

@@ -8,6 +8,7 @@
 pub mod client;
 pub mod message;
 pub mod state;
+pub mod store;
 
 /// The version of the protocol (docs/03-rules.md §7.3). Increase it when
 /// messages change in a way an older client cannot read.

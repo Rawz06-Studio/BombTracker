@@ -1,7 +1,9 @@
-//! Command line tool: validate packs, write the JSON schemas.
+//! Command line tool: validate packs, write the JSON schemas, build the store.
 //!
 //! Layer 4 of the Clean Architecture (docs/03-rules.md §2.3). Used by pack
 //! authors and by the CI of the store (docs/06-architecture.md §8).
+
+mod index;
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -14,7 +16,10 @@ use tracker_pack::pack::{PackReport, read_packs};
 const USAGE: &str = "\
 Usage:
   tracker validate <pack folder>...   Check packs and print every problem
-  tracker schema <folder>             Write the JSON schemas of pack files";
+  tracker schema <folder>             Write the JSON schemas of pack files
+  tracker index <out folder> <pack folder>... [--with <pack folder>...]
+                                      Build the pack store: index.json and the files
+                                      of each pack; packs after --with are only read";
 
 /// The JSON schemas, embedded so that the tool works anywhere.
 const SCHEMAS: [(&str, &str); 7] = [
@@ -57,6 +62,10 @@ fn main() -> ExitCode {
     match command {
         Some("validate") if !rest.is_empty() => validate(rest),
         Some("schema") if rest.len() == 1 => write_schemas(rest),
+        Some("index") => index::run(rest).unwrap_or_else(|| {
+            eprintln!("{USAGE}");
+            ExitCode::from(2)
+        }),
         Some(_) | None => {
             eprintln!("{USAGE}");
             ExitCode::from(2)

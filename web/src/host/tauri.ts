@@ -24,6 +24,7 @@ import type {
   UpdateInfo,
   WindowControl,
 } from "./host.js";
+import type { PackFile } from "./installed-packs.js";
 
 /** A pack folder on the disk, as the `list_packs` command returns it. */
 interface DiskPack extends PackListing {
@@ -229,6 +230,21 @@ export const tauriHost: Host = {
 
   savePresetFile(name: string, content: string): Promise<string> {
     return invoke<string>("save_preset", { name, content });
+  },
+
+  async installPack(id: string, files: PackFile[]): Promise<void> {
+    await invoke("begin_pack_install", { id });
+    // One file at a time, as bytes: no JSON array of numbers for images.
+    for (const file of files) {
+      await invoke("write_pack_file", file.bytes, {
+        headers: { pack: encodeURIComponent(id), path: encodeURIComponent(file.path) },
+      });
+    }
+    await invoke("finish_pack_install", { id });
+  },
+
+  uninstallPack(id: string): Promise<void> {
+    return invoke("uninstall_pack", { id });
   },
 
   watchPacks(changed: (packId: string) => void): void {

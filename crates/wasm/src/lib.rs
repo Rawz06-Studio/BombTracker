@@ -11,6 +11,7 @@ mod preset_file;
 mod room;
 mod save;
 mod settings;
+pub mod store;
 
 use crate::dto::{
     BindInput, DiagnosticSeverity, DiagnosticView, EdgeName, HintCatalogResult, HintCatalogView,

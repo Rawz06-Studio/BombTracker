@@ -9,6 +9,13 @@ import type {
   TextFile,
 } from "../engine/tracker_wasm.js";
 import type { Host, PackListing } from "./host.js";
+import {
+  forgetPack,
+  type PackFile,
+  storedPack,
+  storedPacks,
+  storePack,
+} from "./installed-packs.js";
 
 /** One pack and its files, as /packs/index.json lists them. */
 interface ServedPack {
@@ -67,6 +74,38 @@ async function servedPacks(): Promise<ServedPack[]> {
   return JSON.parse(await fetchText("/packs/index.json")) as ServedPack[];
 }
 
+/** The URLs of the files of installed packs, by `pack/path`; made when the
+ * pack is read, since `assetUrl` must answer at once. */
+const installedUrls = new Map<string, string>();
+
+function forgetUrls(packId: string): void {
+  for (const [key, url] of installedUrls) {
+    if (key.startsWith(`${packId}/`)) {
+      URL.revokeObjectURL(url);
+      installedUrls.delete(key);
+    }
+  }
+}
+
+const decoder = new TextDecoder();
+
+/** An installed pack's files, in the shape the engine reads. */
+function installedFiles(packId: string, files: PackFile[]): PackFilesInput {
+  forgetUrls(packId);
+  const texts: TextFile[] = [];
+  for (const file of files) {
+    if (file.path.endsWith(".yaml")) {
+      texts.push({ path: file.path, content: decoder.decode(file.bytes) });
+    } else {
+      installedUrls.set(
+        `${packId}/${file.path}`,
+        URL.createObjectURL(new Blob([file.bytes as BlobPart])),
+      );
+    }
+  }
+  return { paths: files.map((file) => file.path), texts };
+}
+
 export const webHost: Host = {
   dialogs: null,
   // The browser's window belongs to the player.
@@ -75,8 +114,22 @@ export const webHost: Host = {
   updates: null,
 
   async listPacks(): Promise<PackListing[]> {
-    // The packs of the web version are the ones its server offers.
-    return (await servedPacks()).map((pack) => ({ id: pack.id, source: "official" }));
+    // The packs its server offers, and those installed from the store, which
+    // replace a served pack of the same id.
+    const installed = new Set((await storedPacks()).map((pack) => pack.id));
+    const served: PackListing[] = (await servedPacks())
+      .filter((pack) => !installed.has(pack.id))
+      .map((pack) => ({ id: pack.id, source: "official" }));
+    return [...served, ...[...installed].map((id): PackListing => ({ id, source: "user" }))];
+  },
+
+  async installPack(id: string, files: PackFile[]): Promise<void> {
+    await storePack({ id, files });
+  },
+
+  async uninstallPack(id: string): Promise<void> {
+    forgetUrls(id);
+    await forgetPack(id);
   },
 
   async packsFolder(): Promise<string | null> {
@@ -88,6 +141,10 @@ export const webHost: Host = {
   },
 
   async readPackFiles(packId: string): Promise<PackFilesInput> {
+    const installed = await storedPack(packId);
+    if (installed !== null) {
+      return installedFiles(packId, installed.files);
+    }
     const pack = (await servedPacks()).find((served) => served.id === packId);
     if (pack === undefined) {
       throw new Error(`No pack called ${packId}.`);
@@ -103,6 +160,10 @@ export const webHost: Host = {
   },
 
   assetUrl(asset: AssetRef): string {
+    const installed = installedUrls.get(`${asset.pack}/${asset.path}`);
+    if (installed !== undefined) {
+      return installed;
+    }
     const path = asset.path.split("/").map(encodeURIComponent).join("/");
     return `/packs/${encodeURIComponent(asset.pack)}/${path}`;
   },

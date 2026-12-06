@@ -18,6 +18,7 @@ import initEngine, {
   engineVersion,
   forgetSession,
   type InputEvent,
+  type InstalledPacksInput,
   type JoinModeName,
   type RecentSessions,
   type RecentSessionView,
@@ -44,7 +45,7 @@ import { showDiagnostics } from "./renderer/diagnostics.js";
 import { listenToHintSheets, markSelection } from "./renderer/hint-sheet.js";
 import { renderHome } from "./renderer/home.js";
 import { listenToInputs } from "./renderer/inputs.js";
-import { renderPacks } from "./renderer/packs.js";
+import { type PacksTab, renderPacks, type StoreContent } from "./renderer/packs.js";
 import { render, trackerSize } from "./renderer/render.js";
 import { type JoinRequest, type RoomDialog, refusalText } from "./renderer/room-dialog.js";
 import { renderSettings } from "./renderer/settings.js";
@@ -56,6 +57,7 @@ import {
   roomLink,
   roomServerUrl,
 } from "./room.js";
+import { downloadPack, filesInput, storeIndex, storeUrl } from "./store.js";
 
 /** The pack loaded first: its first preset is what "New tracker" opens. */
 const DEFAULT_PACK = "oot";
@@ -552,13 +554,118 @@ async function start(): Promise<void> {
     );
   };
 
+  /** The packs the player has, for the store's rules. */
+  const installedPacks = (): InstalledPacksInput => ({
+    packs: engine.packStatuses().packs.map((pack) => ({
+      id: pack.folder,
+      version: pack.version,
+      source: sources.get(pack.folder) ?? "user",
+    })),
+  });
+
+  let packsTab: PacksTab = "installed";
+  let storeText: string | null = null;
+  let storeContent: StoreContent = { state: "loading" };
+  const storeBusy = new Set<string>();
+
+  /** Downloads the store's list again, then shows it. */
+  const refreshStore = async (): Promise<void> => {
+    storeContent = { state: "loading" };
+    await showPacks();
+    try {
+      storeText = await storeIndex();
+      const view = engine.storeView(storeText, installedPacks());
+      storeContent =
+        view.error === undefined || view.error === null
+          ? { state: "ready", cards: view.packs, busy: storeBusy }
+          : { state: "failed", message: view.error };
+    } catch (error: unknown) {
+      console.error(error);
+      storeContent = {
+        state: "failed",
+        message: "The store cannot be reached. Check the connection, then refresh.",
+      };
+    }
+    await showPacks();
+  };
+
+  /** The cards again, after a pack was installed or uninstalled. */
+  const redrawStore = (): void => {
+    if (storeText !== null) {
+      const view = engine.storeView(storeText, installedPacks());
+      storeContent = { state: "ready", cards: view.packs, busy: storeBusy };
+    }
+  };
+
+  /** Installs `id` and the packs it needs, each checked before it is kept. */
+  const installFromStore = async (id: string): Promise<void> => {
+    if (storeText === null) {
+      return;
+    }
+    const plan = engine.storePlan(storeText, id, installedPacks());
+    if (plan.error) {
+      await tell(plan.error);
+      return;
+    }
+    storeBusy.add(id);
+    refreshScreen();
+    try {
+      for (const pack of plan.packs) {
+        const files = await downloadPack(pack);
+        const check = engine.checkPack(filesInput(files));
+        if (!check.ok) {
+          const shown = check.diagnostics.slice(0, 3).map((diagnostic) => diagnostic.fullText);
+          await tell(`${pack.name} has errors and was not installed.\n\n${shown.join("\n\n")}`);
+          return;
+        }
+        await host.installPack(pack.id, files);
+        sources.set(pack.id, "user");
+        await load(pack.id);
+      }
+    } catch (error: unknown) {
+      await tell(`The pack could not be installed: ${String(error)}`);
+    } finally {
+      storeBusy.delete(id);
+      redrawStore();
+      refreshScreen();
+    }
+  };
+
+  const uninstallFromStore = async (id: string): Promise<void> => {
+    const refusal = engine.uninstallRefusal(id, installedPacks());
+    if (refusal) {
+      await tell(refusal);
+      return;
+    }
+    if (
+      !(await confirmAction(`Uninstall ${id}? Trackers that use it will not open.`, "Uninstall"))
+    ) {
+      return;
+    }
+    try {
+      await host.uninstallPack(id);
+    } catch (error: unknown) {
+      await tell(`The pack could not be uninstalled: ${String(error)}`);
+      return;
+    }
+    // The engine cannot forget a loaded pack: the app starts again without it,
+    // on the same screen.
+    window.location.reload();
+  };
+
   const showPacks = async (): Promise<void> => {
     refreshScreen = () => {
       showPacks().catch((error: unknown) => console.error(error));
     };
     renderPacks(
       home,
-      { packs: engine.packStatuses().packs, sources, folder: await host.packsFolder() },
+      {
+        tab: packsTab,
+        store: storeContent,
+        packs: engine.packStatuses().packs,
+        sources,
+        folder: await host.packsFolder(),
+      },
       {
         back: () => navigation.back(),
         home: () => goHome(),
@@ -572,6 +679,14 @@ async function start(): Promise<void> {
             .openPacksFolder()
             .catch((error: unknown) => tell(`Cannot open the folder: ${String(error)}`));
         },
+        showTab: (tab) => {
+          packsTab = tab;
+          const work = tab === "store" ? refreshStore() : showPacks();
+          work.catch((error: unknown) => console.error(error));
+        },
+        install: (id) => void installFromStore(id),
+        uninstall: (id) => void uninstallFromStore(id),
+        storeFile: (relative) => storeUrl(relative),
       },
     );
   };

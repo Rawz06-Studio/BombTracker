@@ -4813,8 +4813,10 @@ dependencies = [
 name = "tracker-cli"
 version = "0.17.59"
 dependencies = [
+ "serde_json",
  "tracker-domain",
  "tracker-pack",
+ "tracker-protocol",
 ]
 
 [[package]]

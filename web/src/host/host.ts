@@ -8,6 +8,7 @@ import type {
   SettingsSave,
   WindowPlaceView,
 } from "../engine/tracker_wasm.js";
+import type { PackFile } from "./installed-packs.js";
 
 /** A pack the host can open. */
 export interface PackListing {
@@ -100,6 +101,11 @@ export interface Host {
   packsFolder(): Promise<string | null>;
   /** Shows the packs folder in the file manager. */
   openPacksFolder(): Promise<void>;
+  /** Installs a pack downloaded from the store, in place of the installed
+   * one of the same id (docs/06-architecture.md §8). */
+  installPack(id: string, files: PackFile[]): Promise<void>;
+  /** Removes a pack the player added. */
+  uninstallPack(id: string): Promise<void>;
   /** Calls `changed` with the pack id each time a file of a pack changes. */
   watchPacks(changed: (packId: string) => void): void;
   /** The player's settings, if they were ever saved. */

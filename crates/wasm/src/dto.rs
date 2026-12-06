@@ -33,6 +33,14 @@ pub struct LoadResult {
     pub diagnostics: Vec<DiagnosticView>,
 }
 
+/// A downloaded pack, read but not kept: its errors, if any.
+#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct CheckResult {
+    pub ok: bool,
+    pub diagnostics: Vec<DiagnosticView>,
+}
+
 /// One error or warning, ready to display.
 #[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
 #[serde(rename_all = "camelCase")]

@@ -40,6 +40,9 @@ pub struct LoadedPack {
     pub presets: Vec<Preset>,
     /// The artwork of the pack on the home screen, if it has one.
     pub illustration: Option<Image>,
+    /// The packs it needs, as `pack.yaml` writes them; the store installs
+    /// them with it (docs/06-architecture.md §8).
+    pub requires: Vec<Requirement>,
 }
 
 /// The result of reading a pack: the pack if it has no error, and every
@@ -219,6 +222,7 @@ fn read_everything(
         themes,
         presets,
         illustration,
+        requires: manifest.requires,
     })
 }
 
