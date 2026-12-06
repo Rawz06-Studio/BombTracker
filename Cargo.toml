@@ -16,6 +16,7 @@ members = [
 version = "0.23.71"
 edition = "2024"
 rust-version = "1.99"
+license = "MIT"
 
 # Rules from docs/03-rules.md §3 and §5, checked by the compiler and clippy.
 [workspace.lints.rust]

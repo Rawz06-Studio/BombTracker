@@ -146,7 +146,7 @@ Le code doit pouvoir être lu par quelqu'un qui débute en Rust. Quand une écri
 
 ### 6.0 Open source et point de départ [A]
 
-- Le projet sera **open source** (licence à choisir).
+- Le projet est **open source**. ~~Licence à choisir~~ → [A] **MIT** pour le tracker (`LICENSE`) : n'importe qui peut reprendre le code, à condition de garder la mention qu'il vient de BombTracker (le copyright de RawZ06). Les packs du registre sont sous **CC0** : chacun en fait ce qu'il veut, avec les crédits de LinSoraK (gabarits LinSoTracker repris) et de ZorroDisco (trackers Compact). Les images des jeux appartiennent à Nintendo : elles ne sont pas couvertes par ces licences et sont utilisées dans le cadre d'un outil de fans, non commercial, comme les wikis.
 - L'historique actuel (cahier des charges, premiers essais) est **provisoire**. Quand le projet sera publiable, tout l'historique sera **réduit à un seul commit de départ**, et les règles ci-dessous s'appliqueront à partir de ce point.
 - [A] **Phase pré-alpha** : pendant toute la **0.x**, jusqu'à la **1.0.0-rc**, on pousse directement sur `main`, sans PR, sans review et sans release. Les cartes du kanban passent quand même par *In Progress* puis *To Test*.
 - [A] À la 1.0.0-rc, RawZ06 réduit l'historique **à la main** ; la première review, la première PR et la première release (lancée à la main) ouvrent les cycles normaux décrits ci-dessous.

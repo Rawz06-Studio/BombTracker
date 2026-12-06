@@ -79,6 +79,17 @@ Work is tracked in GitHub issues and on the
 [project board](https://github.com/orgs/Rawz06-Studio/projects/3).
 AI agents and new contributors start with [`AGENTS.md`](AGENTS.md).
 
+## Licence
+
+BombTracker is under the [MIT licence](LICENSE): anyone may reuse, change and
+share it, as long as they keep the copyright notice that says it comes from
+BombTracker.
+
+The packs of the [pack store](https://github.com/Rawz06-Studio/BombTracker-packs)
+have their own licence, written there. The game images they show belong to
+Nintendo, not to this project. BombTracker is a non-commercial fan tool,
+not affiliated with or endorsed by Nintendo.
+
 ## How AI is used
 
 BombTracker is built with an AI coding assistant. Here is what that means.

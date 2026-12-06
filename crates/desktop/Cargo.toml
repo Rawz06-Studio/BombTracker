@@ -4,6 +4,7 @@ description = "Desktop application: windows, files, menus and updates around the
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
 publish = false
 
 [lints]

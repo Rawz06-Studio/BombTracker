@@ -4,6 +4,7 @@ description = "Use cases and the ports the engine needs from the outside."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
 publish = false
 
 [lints]

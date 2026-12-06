@@ -4,6 +4,7 @@ description = "WebAssembly entry point exposed to the TypeScript renderer."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
 publish = false
 
 [lib]
