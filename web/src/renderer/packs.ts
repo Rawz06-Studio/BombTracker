@@ -1,6 +1,18 @@
 // The packs screen (docs/07-interface.md §3.9): the installed packs and how
 // their last reading went. The engine keeps the statuses; this file draws them.
 import type { PackStatusView } from "../engine/tracker_wasm.js";
+import {
+  type BadgeTone,
+  badge,
+  button,
+  card,
+  element,
+  note,
+  problemText,
+  screen,
+  screenHeader,
+  section,
+} from "../ui/components.js";
 import { brandTitle } from "./brand.js";
 
 export interface PacksContent {
@@ -17,19 +29,6 @@ export interface PacksActions {
   home(): void;
   reload(): void;
   openFolder(): void;
-}
-
-function create<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className: string,
-  text?: string,
-): HTMLElementTagNameMap[K] {
-  const element = document.createElement(tag);
-  element.className = className;
-  if (text !== undefined) {
-    element.textContent = text;
-  }
-  return element;
 }
 
 function plural(count: number, word: string): string {
@@ -52,77 +51,86 @@ function statusText(pack: PackStatusView): { text: string; state: string } {
   return { text: "OK", state: "ok" };
 }
 
+const STATUS_TONES: Record<string, BadgeTone> = {
+  error: "danger",
+  warning: "warning",
+  ok: "success",
+};
+
 function packCard(pack: PackStatusView, source: "official" | "user" | undefined): HTMLElement {
-  const card = create("article", "pack-card");
-  const title = create("div", "pack-title");
-  title.append(create("span", "pack-name", pack.name ?? pack.folder));
+  const box = card();
+  box.classList.add("flex", "flex-col", "gap-2", "p-4");
+  const title = element("div", "flex flex-wrap items-center gap-2");
+  title.append(element("span", "font-semibold", pack.name ?? pack.folder));
   if (pack.version) {
-    title.append(create("span", "pack-version", `v${pack.version}`));
+    title.append(element("span", "text-xs tabular-nums text-fg-subtle", `v${pack.version}`));
   }
   if (source !== undefined) {
-    title.append(create("span", `pack-badge pack-badge-${source}`, source));
+    title.append(badge(source, source === "official" ? "accent" : "neutral"));
   }
-  card.append(title);
+  box.append(title);
   if (pack.authors.length > 0) {
-    card.append(create("span", "pack-authors", `by ${pack.authors.join(", ")}`));
+    box.append(element("span", "text-xs text-fg-subtle", `by ${pack.authors.join(", ")}`));
   }
   if (pack.description) {
-    card.append(create("p", "pack-description", pack.description));
+    box.append(element("p", "text-sm text-fg-muted", pack.description));
   }
   const status = statusText(pack);
-  const line = create("span", `pack-status pack-status-${status.state}`, `● ${status.text}`);
+  const state = badge(status.text, STATUS_TONES[status.state] ?? "neutral");
   if (pack.diagnostics.length === 0) {
-    card.append(line);
-    return card;
+    box.append(element("div", "pt-1"));
+    box.lastElementChild?.append(state);
+    return box;
   }
-  const details = create("details", "pack-diagnostics");
-  const summary = create("summary", "");
-  summary.append(line);
-  details.append(
-    summary,
+  const details = element("details", "group pt-1");
+  const summary = element(
+    "summary",
+    "flex cursor-pointer list-none items-center gap-2 text-xs text-fg-subtle hover:text-fg-muted",
+  );
+  summary.append(state, element("span", "", "Show the messages"));
+  const messages = element("div", "mt-2 flex flex-col gap-2");
+  messages.append(
     ...pack.diagnostics.map((diagnostic) =>
-      create("pre", `diagnostic diagnostic-${diagnostic.severity}`, diagnostic.fullText),
+      problemText(diagnostic.fullText, diagnostic.severity === "error" ? "error" : "warning"),
     ),
   );
-  card.append(details);
-  return card;
+  details.append(summary, messages);
+  box.append(details);
+  return box;
 }
 
 export function renderPacks(
-  element: HTMLElement,
+  target: HTMLElement,
   content: PacksContent,
   actions: PacksActions,
 ): void {
-  const back = create("button", "home-action", "← Back");
-  back.type = "button";
-  back.addEventListener("click", actions.back);
-  const header = create("header", "home-header");
-  header.append(brandTitle("Packs", actions.home), back);
+  const header = screenHeader(
+    brandTitle("Packs", actions.home),
+    button("Back", actions.back, { variant: "ghost", icon: "←" }),
+  );
 
-  const list = create("div", "pack-list");
+  const list = element("div", "grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-3");
   list.append(...content.packs.map((pack) => packCard(pack, content.sources.get(pack.folder))));
 
-  const reload = create("button", "home-action", "⟳ Reload packs");
-  reload.type = "button";
-  reload.addEventListener("click", actions.reload);
-  const buttons = create("div", "home-actions");
-  buttons.append(reload);
-  const footer = create("section", "home-section");
+  const tools: HTMLElement[] = [
+    button("Reload", actions.reload, { variant: "ghost", size: "sm", icon: "⟳" }),
+  ];
   if (content.folder !== null) {
-    const open = create("button", "home-action", "Open packs folder");
-    open.type = "button";
-    open.addEventListener("click", actions.openFolder);
-    buttons.append(open);
-    footer.append(
-      create("p", "settings-help", `Add a pack by copying its folder into ${content.folder}.`),
+    tools.push(button("Open folder", actions.openFolder, { variant: "ghost", size: "sm" }));
+  }
+  const installed = section(
+    "Installed",
+    tools,
+    content.packs.length > 0 ? list : note("No pack found."),
+  );
+  if (content.folder !== null) {
+    installed.append(
+      element(
+        "p",
+        "text-xs text-fg-subtle",
+        `Add a pack by copying its folder into ${content.folder}.`,
+      ),
     );
   }
-  footer.prepend(buttons);
-
-  const body = create("div", "home-body");
-  body.append(
-    content.packs.length > 0 ? list : create("p", "home-empty", "No pack found."),
-    footer,
-  );
-  element.replaceChildren(header, body);
+  target.replaceChildren(screen(header, installed));
 }

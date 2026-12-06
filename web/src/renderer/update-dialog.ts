@@ -1,19 +1,7 @@
 // The "Update available" window (docs/07-interface.md §3.11): the new version,
 // its release notes, then Later or Install & restart.
 import type { UpdateInfo } from "../host/host.js";
-
-function create<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className: string,
-  text?: string,
-): HTMLElementTagNameMap[K] {
-  const element = document.createElement(tag);
-  element.className = className;
-  if (text !== undefined) {
-    element.textContent = text;
-  }
-  return element;
-}
+import { button, dialogShell, element } from "../ui/components.js";
 
 /** Markdown links and emphasis written as plain text. */
 function plain(text: string): string {
@@ -35,13 +23,13 @@ export function notesElements(notes: string): HTMLElement[] {
     const item = /^\s*[-*]\s+(.*)$/.exec(line);
     if (heading) {
       list = null;
-      elements.push(create("h3", "update-heading", plain(heading[1] ?? "")));
+      elements.push(element("h3", "mt-2 text-sm font-semibold text-fg", plain(heading[1] ?? "")));
     } else if (item) {
       if (list === null) {
-        list = create("ul", "update-list");
+        list = element("ul", "flex list-disc flex-col gap-1 pl-5 text-sm text-fg-muted");
         elements.push(list);
       }
-      list.append(create("li", "", plain(item[1] ?? "")));
+      list.append(element("li", "", plain(item[1] ?? "")));
     }
   }
   return elements;
@@ -53,49 +41,42 @@ export interface UpdateActions {
 }
 
 export function openUpdateDialog(update: UpdateInfo, actions: UpdateActions): void {
-  const dialog = create("dialog", "room-dialog update-dialog");
-  dialog.append(
-    create("h2", "", "Update available"),
-    create(
+  const { dialog, form, buttons } = dialogShell("Update available");
+  dialog.classList.add("update-dialog");
+  form.append(
+    element(
       "p",
-      "update-versions",
+      "text-sm text-fg-muted",
       `BombTracker ${update.version} (you have ${update.currentVersion})`,
     ),
   );
-  const notes = create("div", "update-notes");
+  const notes = element("div", "flex max-h-[45vh] flex-col gap-1 overflow-auto");
   notes.append(...notesElements(update.notes ?? ""));
   if (notes.childElementCount > 0) {
-    dialog.append(notes);
+    form.append(notes);
   }
-  const message = create("p", "room-dialog-error");
+  const message = element("p", "rounded-control bg-danger/10 px-3 py-2 text-sm text-danger");
   message.hidden = true;
-  const later = create("button", "", "Later");
-  later.type = "button";
-  const install = create("button", "update-install", "Install & restart");
-  install.type = "button";
-  const buttons = create("div", "update-buttons");
+  const later = button("Later", () => dialog.close(), { variant: "ghost" });
+  const install = button(
+    "Install & restart",
+    () => {
+      install.disabled = true;
+      later.disabled = true;
+      install.textContent = "Downloading…";
+      message.hidden = true;
+      actions.install().catch((error: unknown) => {
+        install.disabled = false;
+        later.disabled = false;
+        install.textContent = "Try again";
+        message.textContent = String(error);
+        message.hidden = false;
+      });
+    },
+    { variant: "primary" },
+  );
   buttons.append(later, install);
-  dialog.append(message, buttons);
-
-  const close = (): void => {
-    dialog.close();
-    dialog.remove();
-  };
-  later.addEventListener("click", close);
-  dialog.addEventListener("cancel", close);
-  install.addEventListener("click", () => {
-    install.disabled = true;
-    later.disabled = true;
-    install.textContent = "Downloading…";
-    message.hidden = true;
-    actions.install().catch((error: unknown) => {
-      install.disabled = false;
-      later.disabled = false;
-      install.textContent = "Try again";
-      message.textContent = String(error);
-      message.hidden = false;
-    });
-  });
+  form.append(message, buttons);
   document.body.append(dialog);
   dialog.showModal();
 }

@@ -2,6 +2,17 @@
 // from nothing, tick the layouts, then start. The engine builds the
 // composition from these choices; this file only keeps what is ticked.
 import type { PackLayoutsView, PresetView } from "../engine/tracker_wasm.js";
+import {
+  button,
+  card,
+  checkbox,
+  element,
+  field,
+  screen,
+  screenHeader,
+  section,
+  select,
+} from "../ui/components.js";
 import { brandTitle } from "./brand.js";
 
 export interface CompositionContent {
@@ -23,35 +34,8 @@ export interface CompositionActions {
   saveAsPreset(choice: CompositionChoice): void;
 }
 
-function create<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className: string,
-  text?: string,
-): HTMLElementTagNameMap[K] {
-  const element = document.createElement(tag);
-  element.className = className;
-  if (text !== undefined) {
-    element.textContent = text;
-  }
-  return element;
-}
-
-function presetSelect(presets: PresetView[], selected: string | null): HTMLSelectElement {
-  const select = create("select", "compose-preset");
-  const none = create("option", "", "None");
-  none.value = "";
-  select.append(none);
-  for (const preset of presets) {
-    const option = create("option", "", `${preset.name} (${preset.packName})`);
-    option.value = preset.id;
-    option.selected = preset.id === selected;
-    select.append(option);
-  }
-  return select;
-}
-
 export function renderComposition(
-  element: HTMLElement,
+  target: HTMLElement,
   content: CompositionContent,
   actions: CompositionActions,
 ): void {
@@ -64,48 +48,52 @@ export function renderComposition(
     layouts: allLayouts.filter((id) => ticked.has(id)),
   });
 
-  const back = create("button", "home-action compose-back", "← Back");
-  back.type = "button";
-  back.addEventListener("click", actions.back);
-  const header = create("header", "home-header");
-  header.append(brandTitle("New tracker", actions.home), back);
+  const header = screenHeader(
+    brandTitle("New tracker", actions.home),
+    button("Back", actions.back, { variant: "ghost", icon: "←" }),
+  );
 
-  const select = presetSelect(content.presets, preset);
-  const presetLine = create("label", "compose-line", "Start from preset ");
-  presetLine.append(select);
+  const presetPicker = select(
+    [
+      { value: "", label: "None" },
+      ...content.presets.map((one) => ({
+        value: one.id,
+        label: `${one.name} (${one.packName})`,
+      })),
+    ],
+    preset ?? "",
+  );
+  const presetField = field(
+    "Start from preset",
+    presetPicker,
+    "Choosing a preset ticks exactly its layouts.",
+  );
+  presetField.classList.add("max-w-md");
 
   const checkboxes = new Map<string, HTMLInputElement>();
-  const packs = create("div", "compose-packs");
+  const packs = element("div", "grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3");
   for (const pack of content.packs) {
-    const line = create("fieldset", "compose-pack");
-    line.append(create("legend", "compose-pack-name", pack.packName));
+    const box = card();
+    box.classList.add("flex", "flex-col", "gap-1", "p-3");
+    box.append(element("h3", "px-3 pb-1 pt-1 text-sm font-semibold text-fg-muted", pack.packName));
     for (const layout of pack.layouts) {
-      const label = create("label", "compose-layout");
-      const checkbox = create("input", "");
-      checkbox.type = "checkbox";
-      checkbox.checked = ticked.has(layout.id);
-      checkbox.addEventListener("change", () => {
-        if (checkbox.checked) {
+      const { line, input } = checkbox(layout.name, ticked.has(layout.id), (checked) => {
+        if (checked) {
           ticked.add(layout.id);
         } else {
           ticked.delete(layout.id);
         }
         update();
       });
-      checkboxes.set(layout.id, checkbox);
-      label.append(checkbox, ` ${layout.name}`);
-      line.append(label);
+      checkboxes.set(layout.id, input);
+      box.append(line);
     }
-    packs.append(line);
+    packs.append(box);
   }
 
-  const save = create("button", "home-action", "Save as preset…");
-  save.type = "button";
-  save.addEventListener("click", () => actions.saveAsPreset(choice()));
-  const start = create("button", "home-action compose-start", "Start ▸");
-  start.type = "button";
-  start.addEventListener("click", () => actions.start(choice()));
-  const footer = create("div", "home-actions compose-actions");
+  const save = button("Save as preset…", () => actions.saveAsPreset(choice()));
+  const start = button("Start", () => actions.start(choice()), { variant: "primary", icon: "▸" });
+  const footer = element("div", "flex flex-wrap justify-end gap-2");
   footer.append(save, start);
 
   const update = (): void => {
@@ -114,23 +102,21 @@ export function renderComposition(
     save.disabled = empty;
   };
 
-  select.addEventListener("change", () => {
-    preset = select.value === "" ? null : select.value;
+  presetPicker.addEventListener("change", () => {
+    preset = presetPicker.value === "" ? null : presetPicker.value;
     const chosen = content.presets.find((candidate) => candidate.id === preset);
     if (chosen !== undefined) {
       ticked.clear();
       for (const id of chosen.layouts) {
         ticked.add(id);
       }
-      for (const [id, checkbox] of checkboxes) {
-        checkbox.checked = ticked.has(id);
+      for (const [id, box] of checkboxes) {
+        box.checked = ticked.has(id);
       }
     }
     update();
   });
   update();
 
-  const body = create("div", "home-body");
-  body.append(presetLine, create("h2", "home-heading", "Layouts"), packs, footer);
-  element.replaceChildren(header, body);
+  target.replaceChildren(screen(header, presetField, section("Layouts", [], packs), footer));
 }

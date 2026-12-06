@@ -1,5 +1,6 @@
 // The "Create room" and "Join room" dialogs (docs/07-interface.md §3.6).
 import type { JoinModeName, RefusalName } from "../engine/tracker_wasm.js";
+import { button, card, dialogShell, element, field, textInput } from "../ui/components.js";
 
 export interface JoinRequest {
   room: string;
@@ -46,19 +47,6 @@ export function randomRoomName(): string {
   return `${pick(ADJECTIVES)}-${pick(NOUNS)}-${Math.floor(Math.random() * 100)}`;
 }
 
-function field(label: string, input: HTMLInputElement): HTMLLabelElement {
-  const element = document.createElement("label");
-  element.append(label, input);
-  return element;
-}
-
-function input(type: string, value: string): HTMLInputElement {
-  const element = document.createElement("input");
-  element.type = type;
-  element.value = value;
-  return element;
-}
-
 export interface RoomDialog {
   /** Shows why the server said no, and lets the player try again. */
   refused(message: string): void;
@@ -73,57 +61,56 @@ export function openRoomDialog(
   cancelled: () => void = () => {},
 ): RoomDialog {
   let joined = false;
-  const dialog = document.createElement("dialog");
-  dialog.className = "room-dialog";
-  const form = document.createElement("form");
-  form.method = "dialog";
   const creating = defaults.mode === "create";
-  const title = document.createElement("h2");
-  title.textContent = creating ? "Create room" : "Join room";
-  const room = input("text", defaults.room);
+  const { dialog, form, buttons } = dialogShell(creating ? "Create room" : "Join room");
+  dialog.classList.add("room-dialog");
+  const room = textInput(defaults.room);
   room.required = true;
   room.maxLength = 64;
-  const random = document.createElement("button");
-  random.type = "button";
-  random.textContent = "Random name";
-  random.addEventListener("click", () => {
-    room.value = randomRoomName();
-  });
-  const password = input("password", defaults.password);
-  password.placeholder = creating ? "None" : "";
+  const roomLine = element("div", "flex gap-2");
+  roomLine.append(room);
+  if (creating) {
+    roomLine.append(
+      button(
+        "",
+        () => {
+          room.value = randomRoomName();
+        },
+        { icon: "⚄", title: "Random name" },
+      ),
+    );
+  }
+  const password = textInput(defaults.password, "password");
+  password.placeholder = creating ? "None: anyone can join" : "";
   // A browser would fill in a saved password, and protect the room unasked.
   password.autocomplete = "new-password";
-  const name = input("text", defaults.name);
+  const name = textInput(defaults.name);
   name.maxLength = 32;
-  const info = document.createElement("p");
-  info.className = "room-dialog-info";
-  info.textContent = creating
-    ? "Everyone who joins shares this tracker: items, hints and layouts. Leave the password empty for an open room."
-    : "Everyone in the room shares items, hints and layouts. The room's tracker replaces yours.";
-  const error = document.createElement("p");
-  error.className = "room-dialog-error";
+  const info = element(
+    "p",
+    "text-sm text-fg-muted",
+    creating
+      ? "Everyone who joins shares this tracker: items, hints and layouts."
+      : "Everyone in the room shares items, hints and layouts. The room's tracker replaces yours.",
+  );
+  const error = element(
+    "p",
+    "room-dialog-error rounded-control bg-danger/10 px-3 py-2 text-sm text-danger",
+  );
   error.hidden = true;
-  const cancel = document.createElement("button");
-  cancel.type = "button";
-  cancel.textContent = "Cancel";
-  cancel.addEventListener("click", () => dialog.close());
-  const confirm = document.createElement("button");
+  const cancel = button("Cancel", () => dialog.close(), { variant: "ghost" });
+  const confirm = button(creating ? "Create" : "Join", () => {}, { variant: "primary" });
   confirm.type = "submit";
-  confirm.textContent = creating ? "Create" : "Join";
-  const buttons = document.createElement("div");
-  buttons.className = "room-dialog-buttons";
   buttons.append(cancel, confirm);
+  const roomField = field("Room name", roomLine);
   form.append(
-    title,
-    field("Room name", room),
-    ...(creating ? [random] : []),
+    info,
+    roomField,
     field(creating ? "Password (optional)" : "Password, if the room has one", password),
     field("Your name", name),
-    info,
     error,
     buttons,
   );
-  dialog.append(form);
   document.body.append(dialog);
   form.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -137,7 +124,6 @@ export function openRoomDialog(
     });
   });
   dialog.addEventListener("close", () => {
-    dialog.remove();
     if (!joined) {
       cancelled();
     }
@@ -174,46 +160,34 @@ export function openRoomChoice(
   presets: RoomPresetChoice[],
   choose: (choice: { preset: string } | "composition") => void,
 ): void {
-  const dialog = document.createElement("dialog");
-  dialog.className = "room-dialog room-choice";
-  const form = document.createElement("form");
-  form.method = "dialog";
-  const title = document.createElement("h2");
-  title.textContent = "Create room";
-  const info = document.createElement("p");
-  info.className = "room-dialog-info";
-  info.textContent = "Which tracker does the room share?";
-  const choiceButton = (label: string, detail: string, onClick: () => void): HTMLButtonElement => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "room-choice-option";
-    const name = document.createElement("strong");
-    name.textContent = label;
-    const small = document.createElement("small");
-    small.textContent = detail;
-    button.append(name, small);
-    button.addEventListener("click", () => {
+  const { dialog, form, buttons } = dialogShell("Create room");
+  dialog.classList.add("room-dialog");
+  const choiceButton = (label: string, detail: string, onClick: () => void): HTMLElement => {
+    const option = card(() => {
       dialog.close();
       onClick();
     });
-    return button;
+    option.classList.add("room-choice-option", "flex", "flex-col", "gap-0.5", "px-4", "py-3");
+    option.append(
+      element("span", "font-medium", label),
+      element("span", "text-xs text-fg-subtle", detail),
+    );
+    return option;
   };
-  const options = presets.map((preset) =>
-    choiceButton(preset.name, preset.packName, () => choose({ preset: preset.id })),
+  const options = element("div", "flex max-h-[50vh] flex-col gap-2 overflow-auto p-0.5");
+  options.append(
+    ...presets.map((preset) =>
+      choiceButton(preset.name, preset.packName, () => choose({ preset: preset.id })),
+    ),
+    choiceButton("Choose layouts…", "Your own composition", () => choose("composition")),
   );
-  const free = choiceButton("Choose layouts…", "Your own composition", () => choose("composition"));
-  free.classList.add("room-choice-free");
-  const cancel = document.createElement("button");
-  cancel.type = "button";
-  cancel.textContent = "Cancel";
-  cancel.addEventListener("click", () => dialog.close());
-  const buttons = document.createElement("div");
-  buttons.className = "room-dialog-buttons";
-  buttons.append(cancel);
-  form.append(title, info, ...options, free, buttons);
-  dialog.append(form);
+  buttons.append(button("Cancel", () => dialog.close(), { variant: "ghost" }));
+  form.append(
+    element("p", "text-sm text-fg-muted", "Which tracker does the room share?"),
+    options,
+    buttons,
+  );
   document.body.append(dialog);
-  dialog.addEventListener("close", () => dialog.remove());
   dialog.showModal();
-  options[0]?.focus();
+  (options.firstElementChild as HTMLElement | null)?.focus();
 }

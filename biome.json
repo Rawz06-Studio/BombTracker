@@ -19,5 +19,10 @@
         "noDescendingSpecificity": "off"
       }
     }
+  },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
   }
 }

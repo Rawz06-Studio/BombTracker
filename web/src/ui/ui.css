@@ -1,0 +1,393 @@
+/* The design system of every screen but the tracker (docs/07-interface.md
+   §6). Only the theme and the utilities of Tailwind: its reset would change
+   the drawing of the layouts, which follows the themes of the packs. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@source "./";
+@source "../renderer/";
+
+@theme static {
+  /* Navy blue from the logo, from the deepest background to the borders. */
+  --color-ink-950: #080e1c;
+  --color-ink-900: #0d1629;
+  --color-ink-850: #111d36;
+  --color-ink-800: #14254a;
+  --color-ink-700: #1c3262;
+  --color-ink-600: #284480;
+  --color-ink-500: #3a5ba3;
+
+  /* Text. */
+  --color-fg: #eef2fa;
+  --color-fg-muted: #9aa8c4;
+  --color-fg-subtle: #6b7a99;
+
+  /* The spark of the fuse: the one warm color, for what matters most. */
+  --color-spark: #f5b83d;
+  --color-spark-strong: #ffcb5c;
+
+  --color-success: #4cc38a;
+  --color-warning: #f5b83d;
+  --color-danger: #f06b6b;
+
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --radius-control: 0.5rem;
+  --radius-card: 0.75rem;
+
+  --shadow-card: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 8px 24px rgb(0 0 0 / 0.35);
+  --shadow-card-hover: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 14px 32px rgb(0 0 0 / 0.45);
+
+  /* Fast at first, soft at the end: changes feel immediate and smooth. */
+  --ease-smooth: cubic-bezier(0.2, 0, 0, 1);
+
+  --animate-enter: enter 260ms var(--ease-smooth);
+  --animate-dialog: dialog 220ms var(--ease-smooth);
+
+  @keyframes enter {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+
+  @keyframes dialog {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(0.98);
+    }
+  }
+  --shadow-dialog: 0 24px 64px rgb(0 0 0 / 0.55);
+}
+
+/* What every screen but the tracker starts from: the browser's own looks
+   removed there only, below the utilities. */
+@layer base {
+  #home {
+    font-family: var(--font-sans);
+    background: var(--color-ink-950);
+    color: var(--color-fg);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  #home *,
+  #home *::before,
+  #home *::after {
+    box-sizing: border-box;
+    border: 0 solid;
+  }
+
+  #home button,
+  #home input,
+  #home select {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    font: inherit;
+    color: inherit;
+  }
+
+  #home ul,
+  #home ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  #home h1,
+  #home h2,
+  #home h3,
+  #home p {
+    margin: 0;
+  }
+
+  #home img {
+    display: block;
+  }
+
+  /* The dialogs live outside #home, at the end of the page. */
+  .ui-dialog {
+    border: 0;
+    font-family: var(--font-sans);
+  }
+
+  .ui-dialog * {
+    box-sizing: border-box;
+  }
+
+  .ui-dialog button,
+  .ui-dialog input,
+  .ui-dialog select {
+    margin: 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    color: inherit;
+  }
+
+  .ui-dialog::backdrop {
+    background: rgb(4 8 18 / 0.6);
+    backdrop-filter: blur(2px);
+    animation: backdrop 220ms ease-out;
+  }
+
+  @keyframes backdrop {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+/* The toolbar slides in from the top, above the layouts (docs/07-interface.md
+   §3.3). Its elements are built by toolbar.ts; the looks live here. */
+@layer components {
+  #toolbar {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 50;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
+    padding: 6px 8px;
+    border-bottom: 1px solid rgb(255 255 255 / 0.06);
+    background: color-mix(in srgb, var(--color-ink-950) 88%, transparent);
+    backdrop-filter: blur(8px);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    transform: translateY(-100%);
+    transition: transform 240ms var(--ease-smooth);
+  }
+
+  #toolbar.visible {
+    transform: translateY(0);
+  }
+
+  #toolbar button,
+  #toolbar summary {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    height: 30px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--color-fg-muted);
+    font: inherit;
+    list-style: none;
+    cursor: pointer;
+    transition:
+      background-color 200ms var(--ease-smooth),
+      color 200ms var(--ease-smooth),
+      transform 200ms var(--ease-smooth);
+  }
+
+  #toolbar summary::-webkit-details-marker {
+    display: none;
+  }
+
+  #toolbar button:hover:enabled,
+  #toolbar summary:hover,
+  #toolbar details[open] > summary {
+    background: rgb(255 255 255 / 0.06);
+    color: var(--color-fg);
+  }
+
+  #toolbar button:active:enabled {
+    transform: scale(0.97);
+  }
+
+  #toolbar button:focus-visible,
+  #toolbar summary:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--color-spark) 70%, transparent);
+    outline-offset: 1px;
+  }
+
+  #toolbar button:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  #toolbar button.pressed {
+    background: color-mix(in srgb, var(--color-spark) 15%, transparent);
+    color: var(--color-spark);
+  }
+
+  .toolbar-menu {
+    position: relative;
+  }
+
+  .toolbar-menu-list {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 200px;
+    padding: 6px;
+    border-radius: var(--radius-card);
+    background: var(--color-ink-900);
+    box-shadow:
+      0 0 0 1px rgb(255 255 255 / 0.08),
+      var(--shadow-dialog);
+    animation: dialog 180ms var(--ease-smooth);
+  }
+
+  .toolbar-menu-list button {
+    justify-content: flex-start;
+    width: 100%;
+  }
+
+  .toolbar-menu-list strong {
+    padding: 4px 10px;
+  }
+
+  .toolbar-menu-list span {
+    padding: 2px 10px;
+    color: var(--color-fg-muted);
+  }
+
+  .toolbar-menu-list label {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 6px 10px;
+    border-radius: var(--radius-control);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 200ms var(--ease-smooth);
+  }
+
+  .toolbar-menu-list label:hover {
+    background: rgb(255 255 255 / 0.06);
+  }
+
+  .toolbar-menu-list input {
+    accent-color: var(--color-spark);
+  }
+
+  .room-menu .toolbar-menu-list {
+    right: 0;
+    left: auto;
+  }
+
+  /* The room indicator: green online, amber waiting, red offline. */
+  .room-menu summary[data-state="online"] {
+    color: var(--color-success);
+  }
+
+  .room-menu summary[data-state="waiting"] {
+    color: var(--color-warning);
+  }
+
+  .room-menu summary[data-state="offline"] {
+    color: var(--color-danger);
+  }
+
+  /* The panel of pack problems (docs/07-interface.md §3.10). */
+  #diagnostics {
+    position: fixed;
+    right: 12px;
+    bottom: 12px;
+    left: 12px;
+    max-height: 50vh;
+    overflow: auto;
+    padding: 12px 14px;
+    border-left: 3px solid var(--color-warning);
+    border-radius: var(--radius-card);
+    background: color-mix(in srgb, var(--color-ink-900) 96%, transparent);
+    box-shadow: var(--shadow-dialog);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    font-size: 12px;
+    animation: dialog 220ms var(--ease-smooth);
+  }
+
+  #diagnostics.has-errors {
+    border-left-color: var(--color-danger);
+  }
+
+  #diagnostics.collapsed {
+    right: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  #diagnostics h2 {
+    margin: 0 0 8px;
+    font-size: 13px;
+  }
+
+  #diagnostics summary {
+    cursor: pointer;
+  }
+
+  .diagnostic {
+    margin: 0 0 8px;
+    font-family: ui-monospace, Menlo, monospace;
+    white-space: pre;
+  }
+
+  .diagnostic-error {
+    color: var(--color-danger);
+  }
+
+  .diagnostics-note {
+    margin: 0 0 6px;
+    color: var(--color-fg-muted);
+    font-style: italic;
+  }
+
+  .diagnostics-hide,
+  .diagnostics-badge {
+    padding: 4px 10px;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: rgb(255 255 255 / 0.06);
+    color: var(--color-fg);
+    font: inherit;
+    cursor: pointer;
+    transition:
+      background-color 200ms var(--ease-smooth),
+      opacity 200ms var(--ease-smooth);
+  }
+
+  .diagnostics-hide {
+    float: right;
+    margin-left: 8px;
+  }
+
+  .diagnostics-hide:hover {
+    background: rgb(255 255 255 / 0.1);
+  }
+
+  .diagnostics-badge {
+    border-left: 3px solid var(--color-warning);
+    background: var(--color-ink-900);
+    box-shadow: var(--shadow-card);
+    opacity: 0.7;
+  }
+
+  .diagnostics-badge:hover {
+    opacity: 1;
+  }
+
+  #diagnostics.has-errors .diagnostics-badge {
+    border-left-color: var(--color-danger);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #toolbar,
+  #toolbar *,
+  .toolbar-menu-list,
+  #diagnostics {
+    transition: none;
+    animation: none;
+  }
+}

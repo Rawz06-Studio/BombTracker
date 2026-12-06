@@ -1,6 +1,17 @@
 // The settings screen (docs/07-interface.md §3.8). The engine checks and keeps
 // every value; this file draws the fields and passes what the player types.
 import type { KeyInput, ShortcutEntryView, ShortcutName } from "../engine/tracker_wasm.js";
+import {
+  button,
+  card,
+  checkbox,
+  element,
+  screen,
+  screenHeader,
+  section,
+  select,
+  textInput,
+} from "../ui/components.js";
 import { brandTitle } from "./brand.js";
 
 export interface SettingsContent {
@@ -62,73 +73,64 @@ export function keyText(key: KeyInput): string {
   return parts.join("+");
 }
 
-function create<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className: string,
-  text?: string,
-): HTMLElementTagNameMap[K] {
-  const element = document.createElement(tag);
-  element.className = className;
-  if (text !== undefined) {
-    element.textContent = text;
-  }
-  return element;
-}
-
-function field(label: string, input: HTMLElement, help?: HTMLElement): HTMLElement {
-  const line = create("label", "settings-field");
-  line.append(create("span", "settings-label", label), input);
+/** One setting: its name and help at the left, its control at the right. */
+function row(label: string, control: HTMLElement, help?: HTMLElement | string): HTMLElement {
+  const line = element(
+    "div",
+    "flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3",
+  );
+  const text = element("div", "flex min-w-48 flex-1 flex-col gap-0.5");
+  text.append(element("span", "text-sm font-medium", label));
   if (help !== undefined) {
-    line.append(help);
+    text.append(typeof help === "string" ? element("span", "text-xs text-fg-subtle", help) : help);
   }
+  // A fixed slot keeps every control on the right edge, the same width on every row.
+  const slot = element("div", "flex w-64 max-w-full shrink-0 justify-end");
+  slot.append(control);
+  line.append(text, slot);
   return line;
 }
 
-function textInput(value: string, placeholder: string): HTMLInputElement {
-  const input = create("input", "settings-input");
-  input.type = "text";
-  input.value = value;
-  input.placeholder = placeholder;
-  input.spellcheck = false;
-  return input;
+/** A titled group of settings, one card with a line between rows. */
+function group(title: string, ...rows: HTMLElement[]): HTMLElement {
+  const box = card();
+  box.classList.add("divide-y", "divide-white/[0.06]");
+  box.append(...rows);
+  return section(title, [], box);
+}
+
+function toggle(checked: boolean, onChange: (checked: boolean) => void): HTMLInputElement {
+  return checkbox("", checked, onChange).input;
 }
 
 function generalSection(content: SettingsContent, actions: SettingsActions): HTMLElement {
-  const language = create("select", "settings-input");
-  language.append(create("option", "", "English"));
+  const language = select([{ value: "en", label: "English" }], "en");
   language.disabled = true;
   language.title = "Only English for now";
-  const section = create("section", "home-section");
-  section.append(create("h2", "home-heading", "General"), field("Language", language));
+  const rows = [row("Language", language)];
   if (content.alwaysOnTop !== null) {
-    const onTop = create("input", "");
-    onTop.type = "checkbox";
-    onTop.checked = content.alwaysOnTop;
-    onTop.addEventListener("change", () => actions.setAlwaysOnTop(onTop.checked));
-    const help = create("span", "settings-help", "Keeps the tracker above the game.");
-    section.append(field("Always on top", onTop, help));
+    rows.push(
+      row(
+        "Always on top",
+        toggle(content.alwaysOnTop, actions.setAlwaysOnTop),
+        "Keeps the tracker above the game.",
+      ),
+    );
   }
-  return section;
+  return group("General", ...rows);
 }
 
 function packsSection(content: SettingsContent, actions: SettingsActions): HTMLElement {
-  const buttons = create("div", "home-actions");
-  const reload = create("button", "home-action", "⟳ Reload packs");
-  reload.type = "button";
-  reload.addEventListener("click", actions.reloadPacks);
-  buttons.append(reload);
-  const section = create("section", "home-section");
-  section.append(create("h2", "home-heading", "Packs"));
+  const buttons = element("div", "flex gap-2");
+  buttons.append(button("Reload packs", actions.reloadPacks, { size: "sm", icon: "⟳" }));
   if (content.packsFolder !== null) {
-    const open = create("button", "home-action", "Open packs folder");
-    open.type = "button";
-    open.addEventListener("click", actions.openPacksFolder);
-    buttons.append(open);
-    const path = create("code", "settings-path", content.packsFolder);
-    section.append(field("Packs folder", path));
+    buttons.append(button("Open folder", actions.openPacksFolder, { size: "sm" }));
   }
-  section.append(buttons);
-  return section;
+  const help =
+    content.packsFolder === null
+      ? undefined
+      : element("code", "break-all text-xs text-fg-subtle", content.packsFolder);
+  return group("Packs", row("Packs folder", buttons, help));
 }
 
 function updatesSection(
@@ -136,97 +138,98 @@ function updatesSection(
   content: SettingsContent,
   actions: SettingsActions,
 ): HTMLElement {
-  const atStart = create("input", "");
-  atStart.type = "checkbox";
-  atStart.checked = check;
-  atStart.addEventListener("change", () => actions.setCheckUpdates(atStart.checked));
-  const result = create("p", "settings-help", `You have BombTracker ${content.version}.`);
-  const now = create("button", "home-action", "Check for updates");
-  now.type = "button";
-  now.addEventListener("click", () => {
-    now.disabled = true;
-    result.textContent = "Checking…";
-    actions
-      .checkForUpdates()
-      .then((text) => {
-        result.textContent = text;
-      })
-      .finally(() => {
-        now.disabled = false;
-      });
-  });
-  const buttons = create("div", "home-actions");
-  buttons.append(now);
-  const section = create("section", "home-section");
-  section.append(
-    create("h2", "home-heading", "Updates"),
-    field("Check at startup", atStart),
-    buttons,
-    result,
+  const result = element(
+    "span",
+    "text-xs text-fg-subtle",
+    `You have BombTracker ${content.version}.`,
   );
-  return section;
+  const now = button(
+    "Check now",
+    () => {
+      now.disabled = true;
+      result.textContent = "Checking…";
+      actions
+        .checkForUpdates()
+        .then((text) => {
+          result.textContent = text;
+        })
+        .finally(() => {
+          now.disabled = false;
+        });
+    },
+    { size: "sm" },
+  );
+  return group(
+    "Updates",
+    row("Check at startup", toggle(check, actions.setCheckUpdates)),
+    row("Check for updates", now, result),
+  );
 }
 
+const SERVER_HELP = "Leave empty for the official server; write ws:// or wss:// for your own.";
+
 function onlineSection(content: SettingsContent, actions: SettingsActions): HTMLElement {
-  const name = textInput(content.playerName, "Shown to the others in a room");
+  const name = textInput(content.playerName);
+  name.placeholder = "Shown to the others in a room";
   name.maxLength = 32;
+  name.classList.add("sm:w-72");
   name.addEventListener("change", () => actions.setPlayerName(name.value));
 
-  const server = textInput(content.server, content.officialServer);
-  const serverHelp = create(
-    "span",
-    "settings-help",
-    "Leave empty for the official server; write ws:// or wss:// for your own.",
-  );
+  const server = textInput(content.server);
+  server.placeholder = content.officialServer;
+  server.classList.add("sm:w-72");
+  const serverHelp = element("span", "text-xs text-fg-subtle", SERVER_HELP);
   server.addEventListener("change", () => {
     const refused = actions.setServer(server.value);
-    server.classList.toggle("invalid", refused !== undefined);
-    serverHelp.textContent = refused
-      ? `Not saved: ${refused}.`
-      : "Leave empty for the official server; write ws:// or wss:// for your own.";
+    server.classList.toggle("ring-danger", refused !== undefined);
+    serverHelp.classList.toggle("text-danger", refused !== undefined);
+    serverHelp.textContent = refused ? `Not saved: ${refused}.` : SERVER_HELP;
   });
 
-  const section = create("section", "home-section");
-  section.append(
-    create("h2", "home-heading", "Online"),
-    field("Name in rooms", name),
-    field("Room server", server, serverHelp),
-  );
-  return section;
+  return group("Online", row("Name in rooms", name), row("Room server", server, serverHelp));
 }
 
 function shortcutsSection(actions: SettingsActions): HTMLElement {
-  const list = create("div", "settings-shortcuts");
-  const message = create("p", "settings-help");
+  const list = card();
+  list.classList.add("divide-y", "divide-white/[0.06]");
+  const message = element("p", "text-sm text-danger");
   let stopCapture: (() => void) | null = null;
 
   const draw = (): void => {
     list.replaceChildren(
       ...actions.shortcuts().map((entry) => {
-        const line = create("div", "settings-shortcut");
-        const keys = create(
-          "span",
-          "settings-keys",
-          entry.keys.length > 0 ? entry.keys.map(keyText).join("  or  ") : "None",
-        );
-        const change = create("button", "home-action settings-change", "Change");
-        change.type = "button";
-        change.addEventListener("click", () => capture(entry, change));
-        line.append(create("span", "settings-label", entry.label), keys, change);
-        return line;
+        const keys = element("div", "flex flex-wrap items-center gap-2");
+        if (entry.keys.length === 0) {
+          keys.append(element("span", "text-xs text-fg-subtle", "None"));
+        }
+        for (const key of entry.keys) {
+          keys.append(
+            element(
+              "kbd",
+              "rounded-md bg-white/[0.06] px-2 py-0.5 font-mono text-xs text-fg ring-1 ring-inset ring-white/10",
+              keyText(key),
+            ),
+          );
+        }
+        const change = button("Change", () => capture(entry, change), {
+          variant: "ghost",
+          size: "sm",
+        });
+        keys.append(change);
+        return row(entry.label, keys);
       }),
     );
   };
 
   // The next key pressed becomes the shortcut's key; a click cancels.
-  const capture = (entry: ShortcutEntryView, button: HTMLButtonElement): void => {
+  const capture = (entry: ShortcutEntryView, target: HTMLButtonElement): void => {
     const wasCapturing = stopCapture !== null;
     stopCapture?.();
     if (wasCapturing) {
       return;
     }
-    button.textContent = "Press a key…";
-    button.classList.add("pressed");
+    target.textContent = "Press a key…";
+    target.classList.add("bg-spark/15", "text-spark");
     const onKey = (event: KeyboardEvent): void => {
       event.preventDefault();
       event.stopPropagation();
@@ -250,43 +253,41 @@ function shortcutsSection(actions: SettingsActions): HTMLElement {
     document.addEventListener("keydown", onKey, true);
   };
 
-  const reset = create("button", "home-action", "Reset all shortcuts");
-  reset.type = "button";
-  reset.addEventListener("click", () => {
-    if (window.confirm("Put every shortcut back to its standard keys?")) {
-      stopCapture?.();
-      actions.resetShortcuts();
-      message.textContent = "";
-      draw();
-    }
-  });
+  const reset = button(
+    "Reset all",
+    () => {
+      if (window.confirm("Put every shortcut back to its standard keys?")) {
+        stopCapture?.();
+        actions.resetShortcuts();
+        message.textContent = "";
+        draw();
+      }
+    },
+    { variant: "ghost", size: "sm" },
+  );
   draw();
-
-  const section = create("section", "home-section");
-  section.append(create("h2", "home-heading", "Shortcuts"), list, message, reset);
-  return section;
+  return section("Shortcuts", [reset], list, message);
 }
 
 export function renderSettings(
-  element: HTMLElement,
+  target: HTMLElement,
   content: SettingsContent,
   actions: SettingsActions,
 ): void {
-  const back = create("button", "home-action", "← Back");
-  back.type = "button";
-  back.addEventListener("click", actions.back);
-  const header = create("header", "home-header");
-  header.append(brandTitle("Settings", actions.home), back);
-
-  const body = create("div", "home-body settings-body");
-  body.append(
-    generalSection(content, actions),
-    packsSection(content, actions),
-    onlineSection(content, actions),
-    shortcutsSection(actions),
+  const header = screenHeader(
+    brandTitle("Settings", actions.home),
+    button("Back", actions.back, { variant: "ghost", icon: "←" }),
   );
+  const sections = [
+    generalSection(content, actions),
+    onlineSection(content, actions),
+    packsSection(content, actions),
+    shortcutsSection(actions),
+  ];
   if (content.checkUpdates !== null) {
-    body.append(updatesSection(content.checkUpdates, content, actions));
+    sections.push(updatesSection(content.checkUpdates, content, actions));
   }
-  element.replaceChildren(header, body);
+  const page = screen(header, ...sections);
+  page.lastElementChild?.classList.replace("max-w-5xl", "max-w-3xl");
+  target.replaceChildren(page);
 }
