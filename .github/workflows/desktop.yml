@@ -76,7 +76,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Build the installers
         # The update key signs what the updater downloads (docs/06-architecture.md §9).
+        # The app is not served by the room server: it is given the official one.
         env:
+          VITE_ROOM_SERVER: wss://bombtracker.rawz06.fr/ws
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: pnpm tauri build --target ${{ matrix.target }}
