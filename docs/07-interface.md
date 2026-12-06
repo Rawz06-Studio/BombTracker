@@ -253,7 +253,7 @@ Menu de la room : liste des participants, copier le **lien de la room** (sans le
 
 - Liste des packs installés : nom, version, auteur, état (OK, erreurs, mise à jour disponible avec le store).
 - *Open packs folder* : ouvre le dossier dans l'explorateur de fichiers, pour ajouter un pack à la main.
-- Onglet **Store** (Should) : parcourir, installer, mettre à jour.
+- Onglet **Store** : parcourir, installer, mettre à jour, désinstaller (06 §8). [A] Avancé avant la 1.0 (retour de RawZ06). Chaque pack du store est une carte : nom, auteur, jeu, version, description, capture, dépendances ; bouton *Install*, ou *Update* si une version plus récente existe, ou *Installed*. Installer un pack installe aussi les packs dont il dépend. Les packs livrés avec l'application restent installés et ne se désinstallent pas ; un pack du store du même identifiant les remplace.
 - [P] L'écran s'ouvre par *▦ Packs* sur l'accueil. Chaque pack est une carte : nom, version, auteurs, description, badge *official* (livré avec l'application, ou servi par le serveur sur le web) ou *user* (ajouté par le joueur), et état de sa dernière lecture : *OK*, des avertissements, ou des erreurs. Avec des erreurs, la carte dit si la dernière version valide reste utilisée ou si le pack n'est pas chargé ; un clic déplie les messages (§3.10).
 - [P] *⟳ Reload packs* relit tous les packs, y compris ceux ajoutés à la main. *Open packs folder* (desktop seulement) ouvre `Documents/BombTracker/packs` dans le gestionnaire de fichiers du système, sans nouvelle dépendance. La version web n'a pas de dossier de packs.
 - [P] L'écran se met à jour tout seul quand un fichier de pack change.
@@ -328,10 +328,27 @@ Sur macOS, `Cmd` remplace `Ctrl`. Toutes ces touches se changent dans les régla
 
 ---
 
+### Fenêtres de dialogue sur le desktop [A]
+
+*(Retour de RawZ06 : sur le desktop, rien ne doit se dessiner par-dessus la page comme dans un navigateur.)*
+
+- [A] Les **confirmations** (quitter une room, reset, quitter la page…) et les **messages** sont des boîtes de dialogue **natives** du système, par le plugin officiel `tauri-plugin-dialog`, et non `window.confirm` ou `window.alert`.
+- [A] Les **fenêtres** *Create room*, *Join room*, le choix du preset d'une room et la *mise à jour* s'ouvrent dans une **vraie fenêtre** de l'application, modale, centrée sur la fenêtre principale, à sa taille propre. La fenêtre principale attend la réponse.
+- [P] Le web garde des fenêtres dessinées dans la page (`<dialog>`) : le navigateur ne sait pas ouvrir une fenêtre modale. Le code de l'application demande « confirmer », « ouvrir la fenêtre Join room » à l'hôte (`host.ts`), qui choisit la manière selon la plateforme.
+
+---
+
 ## 6. Identité visuelle de l'application [P]
 
 - Interface de l'application **sobre et sombre**, pour ne pas concurrencer les layouts.
 - Les couleurs, polices et icônes de l'interface sont définies une fois (jetons de design), séparément des thèmes de packs.
+- [A] **Design system** *(retour de RawZ06 : l'interface hors tracker manquait de cohérence, le survol notamment)* :
+  - [A] **Tailwind CSS v4**, configuré par des jetons (`@theme`) : couleurs, espacements, rayons, ombres, typographie. Aucune couleur ni taille écrite en dur dans un écran.
+  - [P] Couleurs tirées du logo : bleu marine `#14254A` et ses nuances pour les fonds et l'accent, blanc cassé pour le texte, plus une couleur de succès, d'avertissement et d'erreur.
+  - [P] **Composants communs**, seuls à porter des styles : bouton (principal, secondaire, discret, danger), champ, case à cocher, sélecteur, carte, fenêtre, menu, badge, onglet, message. Chacun a les mêmes états : survol, focus visible au clavier, appui, désactivé.
+  - [P] Survol **discret et uniforme** : un léger éclaircissement du fond et une transition courte, jamais un changement de bordure de couleur vive.
+  - [A] Le **rendu du tracker** (layouts, items, hints) n'utilise pas ce design system : il suit les thèmes des packs. La barre d'outils et les fenêtres, si.
+  - [P] Une maquette de l'accueil est validée par RawZ06 avant de refaire les autres écrans.
 - [A] On garde **l'esprit** de l'accueil du PoC (artworks, badges *official* / *update*), mais **refait proprement** : une mise en page **responsive** qui s'adapte à la taille de la fenêtre, à la place de la grille fixe du PoC.
 
 ---

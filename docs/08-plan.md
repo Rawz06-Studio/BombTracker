@@ -163,6 +163,10 @@ Tickets techniques (`chore`, `ci`, `build`) : ils ne changent que le build.
 | 7.10 | `feat(packs)!: split the official pack into oot and oot-compact` | [A] Retour de RawZ06. `oot` : le jeu, OoT64, clés, hints, notes, presets ; `oot-compact` : les layouts Compact seulement (05 §2). |
 | 7.11 | `feat(pack): crop backgrounds` | [A] Retour de RawZ06. `crop` dans `backgrounds/*.yaml`, pour coller un layout sous OoT64 sans bord (05 §6.6). |
 | 7.12 | `feat: list open rooms on the home screen` | [A] Retour de RawZ06. Section *Online sessions*, messages `ListRooms` / `Rooms` (07 §3.1, 06 §6.2-6.3). |
+| 7.13 | `feat: add a design system with tailwind` | [A] Retour de RawZ06. Tailwind v4, jetons, composants communs ; maquette de l'accueil validée d'abord, puis tous les écrans hors tracker (07 §6). |
+| 7.14 | `feat(desktop): use native dialogs and windows` | [A] Retour de RawZ06. Confirmations natives (`tauri-plugin-dialog`), Create/Join room, choix du preset et mise à jour dans de vraies fenêtres (07 §5). |
+| 7.15 | `feat: install packs from the store` | [A] Retour de RawZ06. Registre `BombTracker-packs`, index sur GitHub Pages, installation dans `Documents/BombTracker/packs` ou IndexedDB, onglet *Store* (06 §8, 07 §3.9). |
+| 7.16 | `ci: publish the store index` | [A] Dans `BombTracker-packs` : validation des PR, `index.json` et fichiers publiés sur GitHub Pages (06 §8). |
 | 7.4 | `docs: write the pack author guide` | Guide en anglais pour écrire un pack (format, exemples, erreurs fréquentes). |
 | 7.5 | `feat!: release 1.0` | Passage à la majeure `1` : lancement manuel du workflow *Release* avec l'option *major* (03 §7.1). |
 
@@ -176,7 +180,7 @@ Ordre proposé, à revoir après la 1.0 :
 2. Pack MM et fusion d'items (OoTxMM).
 3. Settings de seed qui ajoutent ou masquent des layouts.
 4. Drag & drop d'items.
-5. Store GitHub.
+5. ~~Store GitHub~~ : avancé avant la 1.0 (7.15, 7.16).
 6. Sons.
 7. Traduction française.
 

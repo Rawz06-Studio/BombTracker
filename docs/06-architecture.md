@@ -252,12 +252,21 @@ Règle : **YAML pour ce qu'un humain écrit, JSON pour ce que la machine écrit.
 
 ---
 
-## 8. Store (Should) [P]
+## 8. Store [A]
 
-- Dépôt GitHub « registre » ; un pack = un dossier ou une référence vers le dépôt de son auteur.
-- La CI du registre lance `tracker-cli validate` sur chaque PR et refuse un pack invalide.
-- À la fusion, la CI publie chaque pack en archive et régénère `index.json` (identifiant, nom, version, version du tracker, dépendances, captures), servi par GitHub Pages.
-- L'application lit l'index, télécharge les archives et les installe dans le dossier de packs. Les packs installés fonctionnent hors ligne.
+[A] Avancé avant la 1.0 (retour de RawZ06). Le registre est le dépôt **`Rawz06-Studio/BombTracker-packs`**.
+
+- Un pack = un dossier du registre. Publier = ouvrir une pull request ; modérer = la relire et la fusionner (02 §2.3).
+- La CI du registre lance `tracker-cli validate` sur chaque PR, avec les packs officiels de BombTracker dont les packs du store peuvent dépendre, et refuse un pack invalide.
+- [P] À la fusion, la CI publie sur **GitHub Pages** du registre :
+  - `index.json` : pour chaque pack, son identifiant, nom, auteurs, description, jeu, version, version du tracker demandée, dépendances, capture, et la liste de ses fichiers ;
+  - les fichiers de chaque version, sous `packs/<id>/<version>/…`, pour qu'une version publiée ne change plus.
+  GitHub Pages autorise les requêtes d'autres sites (CORS), donc la version web peut les lire directement : ni archive à décompresser, ni passage par notre serveur.
+- [A] Comme pour les extensions de VS Code en ligne, le **web** garde les packs installés dans le navigateur (**IndexedDB**) ; ils fonctionnent ensuite hors ligne. Le **desktop** les écrit dans `Documents/BombTracker/packs`. Dans les deux cas, l'application vérifie le pack avec le même lecteur avant de l'installer, et refuse un pack invalide.
+- [A] Les packs inclus dans l'application (`packs/` du dépôt) restent installés par défaut. Un pack du store ou de l'utilisateur de même identifiant les remplace (§5).
+- [A] Le **serveur ne lit toujours pas les packs** : il ne sert ni ne relaie le store.
+- [P] Nouveau port `PackSource` côté hôte : `available()` (l'index), `install(id, version)`, `uninstall(id)`. Les règles (dépendances à installer, version compatible, mise à jour disponible) sont dans le moteur, module `store` de `tracker-application`.
+- [P] L'adresse de l'index est fixée au build, comme celle du serveur de rooms, et se change dans les réglages pour un registre de test.
 
 ---
 
@@ -389,6 +398,8 @@ Chaque dépendance est justifiée (03 §5). À confirmer au moment de l'impléme
 | Surveillance des fichiers | `notify` | Standard, multiplateforme. |
 | Serveur | `axum`, `tokio` | Repris du PoC, éprouvés. |
 | Bundler web | Vite | Rapide, configuration minimale. |
+| Styles de l'interface | Tailwind CSS v4 (`tailwindcss`, `@tailwindcss/vite`) | [A] Design system par jetons, retour de RawZ06 (07 §6). Hors rendu du tracker. |
+| Dialogues natifs (desktop) | `tauri-plugin-dialog` | [A] Plugin officiel de Tauri : confirmations et messages natifs (07 §5). |
 
 [A] `tsify` et `schemars` apportent des macros `derive` hors de la liste de 03 §3. Elles sont **autorisées dans les adaptateurs** (`pack`, `wasm`), à condition de respecter les règles du projet : jamais dans le domaine ni les cas d'usage, et uniquement sur des structures de données simples (DTO).
 
