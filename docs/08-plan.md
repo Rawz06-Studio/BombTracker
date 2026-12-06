@@ -156,7 +156,7 @@ Tickets techniques (`chore`, `ci`, `build`) : ils ne changent que le build.
 | 7.1 | `feat(packs): complete the OoT items` | Tous les items OoTR, images. |
 | 7.2 | `feat(packs): add the OoT keys layout` | Démontre la composition « keysanity ». |
 | 7.3 | `feat(packs): add the OoT standard and keysanity presets` | Presets prêts à l'emploi, avec leur disposition (05 §8). |
-| 7.6 | `feat: design the definitive logo` | [A] Le projet s'appelle **BombTracker** (futur site : bombtracker.rawz06.fr). Icône simple en SVG, deux couleurs : bombe blanche sur fond bleu marine `#14254A`, comme les bombes bleues d'Ocarina of Time, sans copier leur dessin (`assets/brand/icon.svg`). Reste avant la 1.0 : nom du logo converti en tracés. |
+| 7.6 | `feat: design the definitive logo` | [A] Le projet s'appelle **BombTracker** (futur site : bombtracker.rawz06.fr). Icône simple en SVG, deux couleurs : bombe blanche sur fond bleu marine `#14254A`, comme les bombes bleues d'Ocarina of Time, sans copier leur dessin (`assets/brand/icon.svg`). Le nom du logo est dessiné en tracés (Outfit Bold, avec son crénage) : il ne dépend plus de la police. |
 | 7.7 | `feat!: keep the tracker at its defined size and zoom on demand` | [A] Retour de RawZ06. Taille de définition, zoom x1 / x1.5 / x2 dans la barre d'outils, la fenêtre suit le tracker ; retrait de `resize`, `columns: auto`, des séparateurs et des pourcentages de disposition (05 §6.5, 07 §3.3, §5). |
 | 7.8 | `feat!: enter hints like in a spreadsheet` | [A] Retour de RawZ06. Une case = une entrée, autocomplétion sauf dans les cases libres (07 §3.5, 04 §5.3). |
 | 7.9 | `feat: choose a preset or a composition when joining a room` | [A] Retour de RawZ06. Plus seulement le premier preset (07 §3.1). |
