@@ -408,7 +408,16 @@ impl Engine {
         self.settings.toolbar_on_hover = on_hover;
     }
 
-    /// Where the desktop window is now, to open it there next time.
+    /// Where the player put the tracker window, to open the next tracker there.
+    #[wasm_bindgen(js_name = setTrackerWindowPlace)]
+    pub fn set_tracker_window_place(&mut self, place: Ts<WindowPlaceView>) -> Result<(), JsError> {
+        let place: WindowPlaceView = place.to_rust().map_err(js_error)?;
+        self.settings.tracker_window = Some(settings::window_place(place));
+        Ok(())
+    }
+
+    /// Where the desktop window is now on the home screen, to open it there
+    /// next time.
     #[wasm_bindgen(js_name = setWindowPlace)]
     pub fn set_window_place(&mut self, place: Ts<WindowPlaceView>) -> Result<(), JsError> {
         let place: WindowPlaceView = place.to_rust().map_err(js_error)?;

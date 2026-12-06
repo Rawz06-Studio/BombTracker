@@ -450,9 +450,12 @@ pub struct SettingsSave {
     pub shortcuts: Vec<ShortcutKeySave>,
     #[serde(default)]
     pub always_on_top: bool,
-    /// Where the desktop window was last.
+    /// Where the desktop window was last on the home screen.
     #[serde(default)]
     pub window: Option<WindowPlaceView>,
+    /// Where the player last put a tracker; only its position is used.
+    #[serde(default)]
+    pub tracker_window: Option<WindowPlaceView>,
     /// Whether the desktop app looks for updates when it starts; on by default.
     #[serde(default = "checks_updates")]
     pub check_updates: bool,

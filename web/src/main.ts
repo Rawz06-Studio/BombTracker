@@ -387,11 +387,13 @@ async function start(): Promise<void> {
     if (size.width === 0 || (size.width === fitted.width && size.height === fitted.height)) {
       return;
     }
-    // Leaving the home screen, the tracker takes the middle of the home
-    // window; later changes of size keep its top left corner.
+    // Leaving the home screen, the tracker goes where its session was, else
+    // where the player last put a tracker, else in the middle of the home
+    // window. Later changes of size keep its top left corner.
     const fromHome = fitted.width === 0;
     fitted = size;
-    const place = sessionPlace;
+    const remembered = fromHome ? (engine.settingsSave().trackerWindow ?? null) : null;
+    const place = sessionPlace ?? remembered;
     sessionPlace = null;
     queueWindow(async (control) => {
       await control.fitTo(size.width, size.height, fromHome && place === null);
@@ -412,9 +414,9 @@ async function start(): Promise<void> {
       const place = freePlace;
       freePlace = null;
       await control.release();
+      // The home window comes back where and as the player left it.
       if (place !== null) {
-        const now = await control.place();
-        await control.moveTo({ ...now, width: place.width, height: place.height });
+        await control.moveTo(place);
       }
     });
   };
@@ -888,10 +890,17 @@ async function start(): Promise<void> {
       if (host.window === null) {
         return;
       }
-      // The size to open with is the one of the free window, not the tracker's.
-      freeWindowPlace(host.window)
+      // The home screen and the tracker each remember where the player put
+      // them. The size to open a session with is the one of the free window.
+      const onTracker = !tracker.hidden;
+      host.window
+        .place()
         .then((place) => {
-          engine.setWindowPlace(place);
+          if (onTracker) {
+            engine.setTrackerWindowPlace(place);
+          } else {
+            engine.setWindowPlace(place);
+          }
           saveSettings();
           if (sessionId !== null) {
             saveSoon();

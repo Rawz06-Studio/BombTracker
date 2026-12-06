@@ -30,6 +30,7 @@ pub fn save(settings: &Settings) -> SettingsSave {
             .collect(),
         always_on_top: settings.always_on_top,
         window: settings.window.map(window_view),
+        tracker_window: settings.tracker_window.map(window_view),
         check_updates: settings.check_updates,
         toolbar_on_hover: settings.toolbar_on_hover,
     }
@@ -74,6 +75,7 @@ pub fn settings(saved: SettingsSave) -> Settings {
     }
     settings.always_on_top = saved.always_on_top;
     settings.window = saved.window.map(window_place);
+    settings.tracker_window = saved.tracker_window.map(window_place);
     settings.check_updates = saved.check_updates;
     settings.toolbar_on_hover = saved.toolbar_on_hover;
     settings
@@ -163,6 +165,12 @@ mod tests {
             y: 40,
             width: 300,
             height: 320,
+        });
+        original.tracker_window = Some(WindowPlace {
+            x: 1500,
+            y: 10,
+            width: 335,
+            height: 433,
         });
         assert_eq!(settings(save(&original)), original);
     }

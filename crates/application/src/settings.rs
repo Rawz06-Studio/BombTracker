@@ -74,8 +74,12 @@ pub struct Settings {
     pub bindings: Bindings,
     /// Whether the desktop window stays above the others.
     pub always_on_top: bool,
-    /// Where the desktop window was last, to open it there again.
+    /// Where the desktop window was last on the home screen, to open it there
+    /// again.
     pub window: Option<WindowPlace>,
+    /// Where the player last put a tracker: the next tracker opens there.
+    /// Only the position counts, the tracker gives the size.
+    pub tracker_window: Option<WindowPlace>,
     /// Whether the desktop app looks for a newer version when it starts.
     pub check_updates: bool,
     /// Whether the toolbar of the tracker shows when the pointer reaches the
@@ -92,6 +96,7 @@ impl Settings {
             bindings: Bindings::standard(),
             always_on_top: false,
             window: None,
+            tracker_window: None,
             check_updates: true,
             toolbar_on_hover: true,
         }
