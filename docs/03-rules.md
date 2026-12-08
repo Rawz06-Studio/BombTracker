@@ -239,10 +239,10 @@ Avant une sortie officielle, les versions à valider portent un suffixe `-rc.<n>
 - L'ordre SemVer est le bon : `1.0.45-rc.1 < 1.0.48-rc.2 < 1.0.49-rc.2 < 1.0.52`. Le build ne revenant jamais à zéro, la version finale passe toujours après la dernière rc, et les testeurs la reçoivent par la mise à jour automatique.
 - `n` est une étiquette (« deuxième série de tests ») : c'est le build qui ordonne les versions.
 - Les rc sont publiées comme des **releases normales** sur GitHub, pas comme des pré-releases : `releases/latest` ignore les pré-releases (06 §9).
-- [A] **Tout est automatique à la fusion** (retour de RawZ06) : chaque PR fusionnée sur `main` publie une release, sans lancer de workflow à la main.
+- [A] **Tout est automatique à la fusion** (retour de RawZ06) : chaque PR fusionnée sur `main` publie une release, sans lancer de workflow à la main. Seule exception : le passage d'une rc à la version stable se fait en lançant *Release* à la main avec *stable* (il garde `x.y`).
 - [A] Pendant une série de rc, `x.y` ne bougent pas (`1.0.build-rc.n`) et seul `n` avance : une PR `feat`, cassante (`!`) ou non, donne la rc suivante ; un `fix` (ou tout autre type) ne change que le build.
 - [A] Après la sortie stable (`x.y.build`) : un `feat` fait `y + 1`, une refonte générale (`!`) fait `x + 1`, un `fix` ne change que le build (tableau ci-dessus).
-- [P] Le workflow *Release* lancé à la main reste un secours : *rc* passe à la rc suivante, *stable* retire le suffixe, *same* suit les règles ci-dessus.
+- [P] Le workflow *Release* lancé à la main : *stable* retire le suffixe (la sortie) ; *rc* force la rc suivante et *same* suit les règles ci-dessus, en secours.
 
 ```
 0.9.58          dernier ticket livré
