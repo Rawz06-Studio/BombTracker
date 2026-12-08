@@ -729,6 +729,11 @@ To publish a pack, or a new version of one:
 3. Add a `README.md` next to `pack.yaml`: what the pack is for, its authors,
    and where its images come from with their licence. Only publish images you
    may share.
-4. Open a pull request. The CI checks every pack the same way the app does
+4. Optionally, try your fork as a store: turn on GitHub Pages and Actions for it,
+   let its workflow publish the store, then paste the address of your
+   fork (`https://github.com/<you>/BombTracker-packs`) in **Settings › Packs ›
+   Pack store**. The Store tab then reminds you that it is unofficial;
+   **Use official** brings the official store back.
+5. Open a pull request. The CI checks every pack the same way the app does
    (§11) and refuses any error. Once it is merged, the store is rebuilt and
    players see the new version.

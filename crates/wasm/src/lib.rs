@@ -441,6 +441,16 @@ impl Engine {
             .map(|error| error.to_string())
     }
 
+    /// The pack store; empty for the official one. Returns why the address
+    /// was refused, if it was.
+    #[wasm_bindgen(js_name = setStore)]
+    pub fn set_store(&mut self, address: &str) -> Option<String> {
+        self.settings
+            .set_store(address)
+            .err()
+            .map(|error| error.to_string())
+    }
+
     /// What the hint editor offers for a game.
     #[wasm_bindgen(js_name = hintCatalog)]
     pub fn hint_catalog(&self, game: &str) -> Result<Ts<HintCatalogResult>, JsError> {

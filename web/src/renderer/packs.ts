@@ -28,6 +28,8 @@ export type StoreContent =
 export interface PacksContent {
   tab: PacksTab;
   store: StoreContent;
+  /** The store packs come from when it is not the official one. */
+  unofficialStore: string | null;
   packs: PackStatusView[];
   /** Where each pack folder comes from, by folder. */
   sources: Map<string, "official" | "user">;
@@ -47,6 +49,8 @@ export interface PacksActions {
   uninstall(id: string): void;
   /** The URL of a file of the store, such as an illustration. */
   storeFile(relative: string): string;
+  /** Where the store is chosen. */
+  openSettings(): void;
 }
 
 function plural(count: number, word: string): string {
@@ -216,6 +220,23 @@ function storeCard(pack: StoreCardView, busy: boolean, actions: PacksActions): H
   return box;
 }
 
+/** A reminder that packs come from an unofficial store; it blocks nothing. */
+function unofficialBanner(address: string, actions: PacksActions): HTMLElement {
+  const banner = element(
+    "div",
+    "flex flex-wrap items-center gap-x-3 gap-y-1 rounded-card border border-warning/30 bg-warning/[0.06] px-4 py-2 text-xs text-fg-muted",
+  );
+  const text = element("span", "min-w-0 flex-1");
+  text.append(
+    element("span", "font-medium text-warning", "⚠ Unofficial store. "),
+    "Packs come from ",
+    element("code", "break-all", address),
+    ", not from the official BombTracker store.",
+  );
+  banner.append(text, button("Settings", actions.openSettings, { variant: "ghost", size: "sm" }));
+  return banner;
+}
+
 function storeSection(store: StoreContent, actions: PacksActions): HTMLElement {
   const retry = button("Refresh", () => actions.showTab("store"), {
     variant: "ghost",
@@ -259,6 +280,10 @@ export function renderPacks(
     content.tab === "installed"
       ? installedSection(content, actions)
       : storeSection(content.store, actions);
+  if (content.tab === "store" && content.unofficialStore !== null) {
+    // Under the title of the section, above the cards.
+    shown.firstElementChild?.after(unofficialBanner(content.unofficialStore, actions));
+  }
   const page = screen(header, bar, shown);
   target.replaceChildren(page);
 }
