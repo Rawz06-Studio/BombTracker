@@ -240,13 +240,14 @@ Menu de la room : liste des participants, copier le **lien de la room** (sans le
 | General | Langue (English seulement en v1), fenêtre toujours au premier plan. |
 | Shortcuts | Liste des raccourcis, modifiables. |
 | Sound | Activer / désactiver, volume (Should). |
-| Packs | Dossier des packs, ouvrir le dossier, recharger. |
+| Packs | Store des packs (officiel ou non), dossier des packs, ouvrir le dossier, recharger. |
 | Online | Adresse du serveur (pour un serveur auto-hébergé), nom affiché dans les rooms. |
 | Updates | Vérifier au démarrage, *Check for updates*. |
 
 - [P] L'écran s'ouvre par ⚙ sur l'accueil et revient à l'accueil par *← Back*. Chaque changement est gardé aussitôt, sans bouton *Save*.
 - [P] Chaque section arrive avec le ticket qui la rend utile : *General* (langue, English seulement) ; *Online* et *Shortcuts* dès le ticket 6.3 ; *Packs* avec l'écran des packs (6.4) ; *Always on top* avec la fenêtre desktop (6.5) ; *Updates* avec la mise à jour (6.7). *Sound* (Should) attend qu'il y ait des sons.
 - [P] *Room server* : vide = le serveur officiel (affiché en grisé) ; sinon une adresse `ws://` ou `wss://`. Une adresse refusée n'est pas gardée, et l'écran dit pourquoi. Le nom affiché dans les rooms fait au plus 32 caractères ; la fenêtre *Join room* le reprend et le garde.
+- [A] *Pack store* (retour de RawZ06, ticket 7.17) : vide = le store officiel (affiché en grisé) ; sinon l'adresse d'un store ou d'un dépôt GitHub (un fork de `BombTracker-packs`), que le moteur traduit en adresse GitHub Pages et que le champ affiche ainsi. Une adresse refusée n'est pas gardée, et l'écran dit pourquoi. *Use official* (visible seulement avec un store non officiel) vide le champ et revient au store officiel (06 §8).
 - [P] *Shortcuts* : *Change* attend la touche suivante, qui remplace toutes les touches du raccourci. Une touche déjà prise par un autre raccourci est refusée avec son nom ; une touche de modification seule (Shift, Ctrl…) est ignorée. Un clic sur *Change* pendant l'attente annule. *Reset all shortcuts* (avec confirmation) remet les touches du §4. Ces règles sont dans le moteur (`tracker-application`, modules `shortcuts` et `settings`).
 
 ### 3.9 Packs [P]
@@ -254,6 +255,7 @@ Menu de la room : liste des participants, copier le **lien de la room** (sans le
 - Liste des packs installés : nom, version, auteur, état (OK, erreurs, mise à jour disponible avec le store).
 - *Open packs folder* : ouvre le dossier dans l'explorateur de fichiers, pour ajouter un pack à la main.
 - Onglet **Store** : parcourir, installer, mettre à jour, désinstaller (06 §8). [A] Avancé avant la 1.0 (retour de RawZ06). Chaque pack du store est une carte : nom, auteur, jeu, version, description, capture, dépendances ; bouton *Install*, ou *Update* si une version plus récente existe, ou *Installed*. Installer un pack installe aussi les packs dont il dépend. Les packs livrés avec l'application (aucun depuis que `oot` et `oot-compact` sont dans le store) ne se désinstallent pas ; un pack du store du même identifiant les remplace.
+- [A] Store non officiel (ticket 7.17) : quand les packs ne viennent pas du store officiel (réglage *Pack store*, ou build avec un autre `VITE_STORE_URL`), l'onglet *Store* montre sous son titre un bandeau discret ⚠ *Unofficial store* avec l'adresse utilisée et un bouton *Settings*. Il ne bloque rien : parcourir et installer marchent comme avec le store officiel.
 - [P] L'écran s'ouvre par *▦ Packs* sur l'accueil. Chaque pack est une carte : nom, version, auteurs, description, badge *official* (livré avec l'application, ou servi par le serveur sur le web) ou *user* (ajouté par le joueur), et état de sa dernière lecture : *OK*, des avertissements, ou des erreurs. Avec des erreurs, la carte dit si la dernière version valide reste utilisée ou si le pack n'est pas chargé ; un clic déplie les messages (§3.10).
 - [P] *⟳ Reload packs* relit tous les packs, y compris ceux ajoutés à la main. *Open packs folder* (desktop seulement) ouvre `Documents/BombTracker/packs` dans le gestionnaire de fichiers du système, sans nouvelle dépendance. La version web n'a pas de dossier de packs.
 - [P] L'écran se met à jour tout seul quand un fichier de pack change.

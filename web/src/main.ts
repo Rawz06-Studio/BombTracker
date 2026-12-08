@@ -57,7 +57,15 @@ import {
   roomLink,
   roomServerUrl,
 } from "./room.js";
-import { downloadPack, filesInput, storeIndex, storeUrl } from "./store.js";
+import {
+  downloadPack,
+  filesInput,
+  isUnofficialStore,
+  OFFICIAL_STORE,
+  storeBase,
+  storeIndex,
+  storeUrl,
+} from "./store.js";
 
 /** The pack loaded first: its first preset is what "New tracker" opens. The
  * app installs it from the store when it starts with no pack. */
@@ -153,6 +161,8 @@ async function start(): Promise<void> {
   };
 
   const roomServer = (): string => roomServerUrl(engine.settingsSave().server);
+  /** Where packs are downloaded from now. */
+  const packStore = (): string => storeBase(engine.settingsSave().store);
   const saveSettings = (): void => {
     host.saveSettings(engine.settingsSave()).catch((error: unknown) => console.error(error));
   };
@@ -607,6 +617,8 @@ async function start(): Promise<void> {
 
   let packsTab: PacksTab = "installed";
   let storeText: string | null = null;
+  /** The store `storeText` came from: its packs are downloaded from there. */
+  let storeTextBase: string = OFFICIAL_STORE;
   let storeContent: StoreContent = { state: "loading" };
   const storeBusy = new Set<string>();
 
@@ -615,7 +627,8 @@ async function start(): Promise<void> {
     storeContent = { state: "loading" };
     await showPacks();
     try {
-      storeText = await storeIndex();
+      storeTextBase = packStore();
+      storeText = await storeIndex(storeTextBase);
       const view = engine.storeView(storeText, installedPacks());
       storeContent =
         view.error === undefined || view.error === null
@@ -653,7 +666,7 @@ async function start(): Promise<void> {
     refreshScreen();
     try {
       for (const pack of plan.packs) {
-        const files = await downloadPack(pack);
+        const files = await downloadPack(storeTextBase, pack);
         const check = engine.checkPack(filesInput(files));
         if (!check.ok) {
           const shown = check.diagnostics.slice(0, 3).map((diagnostic) => diagnostic.fullText);
@@ -680,7 +693,8 @@ async function start(): Promise<void> {
    */
   const installFirstPack = async (): Promise<void> => {
     try {
-      storeText = await storeIndex();
+      storeTextBase = packStore();
+      storeText = await storeIndex(storeTextBase);
     } catch (error: unknown) {
       console.error("Cannot reach the store for the first pack", error);
       return;
@@ -719,6 +733,7 @@ async function start(): Promise<void> {
       {
         tab: packsTab,
         store: storeContent,
+        unofficialStore: isUnofficialStore(packStore()) ? packStore() : null,
         packs: engine.packStatuses().packs,
         sources,
         folder: await host.packsFolder(),
@@ -743,7 +758,8 @@ async function start(): Promise<void> {
         },
         install: (id) => void installFromStore(id),
         uninstall: (id) => void uninstallFromStore(id),
-        storeFile: (relative) => storeUrl(relative),
+        storeFile: (relative) => storeUrl(storeTextBase, relative),
+        openSettings: () => navigate(screenPlace("settings")),
       },
     );
   };
@@ -757,6 +773,8 @@ async function start(): Promise<void> {
         playerName: saved.playerName,
         server: saved.server ?? "",
         officialServer: roomServerUrl(null),
+        store: saved.store ?? "",
+        officialStore: storeBase(null),
         packsFolder: await host.packsFolder(),
         alwaysOnTop: host.window === null ? null : (saved.alwaysOnTop ?? false),
         checkUpdates: host.updates === null ? null : (saved.checkUpdates ?? true),
@@ -774,6 +792,14 @@ async function start(): Promise<void> {
           const refused = engine.setServer(address) ?? undefined;
           saveSettings();
           return refused;
+        },
+        setStore: (address) => {
+          const refused = engine.setStore(address) ?? undefined;
+          saveSettings();
+          // The list of the previous store is not this one's.
+          storeText = null;
+          storeContent = { state: "loading" };
+          return refused === undefined ? { saved: engine.settingsSave().store ?? "" } : { refused };
         },
         shortcuts: () => engine.shortcutList().shortcuts,
         bind: (shortcut, key) => {

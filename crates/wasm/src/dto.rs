@@ -446,6 +446,9 @@ pub struct SettingsSave {
     pub player_name: String,
     /// A self-hosted room server; absent for the official one.
     pub server: Option<String>,
+    /// An unofficial pack store; absent for the official one.
+    #[serde(default)]
+    pub store: Option<String>,
     /// Every key of every shortcut.
     pub shortcuts: Vec<ShortcutKeySave>,
     #[serde(default)]

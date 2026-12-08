@@ -3,7 +3,7 @@
 use crate::dto::{
     KeyInput, SettingsSave, ShortcutEntryView, ShortcutKeySave, ShortcutName, WindowPlaceView,
 };
-use tracker_application::settings::{ServerAddress, Settings, WindowPlace};
+use tracker_application::settings::{ServerAddress, Settings, StoreAddress, WindowPlace};
 use tracker_application::shortcuts::{ALL_SHORTCUTS, Bindings, KeyPress, Shortcut};
 
 /// The version of the settings format; increase it when the format changes.
@@ -19,6 +19,10 @@ pub fn save(settings: &Settings) -> SettingsSave {
             .server
             .as_ref()
             .map(|server| server.as_str().to_string()),
+        store: settings
+            .store
+            .as_ref()
+            .map(|store| store.as_str().to_string()),
         shortcuts: settings
             .bindings
             .entries()
@@ -61,6 +65,9 @@ pub fn settings(saved: SettingsSave) -> Settings {
     settings.server = saved
         .server
         .and_then(|server| ServerAddress::parse(&server).ok());
+    settings.store = saved
+        .store
+        .and_then(|store| StoreAddress::parse(&store).ok());
     settings.bindings = Bindings::from_entries(
         saved
             .shortcuts
@@ -150,6 +157,9 @@ mod tests {
         let mut original: Settings = Settings::standard();
         original.set_player_name("RawZ06");
         original.set_server("ws://localhost:3000/ws").unwrap();
+        original
+            .set_store("https://github.com/someone/BombTracker-packs")
+            .unwrap();
         let home: KeyPress = KeyPress {
             key: "F1".to_string(),
             command: false,
@@ -180,5 +190,12 @@ mod tests {
         let mut saved: SettingsSave = save(&Settings::standard());
         saved.server = Some("nowhere".to_string());
         assert_eq!(settings(saved).server, None);
+    }
+
+    #[test]
+    fn a_wrong_store_in_a_save_is_the_official_one() {
+        let mut saved: SettingsSave = save(&Settings::standard());
+        saved.store = Some("nowhere".to_string());
+        assert_eq!(settings(saved).store, None);
     }
 }
