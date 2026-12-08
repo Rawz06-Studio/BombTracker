@@ -4,7 +4,9 @@
 # Usage: next-version.sh <build-number> [major] [stage]
 #   build-number  the run number of the release workflow, which never resets
 #   major         "true" to start a new major version (the 1.0 release, a migration)
-#   stage         "same" (default): keep the stage of the last release
+#   stage         "same" (default): keep the stage of the last release; during
+#                 a series of release candidates, a merged feature (breaking
+#                 or not) moves to the next one
 #                 "rc": start a series of release candidates, or the next one
 #                 "stable": drop the release candidate suffix
 #
@@ -53,9 +55,10 @@ while IFS= read -r subject; do
   fi
 done <<< "$subjects"
 
-# A series of release candidates validates a frozen x.y (docs/03-rules.md §7.1).
+# A series of release candidates validates a frozen x.y (docs/03-rules.md §7.1),
+# up to and including its stable release.
 in_rc_series=false
-if [[ "$last_rc" -gt 0 && "$force_major" != "true" && "$stage" != "stable" ]]; then
+if [[ "$last_rc" -gt 0 && "$force_major" != "true" ]]; then
   in_rc_series=true
 fi
 
@@ -85,6 +88,9 @@ case "$stage" in
   same)
     if [[ "$force_major" == "true" ]]; then
       rc=0
+    elif [[ "$in_rc_series" == "true" && ( "$has_feature" == "true" || "$has_breaking_change" == "true" ) ]]; then
+      # A new feature is a new series of tests; a fix only changes the build.
+      rc=$((last_rc + 1))
     else
       rc="$last_rc"
     fi
