@@ -12,34 +12,37 @@ base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}"
 signatures="$(mktemp -d)"
 gh release download "$tag" --pattern '*.sig' --dir "$signatures"
 
-signature() {
-  local file="$signatures/BombTracker-$1.sig"
-  if [[ ! -f "$file" ]]; then
-    echo "missing signature: $file" >&2
-    exit 1
+# A platform whose build did not finish (a runner GitHub could not provide,
+# for instance) is left out: the others still get the update, and running its
+# build again writes the manifest again with it.
+platforms='{}'
+add_platform() {
+  local key="$1"
+  local file="$2"
+  local signature_file="$signatures/$file.sig"
+  if [[ ! -f "$signature_file" ]]; then
+    echo "::warning::$file is not in $tag: $key is left out of latest.json."
+    return
   fi
-  cat "$file"
+  platforms="$(jq --arg key "$key" --arg signature "$(cat "$signature_file")" \
+    --arg url "$base/$file" '. + {($key): {signature: $signature, url: $url}}' <<< "$platforms")"
 }
+
+add_platform darwin-aarch64 BombTracker-macOS.app.tar.gz
+add_platform darwin-x86_64 BombTracker-macOS.app.tar.gz
+add_platform windows-x86_64 BombTracker-Windows-setup.exe
+add_platform linux-x86_64 BombTracker-Linux.AppImage
+
+if [[ "$platforms" == '{}' ]]; then
+  echo "no installer in $tag: latest.json is not written" >&2
+  exit 1
+fi
 
 jq --null-input \
   --arg version "$version" \
   --arg notes "$(gh release view "$tag" --json body --jq .body)" \
   --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-  --arg base "$base" \
-  --arg prefix "BombTracker" \
-  --arg mac "$(signature macOS.app.tar.gz)" \
-  --arg windows "$(signature Windows-setup.exe)" \
-  --arg linux "$(signature Linux.AppImage)" \
-  '{
-    version: $version,
-    notes: $notes,
-    pub_date: $date,
-    platforms: {
-      "darwin-aarch64": { signature: $mac, url: "\($base)/\($prefix)-macOS.app.tar.gz" },
-      "darwin-x86_64": { signature: $mac, url: "\($base)/\($prefix)-macOS.app.tar.gz" },
-      "windows-x86_64": { signature: $windows, url: "\($base)/\($prefix)-Windows-setup.exe" },
-      "linux-x86_64": { signature: $linux, url: "\($base)/\($prefix)-Linux.AppImage" }
-    }
-  }' > latest.json
+  --argjson platforms "$platforms" \
+  '{ version: $version, notes: $notes, pub_date: $date, platforms: $platforms }' > latest.json
 
 gh release upload "$tag" latest.json --clobber

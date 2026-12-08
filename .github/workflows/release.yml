@@ -141,6 +141,10 @@ jobs:
   updater:
     name: Update manifest
     needs: [version, desktop]
+    # Also when one platform did not build (GitHub sometimes has no macOS
+    # runner to give): the release goes out with the others, and running the
+    # failed jobs again adds the missing platform (docs/06-architecture.md §9).
+    if: always() && needs.version.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
