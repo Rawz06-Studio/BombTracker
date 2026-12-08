@@ -233,19 +233,20 @@ Le format reste syntaxiquement compatible SemVer, ce qu'exige le système de mis
 
 #### Release candidates : `x.y.build-rc.n` [A]
 
-Avant une sortie officielle, les versions à valider portent un suffixe `-rc.<n>` : `1.0.45-rc.1`, `1.0.46-rc.1`, puis `1.0.52` une fois tout validé et publié.
+Avant une sortie officielle, les versions à valider portent un suffixe `-rc.<n>` : `1.0.45-rc.1`, `1.0.48-rc.2`, puis `1.0.52` une fois tout validé et publié.
 
 - Le **build reste le troisième nombre**, comme partout ailleurs. SemVer impose trois nombres avant le tiret : `1.0-rc-1.45` n'est pas valide et l'updater de Tauri le refuserait.
-- L'ordre SemVer est le bon : `1.0.45-rc.1 < 1.0.46-rc.1 < 1.0.52`. Le build ne revenant jamais à zéro, la version finale passe toujours après la dernière rc, et les testeurs la reçoivent par la mise à jour automatique.
+- L'ordre SemVer est le bon : `1.0.45-rc.1 < 1.0.48-rc.2 < 1.0.52`. Le build ne revenant jamais à zéro, la version finale passe toujours après la dernière rc, et les testeurs la reçoivent par la mise à jour automatique.
 - `n` est une étiquette (« deuxième série de tests ») : c'est le build qui ordonne les versions.
 - Les rc sont publiées comme des **releases normales** sur GitHub, pas comme des pré-releases : `releases/latest` ignore les pré-releases (06 §9).
-- [P] Le workflow *Release* lancé à la main choisit l'étape : *rc* commence une série (`rc.1`) ou passe à la suivante (`rc.2`) ; *stable* retire le suffixe. Sans choix, une release garde l'étape de la précédente : après `1.0.45-rc.1`, la fusion suivante donne `1.0.46-rc.1`.
+- [P] Le workflow *Release* lancé à la main choisit l'étape : *rc* commence une série (`rc.1`) ou passe à la suivante (`rc.2`) ; *stable* retire le suffixe ; *same* garde l'étape de la précédente.
+- [A] **Pendant une série de rc, une fusion ne publie rien** (retour de RawZ06) : la CI tourne, mais *Release* attend d'être lancé à la main, avec *rc* pour la rc suivante ou *stable* pour la sortie. Une rc est toujours choisie, jamais publiée par hasard sous le numéro de la précédente. Hors série de rc, chaque fusion sur `main` est publiée comme avant.
 - [P] Pendant une série de rc, `x.y` ne bougent pas : un `feat` fusionné ne fait pas passer `1.0.x-rc` à `1.1.x-rc`. La rc valide une version figée.
 
 ```
 0.9.58          dernier ticket livré
 1.0.60-rc.1     Release à la main : major + rc
-1.0.63-rc.1     correctif pendant les tests
+                correctifs fusionnés pendant les tests : rien n'est publié
 1.0.65-rc.2     Release à la main : rc (nouvelle série de tests)
 1.0.70          Release à la main : stable, la sortie officielle
 ```
