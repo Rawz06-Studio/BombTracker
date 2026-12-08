@@ -22,6 +22,10 @@ export interface SettingsContent {
   server: string;
   /** The address used when the setting is empty. */
   officialServer: string;
+  /** The pack store of the settings; empty for the official one. */
+  store: string;
+  /** The store used when the setting is empty. */
+  officialStore: string;
   /** The folder where the player adds packs, where there is one. */
   packsFolder: string | null;
   /** Whether the window stays on top; null where the app has no window. */
@@ -40,6 +44,8 @@ export interface SettingsActions {
   setPlayerName(name: string): void;
   /** Returns why the address was refused, if it was. */
   setServer(address: string): string | undefined;
+  /** The store as the engine kept it, or why the address was refused. */
+  setStore(address: string): { saved: string } | { refused: string };
   shortcuts(): ShortcutEntryView[];
   /** Returns why the key was refused, if it was. */
   bind(shortcut: ShortcutName, key: KeyInput): string | undefined;
@@ -142,7 +148,36 @@ function packsSection(content: SettingsContent, actions: SettingsActions): HTMLE
     content.packsFolder === null
       ? undefined
       : element("code", "break-all text-xs text-fg-subtle", content.packsFolder);
-  return group("Packs", row("Packs folder", buttons, help));
+  return group("Packs", storeRow(content, actions), row("Packs folder", buttons, help));
+}
+
+const STORE_HELP =
+  "Leave empty for the official store. Paste a GitHub repository, such as a fork, to test its packs.";
+
+/** The store field, and a way back to the official store. */
+function storeRow(content: SettingsContent, actions: SettingsActions): HTMLElement {
+  const address = textInput(content.store);
+  address.placeholder = content.officialStore;
+  address.classList.add("w-full");
+  const help = element("span", "text-xs text-fg-subtle", STORE_HELP);
+  const official = button("Use official", () => apply(""), { variant: "ghost", size: "sm" });
+  const apply = (written: string): void => {
+    const result = actions.setStore(written);
+    const refused = "refused" in result ? result.refused : undefined;
+    address.classList.toggle("ring-danger", refused !== undefined);
+    help.classList.toggle("text-danger", refused !== undefined);
+    help.textContent = refused === undefined ? STORE_HELP : `Not saved: ${refused}.`;
+    if ("saved" in result) {
+      // The engine turns a GitHub repository into the address of its store.
+      address.value = result.saved;
+    }
+    official.hidden = address.value.trim() === "";
+  };
+  address.addEventListener("change", () => apply(address.value));
+  official.hidden = content.store === "";
+  const control = element("div", "flex w-full flex-col items-end gap-2");
+  control.append(address, official);
+  return row("Pack store", control, help);
 }
 
 function updatesSection(

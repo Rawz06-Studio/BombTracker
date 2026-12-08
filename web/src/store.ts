@@ -4,24 +4,35 @@
 import type { DownloadView, PackFilesInput, TextFile } from "./engine/tracker_wasm.js";
 import type { PackFile } from "./host/installed-packs.js";
 
-/** The official store; a build may point to a test registry instead. GitHub
- * Pages keeps the case of the repository's name in the address. */
-const OFFICIAL_STORE = "https://rawz06-studio.github.io/BombTracker-packs/";
+/** The official store. GitHub Pages keeps the case of the repository's name
+ * in the address. */
+export const OFFICIAL_STORE = "https://rawz06-studio.github.io/BombTracker-packs/";
 
-function storeBase(): string {
+/** Where packs are downloaded from: the store of the settings, else the
+ * build's one (a test build may set `VITE_STORE_URL`), else the official one.
+ * The engine has already checked the setting and made it end with `/`. */
+export function storeBase(setting: string | null | undefined): string {
+  if (setting) {
+    return setting;
+  }
   const configured = import.meta.env.VITE_STORE_URL as string | undefined;
   const base = configured && configured.trim() !== "" ? configured.trim() : OFFICIAL_STORE;
   return base.endsWith("/") ? base : `${base}/`;
 }
 
-/** The URL of a file of the store, `relative` to its index. */
-export function storeUrl(relative: string): string {
-  const path = relative.split("/").map(encodeURIComponent).join("/");
-  return new URL(path, storeBase()).toString();
+/** Whether packs come from somewhere else than the official store. */
+export function isUnofficialStore(base: string): boolean {
+  return base !== OFFICIAL_STORE;
 }
 
-async function fetched(relative: string): Promise<Response> {
-  const response = await fetch(storeUrl(relative), { cache: "no-store" });
+/** The URL of a file of the store at `base`, `relative` to its index. */
+export function storeUrl(base: string, relative: string): string {
+  const path = relative.split("/").map(encodeURIComponent).join("/");
+  return new URL(path, base).toString();
+}
+
+async function fetched(base: string, relative: string): Promise<Response> {
+  const response = await fetch(storeUrl(base, relative), { cache: "no-store" });
   if (!response.ok) {
     throw new Error(
       `The store did not send ${relative}: ${response.status} ${response.statusText}`,
@@ -31,16 +42,16 @@ async function fetched(relative: string): Promise<Response> {
 }
 
 /** The text of `index.json`; the engine reads it. */
-export async function storeIndex(): Promise<string> {
-  return (await fetched("index.json")).text();
+export async function storeIndex(base: string): Promise<string> {
+  return (await fetched(base, "index.json")).text();
 }
 
 /** Every file of one pack of an install plan. */
-export async function downloadPack(pack: DownloadView): Promise<PackFile[]> {
+export async function downloadPack(base: string, pack: DownloadView): Promise<PackFile[]> {
   return Promise.all(
     pack.files.map(async (path) => ({
       path,
-      bytes: new Uint8Array(await (await fetched(`${pack.folder}${path}`)).arrayBuffer()),
+      bytes: new Uint8Array(await (await fetched(base, `${pack.folder}${path}`)).arrayBuffer()),
     })),
   );
 }
