@@ -4804,14 +4804,14 @@ dependencies = [
 
 [[package]]
 name = "tracker-application"
-version = "1.0.80-rc.1"
+version = "1.0.82-rc.1"
 dependencies = [
  "tracker-domain",
 ]
 
 [[package]]
 name = "tracker-cli"
-version = "1.0.80-rc.1"
+version = "1.0.82-rc.1"
 dependencies = [
  "serde_json",
  "tracker-domain",
@@ -4821,7 +4821,7 @@ dependencies = [
 
 [[package]]
 name = "tracker-desktop"
-version = "1.0.80-rc.1"
+version = "1.0.82-rc.1"
 dependencies = [
  "notify",
  "serde",
@@ -4835,11 +4835,11 @@ dependencies = [
 
 [[package]]
 name = "tracker-domain"
-version = "1.0.80-rc.1"
+version = "1.0.82-rc.1"
 
 [[package]]
 name = "tracker-pack"
-version = "1.0.80-rc.1"
+version = "1.0.82-rc.1"
 dependencies = [
  "jsonschema",
  "saphyr",
@@ -4851,7 +4851,7 @@ dependencies = [
 
 [[package]]
 name = "tracker-protocol"
-version = "1.0.80-rc.1"
+version = "1.0.82-rc.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -4860,7 +4860,7 @@ dependencies = [
 
 [[package]]
 name = "tracker-server"
-version = "1.0.80-rc.1"
+version = "1.0.82-rc.1"
 dependencies = [
  "argon2",
  "axum",
@@ -4873,7 +4873,7 @@ dependencies = [
 
 [[package]]
 name = "tracker-view"
-version = "1.0.80-rc.1"
+version = "1.0.82-rc.1"
 dependencies = [
  "serde",
  "tracker-application",
@@ -4884,7 +4884,7 @@ dependencies = [
 
 [[package]]
 name = "tracker-wasm"
-version = "1.0.80-rc.1"
+version = "1.0.82-rc.1"
 dependencies = [
  "serde",
  "tracker-application",
